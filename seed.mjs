@@ -1,4 +1,5 @@
 export const seed = {
+  "schema": 2,
   "updated": "2000-01-01",
   "note": "合成演示数据。所有岗位、机构、薪资和分析均为测试样例。",
   "jobs": [

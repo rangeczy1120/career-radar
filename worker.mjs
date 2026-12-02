@@ -3,11 +3,13 @@ import { html } from './page.mjs';
 
 const feedKey = 'career-feed.json';
 const datePattern = /^\d{4}-\d{2}-\d{2}$/;
-const cities = new Set(['广州', '深圳', '上海', '北京']);
+const cities = new Set(['广州', '深圳', '上海', '北京', '武汉']);
 const eligibility = new Set(['待确认', '届别待核', '门槛不符', '可考虑']);
 const statuses = new Set(['listed', 'closed', 'unknown']);
 const noCache = { 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff' };
 const textFields = ['company', 'title', 'type', 'source', 'requirement', 'evidence', 'gaps', 'resume', 'study'];
+const detailLists = ['duties', 'requirements', 'extras', 'conditions', 'match', 'rewrite', 'plan'];
+const detailTexts = ['deliverable', 'interview'];
 const textValid = (value, max = 700) => typeof value === 'string' && value.trim().length > 0 && value.length <= max;
 const dateValid = value => typeof value === 'string' && datePattern.test(value)
   && !Number.isNaN(Date.parse(value)) && new Date(value).toISOString().startsWith(value);
@@ -26,14 +28,17 @@ function linkValid(value, allowMail = false) {
 function validateJob(job) {
   return job && textValid(job.id, 80) && /^[a-z0-9-]+$/.test(job.id)
     && textFields.every(field => textValid(job[field]))
-    && Array.isArray(job.cities) && job.cities.length > 0 && job.cities.length <= 4 && job.cities.every(city => cities.has(city))
+    && Array.isArray(job.cities) && job.cities.length > 0 && job.cities.length <= cities.size && job.cities.every(city => cities.has(city))
     && Array.isArray(job.tracks) && job.tracks.length > 0 && job.tracks.length <= 6 && job.tracks.every(track => textValid(track, 35))
     && Array.isArray(job.jd) && job.jd.length > 0 && job.jd.length <= 8 && job.jd.every(item => textValid(item))
     && Array.isArray(job.scores) && job.scores.length === 3
     && job.scores.every((score, i) => Number.isInteger(score) && score >= 0 && score <= [40, 35, 25][i])
     && linkValid(job.url) && linkValid(job.apply, true)
     && eligibility.has(job.eligibility) && statuses.has(job.status)
-    && dateValid(job.checked) && (job.deadline === null || dateValid(job.deadline));
+    && dateValid(job.checked) && (job.deadline === null || dateValid(job.deadline))
+    && (job.detail === undefined || (job.detail && detailLists.every(key => Array.isArray(job.detail[key])
+      && job.detail[key].length <= 12 && job.detail[key].every(item => textValid(item)))
+      && detailTexts.every(key => textValid(job.detail[key]))));
 }
 
 function json(body, status = 200) {
@@ -43,7 +48,18 @@ function json(body, status = 200) {
 async function readFeed(bucket) {
   if (!bucket) throw new Error('岗位存储未连接');
   const object = await bucket.get(feedKey);
-  return { feed: object ? await object.json() : seed, etag: object?.etag || null };
+  if (!object) return { feed: seed, etag: null };
+  const stored = await object.json();
+  if (stored.schema === seed.schema) return { feed: stored, etag: object.etag };
+  const jobs = new Map(seed.jobs.map(job => [job.id, job]));
+  for (const job of stored.jobs) {
+    const revised = jobs.get(job.id);
+    if (!revised || job.checked > revised.checked) jobs.set(job.id, job);
+  }
+  return {
+    feed: { ...(stored.updated > seed.updated ? stored : seed), schema: seed.schema, jobs: [...jobs.values()] },
+    etag: object.etag,
+  };
 }
 
 async function updateFeed(bucket, input) {
@@ -57,13 +73,15 @@ async function updateFeed(bucket, input) {
   const jobs = new Map(feed.jobs.map(job => [job.id, job]));
   for (const job of input.upserts) {
     const { id, cities, tracks, jd, scores, url, apply, deadline, eligibility, status, checked } = job;
+    const detail = job.detail ?? jobs.get(id)?.detail;
     jobs.set(id, {
       id, cities, tracks, jd, scores, url, apply, deadline, eligibility, status, checked,
+      ...(detail && { detail: Object.fromEntries([...detailLists, ...detailTexts].map(key => [key, detail[key]])) }),
       ...Object.fromEntries(textFields.map(field => [field, job[field]])),
     });
   }
   if (jobs.size > 600) throw new Error('岗位目录达到容量上限');
-  const updated = { updated: input.date, note: input.note, jobs: [...jobs.values()] };
+  const updated = { schema: seed.schema, updated: input.date, note: input.note, jobs: [...jobs.values()] };
   const result = await bucket.put(feedKey, JSON.stringify(updated), {
     onlyIf: etag ? { etagMatches: etag } : { etagDoesNotMatch: '*' },
     httpMetadata: { contentType: 'application/json' },
@@ -82,7 +100,13 @@ const properties = {
 };
 const writerSchema = { type: 'object', required: ['revision', 'date', 'note', 'upserts'],
   properties: { revision: { type: 'string' }, date: { type: 'string' }, note: { type: 'string' },
-    upserts: { type: 'array', items: { type: 'object', properties, required: Object.keys(properties) } } } };
+    upserts: { type: 'array', items: { type: 'object', required: Object.keys(properties), properties: {
+      ...properties,
+      detail: { type: 'object', required: [...detailLists, ...detailTexts], properties: {
+        ...Object.fromEntries(detailLists.map(key => [key, { type: 'array', items: { type: 'string' } }])),
+        ...Object.fromEntries(detailTexts.map(key => [key, { type: 'string' }])),
+      } },
+    } } } } };
 const mcpTools = [
   { name: 'read_career_feed', description: '读取当前岗位、核验日期、分析和用于并发控制的 revision。', inputSchema: { type: 'object' } },
   { name: 'update_career_feed', description: '保存已核验的岗位及个性化分析，输入当天北京时间日期。保留未更新的岗位；可用空数组登记今日核验。', inputSchema: writerSchema },

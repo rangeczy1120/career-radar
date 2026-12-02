@@ -11,12 +11,12 @@
 <header class="top">
   <div class="top-inner">
     <a class="brand" href="#"><span aria-hidden="true">◉</span> 个人求职雷达</a>
-    <div class="top-actions"><span class="private">个人工作台</span><button type="button" id="profile-button">匹配依据</button></div>
+    <div class="top-actions"><button type="button" id="sources-button">招聘来源</button><button type="button" id="profile-button">匹配依据</button></div>
   </div>
 </header>
 <main>
   <section class="overview" aria-labelledby="page-title">
-    <div><p class="eyebrow">求职工作台</p><h1 id="page-title">求职工作台</h1><p class="muted">在广州、深圳、上海和北京，筛选适合你的岗位。</p></div>
+    <div><p class="eyebrow">求职工作台</p><h1 id="page-title">求职工作台</h1><p class="muted">广州、深圳、上海、北京、武汉</p></div>
     <div class="overview-stats">
       <div><strong id="active-count">–</strong><span>岗位待投递核实</span></div>
       <div><strong id="saved-count">–</strong><span>已收藏</span></div>
@@ -30,7 +30,7 @@
       <div class="cities" id="cities" aria-label="工作城市"></div>
       <div class="filters">
         <label class="sr-only" for="track">岗位方向</label><select id="track"><option value="">所有方向</option></select>
-        <label class="sr-only" for="scope">岗位状态</label><select id="scope"><option value="open">可考虑投递</option><option value="all">全部岗位</option><option value="watch">门槛待核或不符</option><option value="saved">已收藏</option></select>
+        <label class="sr-only" for="scope">岗位状态</label><select id="scope"><option value="open">可考虑投递</option><option value="all">全部条目</option><option value="watch">门槛或状态待核</option><option value="project">招聘项目入口</option><option value="closed">已关闭</option><option value="saved">已收藏</option></select>
         <label class="sr-only" for="sort">排序依据</label><select id="sort"><option value="fit">匹配度排序</option><option value="checked">最近核验</option><option value="deadline">截止日期</option></select>
       </div>
       <p class="result-count" id="result-count" aria-live="polite"></p>
@@ -41,6 +41,32 @@
   </section>
 </main>
 
+<dialog id="sources">
+  <div class="profile-head"><h2>招聘来源与覆盖</h2><button type="button" id="close-sources">关闭</button></div>
+  <p class="muted" id="source-counts"></p>
+  <div class="source-guide">
+    <section><h3>已读取具体岗位 JD</h3>
+      <ul>
+        <li>实习僧企业职位页 · 本批职位可读取公开职责、要求、投递按钮或下线提示。投递通常需要登录。</li>
+        <li>企业官网和招聘系统 · 安贤投资官网、WorldQuant Greenhouse、影石创新飞书招聘、泓德基金官网。部分招聘系统内容由浏览器动态加载。</li>
+        <li>高校就业网企业公告 · 可读取企业提交的公告与其公开投递说明。需另核实公告有效期与当前投递状态。</li>
+        <li>公开招聘索引 · 锦鲤求职可读普华永道和德勤的职位正文及原网申地址。Moka 与 Hotjob 的实时状态须在官方网页核对。</li>
+      </ul>
+    </section>
+    <section><h3>四大招聘官网</h3>
+      <p>官网可查批次、实习要求和网申入口。只查到企业项目或入口的条目会标为「招聘项目入口」，城市岗位与在招状态请在申请系统核对。</p>
+      <div class="source-links">
+        <a href="https://www.deloitte.com/cn/zh/careers/explore-your-fit/students/internship-program.html" target="_blank" rel="noopener noreferrer">德勤</a>
+        <a href="https://kpmg.com/cn/zh/careers/campus/basecamp.html" target="_blank" rel="noopener noreferrer">毕马威</a>
+        <a href="https://www.pwccn.com/zh/careers/students.html" target="_blank" rel="noopener noreferrer">普华永道</a>
+        <a href="https://careers.ey.com.cn/campus-recruitment/ey/166374" target="_blank" rel="noopener noreferrer">安永</a>
+      </div>
+    </section>
+    <section><h3>本批如何更新</h3>
+      <p>通过公开网页检索与逐页核验获得本批数据。页面的最近核验日表示上次查看原始来源的时间。受登录或动态加载限制的字段按公开证据标注。2026-12-02 的定时任务设置受账号名额限制，状态为停用。</p>
+    </section>
+  </div>
+</dialog>
 <dialog id="profile">
   <div class="profile-head"><h2>匹配依据</h2><button type="button" id="close-profile">关闭</button></div>
   <p>默认匹配资料使用合成示例。</p>

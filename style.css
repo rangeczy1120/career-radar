@@ -78,6 +78,17 @@ progress::-moz-progress-bar {background:#328468;border-radius:10px}
 .analysis p,.analysis ul {margin:6px 0 0;color:#31483d}
 .analysis ul {padding-left:1.1rem}
 .analysis .gap {margin-top:8px}
+.detail-nav {display:flex;flex-wrap:wrap;gap:5px 19px;padding:12px 25px 6px;font-size:.875rem}
+.detail-nav a {font-weight:650;text-underline-offset:3px}
+.analysis h4 {font-size:.9rem;margin:15px 0 2px;color:var(--ink)}
+.analysis ol {padding-left:1.35rem;margin:7px 0 0;color:#31483d}
+.analysis li + li {margin-top:5px}
+.analysis section {scroll-margin-top:14px}
+.analysis .caption {font-size:.875rem;color:var(--muted)}
+.source-guide section {border-top:1px solid var(--line);padding-top:11px;margin-top:13px}
+.source-guide p,.source-guide ul {margin:8px 0 0}
+.source-guide li a {display:inline-block;margin-left:7px}
+.source-links {display:flex;gap:8px 18px;flex-wrap:wrap;margin-top:8px}
 .empty {padding:21px;color:var(--muted)}
 .back {display:none;margin-bottom:10px}
 dialog {max-width:min(640px,92vw);padding:22px;border-radius:12px;border:1px solid var(--line);color:var(--ink)}
@@ -91,7 +102,7 @@ dialog li {margin-bottom:9px}
   .filters {grid-template-columns:1fr 1fr}
   .overview-stats {gap:12px}
   .overview-stats div {padding-right:12px}
-  .match,.detail-top,.analysis {padding-inline:18px}
+  .match,.detail-top,.analysis,.detail-nav {padding-inline:18px}
   .eligibility {margin-inline:18px}
 }
 @media(max-width:640px) {

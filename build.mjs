@@ -16,6 +16,8 @@ await mkdir(dest('dist/.openai/'), { recursive: true });
 await Promise.all([
   writeFile(dest('dist/server/index.js'), await read('worker.mjs')),
   copyFile(dest('seed.mjs'), dest('dist/server/seed.mjs')),
+  copyFile(dest('details.mjs'), dest('dist/server/details.mjs')),
+  copyFile(dest('additions.mjs'), dest('dist/server/additions.mjs')),
   writeFile(dest('dist/server/page.mjs'), 'export const html = ' + JSON.stringify(page(false)) + ';\n'),
   writeFile(dest('dist/.openai/hosting.json'), manifest),
 ]);
