@@ -2,10 +2,14 @@ const cities = ['广州', '深圳', '上海', '北京', '武汉'];
 const $ = id => document.getElementById(id);
 const controls = { query: $('query'), track: $('track'), scope: $('scope'), sort: $('sort') };
 const workspace = document.querySelector('.workspace');
-const state = { city: '', selected: '', tab: 'posting', feed: window.INITIAL_FEED, offline: window.OFFLINE };
+const state = { city: '', selected: '', tab: 'posting', feed: window.INITIAL_FEED, offline: window.OFFLINE, loading: false };
 const detailTabs = [['posting', '岗位 JD'], ['fit', '简历匹配'], ['rewrite', '简历改写'], ['practice', '技能计划']];
+const narrow = matchMedia('(max-width:760px)');
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Shanghai', dateStyle: 'short' }).format(new Date());
 let saved = new Set();
+let mobileListPosition = 0;
+let noticeTimer;
 
 try {
   saved = new Set(JSON.parse(localStorage.getItem('career-radar-saved') || '[]'));
@@ -59,7 +63,48 @@ function renderShortlist(jobs) {
     </li>`).join('') : '<li class="empty-picks">当前城市暂无符合默认投递条件的岗位。可浏览待核条目。</li>';
 }
 
+function renderFilters() {
+  const filters = [
+    ['city', state.city], ['track', controls.track.value],
+    ['query', controls.query.value.trim()],
+    ['scope', controls.scope.value === 'open' ? '' : controls.scope.selectedOptions[0]?.textContent],
+  ].filter(([, label]) => label);
+  const bar = $('active-filters');
+  bar.hidden = filters.length === 0;
+  bar.innerHTML = filters.map(([key, label]) =>
+    '<button class="filter-chip button-sm" type="button" data-filter="' + key
+    + '" aria-label="移除筛选 ' + escape(label) + '"><span>' + escape(label) + '</span><span aria-hidden="true">×</span></button>'
+  ).join('') + (filters.length > 1 ? '<button class="clear-filters button-sm" type="button" data-filter="all">清除全部</button>' : '');
+}
+
+const skeletonRows = count => '<li class="skeleton-row" aria-hidden="true"><i class="skeleton"></i><i class="skeleton"></i><i class="skeleton"></i></li>'.repeat(count);
+
+function renderLoading() {
+  $('hero-total').textContent = '—';
+  $('hero-open').textContent = '—';
+  $('last-update').textContent = '—';
+  $('result-count').textContent = '载入中';
+  $('jobs').innerHTML = skeletonRows(5);
+  $('shortlist').innerHTML = skeletonRows(3);
+  $('detail').innerHTML = '<div class="detail-skeleton" aria-hidden="true"><i class="skeleton"></i><i class="skeleton"></i><i class="skeleton"></i><i class="skeleton"></i></div>';
+  $('feed-note').textContent = '';
+  $('source-counts').textContent = '正在读取岗位目录。';
+}
+
 function render() {
+  $('cities').innerHTML = ['', ...cities].map(city =>
+    '<button class="city button-sm" type="button" data-city="' + city + '" aria-pressed="' + (city === state.city) + '">' + (city || '全部城市') + '</button>'
+  ).join('');
+  renderFilters();
+  workspace.setAttribute('aria-busy', String(state.loading));
+  $('feed-feedback').hidden = !state.loading && !state.feedUnavailable;
+  $('feed-state').textContent = state.loading ? '正在读取最新岗位与匹配结果…' : state.feedUnavailable ? '暂时无法读取线上更新，已显示随站快照。' : '';
+  $('feed-retry').hidden = !state.feedUnavailable || state.loading;
+  if (state.loading) {
+    renderLoading();
+    return;
+  }
+
   const jobs = state.feed.jobs;
   const scope = controls.scope.value;
   const query = controls.query.value.trim().toLowerCase();
@@ -86,27 +131,30 @@ function render() {
   }
   $('saved-count').textContent = jobs.filter(job => saved.has(job.id)).length;
   $('saved-shortcut').setAttribute('aria-pressed', scope === 'saved');
-  $('last-update').textContent = state.feed.updated;
+  $('hero-total').textContent = jobs.length;
+  $('hero-open').textContent = jobs.filter(available).length;
+  const lastUpdate = $('last-update');
+  lastUpdate.textContent = state.feed.updated;
+  lastUpdate.dateTime = state.feed.updated;
   $('result-count').textContent = visible.length + (scope === 'open' ? ' 个可考虑投递' : ' 条结果');
   const bossCount = jobs.filter(boss).length;
   $('source-counts').textContent = '目录收录 ' + jobs.filter(job => !project(job) && !boss(job)).length + ' 个具体岗位、'
     + jobs.filter(project).length + ' 个项目入口' + (bossCount ? '和 ' + bossCount + ' 条 BOSS 线索。' : '。');
-  $('feed-note').textContent = state.offline
-    ? '本地版 · ' + state.feed.note
-    : state.feed.note + (state.feedUnavailable ? ' 暂时无法读取线上更新。' : '');
-  $('cities').innerHTML = ['', ...cities].map(city =>
-    '<button class="city button-sm" type="button" data-city="' + city + '" aria-pressed="' + (city === state.city) + '">' + (city || '全部') + '</button>'
-  ).join('');
+  $('feed-note').textContent = (state.offline ? '本地版 · ' : '') + state.feed.note;
   renderShortlist(jobs);
-  $('jobs').innerHTML = visible.length ? visible.map(job => `
+  const list = $('jobs');
+  const position = list.scrollTop;
+  list.innerHTML = visible.length ? visible.map(job => `
     <li><button class="job-row" type="button" data-job="${escape(job.id)}" aria-current="${job.id === state.selected}">
       <span class="job-name title-3">${escape(job.title)}</span>
-      <span class="job-meta caption-2">${escape(job.company)} · ${escape(job.cities.join(' / '))} · ${escape(job.tracks[0])}${salaryTag(job)}
-        ${available(job) ? '' : '<span class="row-state"> · ' + escape(status(job)) + '</span>'}</span>
+      <span class="job-meta caption-2">${escape(job.company)} · ${escape(job.cities.join(' / '))}</span>
+      <span class="job-tags"><span>${escape(job.tracks[0])}</span>${job.salary ? '<span class="row-pay">' + escape(job.salary.label) + '</span>' : ''}
+        ${available(job) ? '' : '<span class="row-state">' + escape(status(job)) + '</span>'}</span>
       <strong class="job-score heading-5" aria-label="匹配度 ${score(job)} 分">${score(job)}</strong>
     </button></li>`).join('') : `<li class="empty"><strong class="title-3">${scope === 'saved' ? '暂无收藏岗位' : '没有符合条件的岗位'}</strong>
       <p class="caption-2 muted">${scope === 'saved' ? '打开任一岗位详情，点击收藏岗位。' : '尝试更换城市、关键词、方向或岗位状态。'}</p>
       <button id="reset-search" class="secondary button-sm" type="button">${scope === 'saved' ? '浏览岗位' : '重置筛选'}</button></li>`;
+  list.scrollTop = position;
   renderDetail(visible.find(job => job.id === state.selected));
 }
 
@@ -117,7 +165,7 @@ function setMobileDetail(open) {
 
 function renderDetail(job) {
   if (!job) {
-    $('detail').innerHTML = '<p class="empty">选择一个岗位查看 JD 和匹配分析。</p>';
+    $('detail').innerHTML = '<div class="detail-empty"><span class="radar-mark" aria-hidden="true"></span><h2 class="heading-6">岗位详情</h2><p class="muted">选择岗位，查看 JD、匹配依据和投递入口。</p></div>';
     setMobileDetail(false);
     return;
   }
@@ -199,7 +247,7 @@ $('cities').addEventListener('click', event => {
 
 function scrollToWorkspace() {
   workspace.focus({ preventScroll: true });
-  workspace.scrollIntoView({ block: 'start' });
+  workspace.scrollIntoView({ block: 'start', behavior: reducedMotion.matches ? 'instant' : 'smooth' });
 }
 
 function resetSearch(scope = 'open') {
@@ -215,19 +263,27 @@ function openJob(id) {
   if (!job) return;
   state.selected = id;
   state.tab = 'posting';
+  if (narrow.matches && !workspace.classList.contains('detail-open')) mobileListPosition = window.scrollY;
   setMobileDetail(true);
   for (const button of $('jobs').querySelectorAll('[data-job]')) {
     button.setAttribute('aria-current', button.dataset.job === id);
   }
   renderDetail(job);
+  if (!reducedMotion.matches) {
+    $('detail').querySelector('.detail-top')?.animate(
+      [{ opacity: .5, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }],
+      { duration: 220, easing: 'cubic-bezier(.22,1,.36,1)' }
+    );
+  }
   const heading = $('detail').querySelector('.detail-title');
-  if (matchMedia('(max-width:700px)').matches) {
+  if (narrow.matches) {
     window.scrollTo(0, 0);
     heading?.focus({ preventScroll: true });
   }
 }
 
 function selectTab(id) {
+  const changed = state.tab !== id;
   state.tab = id;
   for (const [key] of detailTabs) {
     const selected = key === id;
@@ -236,6 +292,10 @@ function selectTab(id) {
     tab.tabIndex = selected ? 0 : -1;
     $(key).hidden = !selected;
   }
+  if (changed && !reducedMotion.matches) $(id).animate(
+    [{ opacity: .5, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }],
+    { duration: 200, easing: 'cubic-bezier(.22,1,.36,1)' }
+  );
   $('tab-' + id).focus();
 }
 
@@ -256,7 +316,7 @@ $('shortlist').addEventListener('click', event => {
   controls.scope.value = 'open';
   render();
   openJob(row.dataset.pick);
-  if (!matchMedia('(max-width:700px)').matches) scrollToWorkspace();
+  if (!narrow.matches) scrollToWorkspace();
 });
 $('jobs').addEventListener('click', event => {
   const row = event.target.closest('[data-job]');
@@ -274,12 +334,14 @@ $('detail').addEventListener('click', event => {
   if (event.target.closest('.back')) {
     setMobileDetail(false);
     const selected = $('jobs').querySelector('[aria-current="true"]');
-    selected?.focus();
+    selected?.focus({ preventScroll: true });
+    window.scrollTo({ top: mobileListPosition, behavior: 'instant' });
   }
   if (event.target.closest('.save')) {
     if (saved.has(state.selected)) saved.delete(state.selected);
     else saved.add(state.selected);
     try { localStorage.setItem('career-radar-saved', JSON.stringify([...saved])); } catch {}
+    showJobNotice(saved.has(state.selected) ? '已收藏岗位' : '已移除收藏');
     render();
     $('detail').querySelector('.save')?.focus();
   }
@@ -296,7 +358,28 @@ $('detail').addEventListener('keydown', event => {
   event.preventDefault();
   selectTab(detailTabs[next][0]);
 });
-for (const control of Object.values(controls)) control.addEventListener(control === controls.query ? 'input' : 'change', render);
+for (const control of Object.values(controls)) control.addEventListener(control === controls.query ? 'input' : 'change', () => {
+  $('jobs').scrollTop = 0;
+  render();
+});
+$('active-filters').addEventListener('click', event => {
+  const key = event.target.closest('[data-filter]')?.dataset.filter;
+  if (!key) return;
+  if (key === 'all') resetSearch();
+  else if (key === 'city') state.city = '';
+  else controls[key].value = key === 'scope' ? 'open' : '';
+  $('jobs').scrollTop = 0;
+  render();
+  $('active-filters').querySelector('button')?.focus();
+  if ($('active-filters').hidden) $('scope').focus();
+});
+document.addEventListener('keydown', event => {
+  if (event.key !== '/' || event.altKey || event.ctrlKey || event.metaKey || event.isComposing ||
+    event.target.closest?.('input,textarea,select,[contenteditable],dialog') || document.querySelector('dialog[open]')) return;
+  event.preventDefault();
+  setMobileDetail(false);
+  controls.query.focus();
+});
 $('sources-button').addEventListener('click', () => $('sources').showModal());
 $('close-sources').addEventListener('click', () => $('sources').close());
 $('boss-shortcut').addEventListener('click', () => {
@@ -307,21 +390,39 @@ $('boss-shortcut').addEventListener('click', () => {
   scrollToWorkspace();
 });
 
-loadTracks();
-render();
+function showJobNotice(text) {
+  const notice = $('job-notice');
+  clearTimeout(noticeTimer);
+  notice.textContent = text;
+  notice.hidden = false;
+  noticeTimer = setTimeout(() => { notice.hidden = true; }, 2400);
+}
 
-if (!state.offline) {
-  fetch('/api/jobs', { cache: 'no-store' }).then(response => {
+async function loadLiveFeed() {
+  if (state.loading) return;
+  state.loading = true;
+  state.feedUnavailable = false;
+  render();
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 9000);
+  try {
+    const response = await fetch('/api/jobs', { cache: 'no-store', signal: controller.signal });
     if (!response.ok) throw new Error('岗位更新读取失败');
-    return response.json();
-  }).then(feed => {
+    const feed = await response.json();
     if (!Array.isArray(feed.jobs)) throw new Error('无有效岗位目录');
     state.feed = feed;
     loadTracks();
-    render();
-  }).catch(() => {
+  } catch {
     state.feedUnavailable = true;
+  } finally {
+    clearTimeout(timeout);
+    state.loading = false;
     render();
-  });
+  }
 }
+
+$('feed-retry').addEventListener('click', loadLiveFeed);
+loadTracks();
+if (state.offline) render();
+else loadLiveFeed();
 

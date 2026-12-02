@@ -12,8 +12,9 @@
 <a class="skip-link button-md" href="#job-workspace">跳到岗位目录</a>
 <header class="top">
   <nav class="top-inner" aria-label="站点导航">
-    <a class="brand title-3" href="#page-title"><span aria-hidden="true">◉</span> 个人求职雷达</a>
+    <a class="brand title-3" href="#page-title"><span class="radar-mark" aria-hidden="true"></span>个人求职雷达</a>
     <div class="top-actions">
+      <a class="nav-catalog button-sm" href="#job-workspace">岗位目录</a>
       <button type="button" id="saved-shortcut" class="button-sm">收藏 <span id="saved-count" aria-label="已收藏数量">0</span></button>
       <button type="button" id="sources-button" class="button-sm">招聘来源</button>
       <button type="button" id="profile-button" class="button-sm">我的简历</button>
@@ -21,40 +22,57 @@
   </nav>
 </header>
 <main>
-  <section class="overview" aria-labelledby="page-title">
+  <section class="overview" aria-labelledby="page-title" id="overview">
     <div class="intro">
       <h1 class="heading-1" id="page-title">找到适合你的<br>下一段实习</h1>
-      <p class="body-3 muted">核对资格和截止，再决定先投哪一份。</p>
+      <p class="body-3 muted">在五城机会中，按城市和方向筛选，核对薪资、资格与简历匹配。</p>
       <form id="job-search" role="search">
-        <label class="sr-only" for="query">搜索公司、岗位或技能</label>
-        <input id="query" type="search" placeholder="搜索公司、岗位或技能">
+        <div class="search-input">
+          <label class="sr-only" for="query">搜索公司、岗位或技能</label>
+          <span class="search-mark" aria-hidden="true"></span>
+          <input id="query" type="search" placeholder="搜索公司、岗位或技能" autocomplete="off" aria-keyshortcuts="/">
+          <kbd aria-hidden="true">/</kbd>
+        </div>
         <button type="submit" class="primary button-md">查看岗位</button>
       </form>
       <div class="cities" id="cities" aria-label="工作城市"></div>
     </div>
-    <aside class="shortlist" aria-labelledby="picks-title">
-      <div class="shortlist-heading"><h2 class="heading-6" id="picks-title">优先查看</h2><span class="caption-2 muted" id="picks-filter">按匹配分排序</span></div>
-      <ul class="shortlist-list" id="shortlist"></ul>
-    </aside>
+    <div class="hero-visual">
+      <img src="/* skyline */" alt="" width="1280" height="853" fetchpriority="high">
+      <dl class="hero-metrics" aria-label="岗位目录概况">
+        <div><dt>已收录</dt><dd id="hero-total">—</dd></div>
+        <div><dt>可考虑投递</dt><dd id="hero-open">—</dd></div>
+        <div><dt>最近核验</dt><dd><time id="last-update">—</time></dd></div>
+      </dl>
+    </div>
   </section>
 
+  <aside class="shortlist" aria-labelledby="picks-title">
+    <div class="shortlist-heading"><h2 class="heading-6" id="picks-title">优先查看</h2><span class="caption-2 muted" id="picks-filter">按匹配分排序</span></div>
+    <ul class="shortlist-list" id="shortlist"></ul>
+  </aside>
   <section class="workspace" aria-label="岗位目录和分析" id="job-workspace" tabindex="-1">
     <section class="directory" aria-labelledby="list-title">
       <div class="directory-top">
         <div class="directory-heading"><h2 class="heading-5" id="list-title">岗位目录</h2><p class="caption-2 muted" id="result-count" aria-live="polite"></p></div>
-        <p class="caption-2 muted">最近核验 <strong id="last-update">–</strong></p>
       </div>
       <div class="filters">
         <label class="sr-only" for="track">岗位方向</label><select id="track"><option value="">所有方向</option></select>
         <label class="sr-only" for="scope">岗位状态</label><select id="scope"><option value="open">可考虑投递</option><option value="all">全部条目</option><option value="watch">门槛或状态待核</option><option value="project">招聘项目入口</option><option value="closed">已关闭</option><option value="saved">已收藏</option></select>
         <label class="sr-only" for="sort">排序依据</label><select id="sort"><option value="fit">匹配度排序</option><option value="checked">最近核验</option><option value="deadline">截止日期</option></select>
       </div>
+      <div class="active-filters" id="active-filters" aria-label="当前筛选" hidden></div>
       <ul class="job-list" id="jobs"></ul>
+      <div id="feed-feedback" class="feed-feedback" hidden>
+        <p id="feed-state" role="status"></p>
+        <button class="secondary button-sm" type="button" id="feed-retry" hidden>重新载入</button>
+      </div>
       <p class="feed-note" id="feed-note"></p>
     </section>
     <section class="detail" id="detail" aria-label="岗位分析"></section>
   </section>
 </main>
+<div class="job-notice" id="job-notice" role="status" hidden></div>
 
 <dialog id="sources">
   <div class="profile-head"><h2>招聘来源与覆盖</h2><button type="button" id="close-sources">关闭</button></div>
@@ -93,6 +111,10 @@
     <button type="button" class="button-sm secondary" id="materials-tab" aria-pressed="false">素材库</button>
   </nav>
   <p id="resume-status" class="caption-2 resume-status" role="status"></p>
+  <div id="resume-loading" class="resume-loading" aria-hidden="true" hidden>
+    <span class="skeleton"></span><span class="skeleton"></span><span class="skeleton"></span>
+  </div>
+  <button id="resume-retry" type="button" class="secondary button-sm" hidden>重新读取</button>
   <section id="resume-panel">
     <form id="resume-form">
       <fieldset id="resume-fields" disabled>
@@ -100,9 +122,11 @@
           <p class="caption-2" id="resume-current"></p>
           <a href="/api/resume/file" id="resume-download" hidden>下载 PDF</a>
         </div>
-        <label for="resume-file">上传或替换 PDF</label>
-        <input id="resume-file" name="file" type="file" accept="application/pdf,.pdf" aria-describedby="resume-file-help">
-        <small id="resume-file-help">最大 5 MB。保存后替换当前文件。</small>
+        <div class="resume-drop" id="resume-drop">
+          <label for="resume-file">上传或替换 PDF</label>
+          <input id="resume-file" name="file" type="file" accept="application/pdf,.pdf" aria-describedby="resume-file-help">
+          <small id="resume-file-help">可拖放 PDF，最大 5 MB。保存后替换当前文件。</small>
+        </div>
         <label for="resume-summary">用于岗位匹配的简历文字</label>
         <textarea id="resume-summary" name="summary" rows="6" maxlength="8000" placeholder="粘贴或编辑教育、项目、技能和到岗信息" aria-describedby="resume-summary-help"></textarea>
         <small id="resume-summary-help">可用最新版简历的文字更新匹配依据。PDF 单独保存，文字需要手动填写。已入库岗位会在复核后更新分析。</small>

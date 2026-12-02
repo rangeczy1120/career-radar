@@ -94,7 +94,10 @@ async function openResume(tab, job = null) {
     resumeStatus('上传和素材库可在在线私人网站使用。');
     return;
   }
+  await loadResumeRecord(job);
+}
 
+async function loadResumeRecord(job) {
   const loadId = ++resumeLoad;
   resumeJob = job;
   selectedMaterials = new Set();
@@ -109,6 +112,9 @@ async function openResume(tab, job = null) {
   $('materials-context').textContent = '';
   materialList.replaceChildren();
   resumeControls();
+  $('resume-loading').hidden = false;
+  $('resume-retry').hidden = true;
+  resumeDialog.setAttribute('aria-busy', 'true');
   resumeStatus('正在读取简历与素材…');
   try {
     const record = await resumeRequest();
@@ -122,7 +128,15 @@ async function openResume(tab, job = null) {
     renderMaterials();
     resumeStatus('');
   } catch (error) {
-    if (loadId === resumeLoad && resumeDialog.open) resumeStatus(error.message, true);
+    if (loadId === resumeLoad && resumeDialog.open) {
+      resumeStatus(error.message, true);
+      $('resume-retry').hidden = false;
+    }
+  } finally {
+    if (loadId === resumeLoad) {
+      $('resume-loading').hidden = true;
+      resumeDialog.removeAttribute('aria-busy');
+    }
   }
 }
 
@@ -171,18 +185,44 @@ $('detail').addEventListener('click', event => {
 });
 $('resume-tab').addEventListener('click', () => resumeTab('resume'));
 $('materials-tab').addEventListener('click', () => resumeTab('materials'));
+$('resume-retry').addEventListener('click', () => loadResumeRecord(resumeJob));
 
+const drop = $('resume-drop');
+const fileInput = $('resume-file');
+const validResumeFile = file => /\.pdf$/i.test(file.name) && file.size <= 5 * 1024 * 1024;
+drop.addEventListener('dragover', event => {
+  if (!event.dataTransfer.types.includes('Files')) return;
+  event.preventDefault();
+  if (fileInput.disabled || !resumeRecord || resumeSaving) return;
+  event.dataTransfer.dropEffect = 'copy';
+  drop.classList.add('dragging');
+});
+drop.addEventListener('dragleave', event => {
+  if (!drop.contains(event.relatedTarget)) drop.classList.remove('dragging');
+});
+drop.addEventListener('drop', event => {
+  event.preventDefault();
+  drop.classList.remove('dragging');
+  if (!resumeRecord || resumeSaving) return;
+  const files = event.dataTransfer.files;
+  if (files.length !== 1 || !validResumeFile(files[0])) {
+    resumeStatus('请拖入一个 5 MB 以内的 PDF。', true);
+    return;
+  }
+  fileInput.files = files;
+  resumeStatus('已选择「' + files[0].name + '」，点击保存简历上传。');
+});
 resumeForm.addEventListener('submit', event => {
   event.preventDefault();
-  const file = $('resume-file').files[0];
-  if (file && (!/\.pdf$/i.test(file.name) || file.size > 5 * 1024 * 1024)) {
+  const file = fileInput.files[0];
+  if (file && !validResumeFile(file)) {
     resumeStatus('请选择 5 MB 以内的 PDF。', true);
     return;
   }
   const form = new FormData(resumeForm);
   if (!file) form.delete('file');
   saveResumeData(form, 'resume', '简历已保存。', () => {
-    $('resume-file').value = '';
+    fileInput.value = '';
     $('resume-summary').value = resumeRecord.summary;
     renderResumeFile();
   });
