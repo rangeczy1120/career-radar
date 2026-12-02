@@ -10,6 +10,7 @@ const noCache = { 'cache-control': 'private, no-store', 'x-content-type-options'
 const textFields = ['company', 'title', 'type', 'source', 'requirement', 'evidence', 'gaps', 'resume', 'study'];
 const detailLists = ['duties', 'requirements', 'extras', 'conditions', 'match', 'rewrite', 'plan'];
 const detailTexts = ['deliverable', 'interview'];
+const seedSalary = new Map(seed.jobs.filter(job => job.salary).map(job => [job.id, job.salary]));
 const textValid = (value, max = 700) => typeof value === 'string' && value.trim().length > 0 && value.length <= max;
 const dateValid = value => typeof value === 'string' && datePattern.test(value)
   && !Number.isNaN(Date.parse(value)) && new Date(value).toISOString().startsWith(value);
@@ -36,6 +37,8 @@ function validateJob(job) {
     && linkValid(job.url) && linkValid(job.apply, true)
     && eligibility.has(job.eligibility) && statuses.has(job.status)
     && dateValid(job.checked) && (job.deadline === null || dateValid(job.deadline))
+    && (job.salary == null || (textValid(job.salary.label, 60)
+      && (job.salary.note === undefined || textValid(job.salary.note, 240))))
     && (job.detail === undefined || (job.detail && detailLists.every(key => Array.isArray(job.detail[key])
       && job.detail[key].length <= 12 && job.detail[key].every(item => textValid(item)))
       && detailTexts.every(key => textValid(job.detail[key]))));
@@ -50,7 +53,11 @@ async function readFeed(bucket) {
   const object = await bucket.get(feedKey);
   if (!object) return { feed: seed, etag: null };
   const stored = await object.json();
-  if (stored.schema === seed.schema) return { feed: stored, etag: object.etag };
+  if (stored.schema === seed.schema) {
+    const jobs = stored.jobs.map(job => !Object.hasOwn(job, 'salary') && seedSalary.has(job.id)
+      ? { ...job, salary: seedSalary.get(job.id) } : job);
+    return { feed: { ...stored, jobs }, etag: object.etag };
+  }
   const jobs = new Map(seed.jobs.map(job => [job.id, job]));
   for (const job of stored.jobs) {
     const revised = jobs.get(job.id);
@@ -74,8 +81,12 @@ async function updateFeed(bucket, input) {
   for (const job of input.upserts) {
     const { id, cities, tracks, jd, scores, url, apply, deadline, eligibility, status, checked } = job;
     const detail = job.detail ?? jobs.get(id)?.detail;
+    const salary = Object.hasOwn(job, 'salary') ? job.salary : jobs.get(id)?.salary;
     jobs.set(id, {
       id, cities, tracks, jd, scores, url, apply, deadline, eligibility, status, checked,
+      ...(salary === null ? { salary } : salary ? { salary: {
+        label: salary.label, ...(salary.note && { note: salary.note }),
+      } } : {}),
       ...(detail && { detail: Object.fromEntries([...detailLists, ...detailTexts].map(key => [key, detail[key]])) }),
       ...Object.fromEntries(textFields.map(field => [field, job[field]])),
     });
@@ -102,6 +113,8 @@ const writerSchema = { type: 'object', required: ['revision', 'date', 'note', 'u
   properties: { revision: { type: 'string' }, date: { type: 'string' }, note: { type: 'string' },
     upserts: { type: 'array', items: { type: 'object', required: Object.keys(properties), properties: {
       ...properties,
+      salary: { type: ['object', 'null'], description: '仅填写原招聘来源明确列出的日薪、月薪、补贴或面议。null 表示明确清除原值。',
+        required: ['label'], properties: { label: { type: 'string' }, note: { type: 'string' } } },
       detail: { type: 'object', required: [...detailLists, ...detailTexts], properties: {
         ...Object.fromEntries(detailLists.map(key => [key, { type: 'array', items: { type: 'string' } }])),
         ...Object.fromEntries(detailTexts.map(key => [key, { type: 'string' }])),

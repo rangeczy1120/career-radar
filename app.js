@@ -21,6 +21,7 @@ const status = job => job.status === 'closed' ? '来源显示已关闭'
   : closed(job) ? '已过截止日' : project(job) ? '招聘项目入口' : job.status === 'unknown' ? '状态待核' : '公开列出';
 const watch = job => ['门槛不符', '届别待核'].includes(job.eligibility);
 const available = job => !project(job) && !closed(job) && job.status === 'listed' && !watch(job);
+const salaryTag = job => job.salary ? ' <span class="row-pay">· ' + escape(job.salary.label) + '</span>' : '';
 const listItems = (items, ordered = false) => {
   if (!items?.length) return '';
   const tag = ordered ? 'ol' : 'ul';
@@ -51,7 +52,7 @@ function renderShortlist(jobs) {
     <li class="pick-item${index === 2 ? ' pick-third' : ''}">
       <button type="button" class="pick-row" data-pick="${escape(job.id)}">
         <span class="pick-copy"><span class="title-4">${escape(job.title)}</span>
-          <span class="caption-2 muted">${escape(job.company)} · ${escape(job.cities.join(' / '))}</span></span>
+          <span class="caption-2 muted">${escape(job.company)} · ${escape(job.cities.join(' / '))}${salaryTag(job)}</span></span>
         <strong class="heading-5 job-score" aria-label="匹配度 ${score(job)} 分">${score(job)}</strong>
       </button>
     </li>`).join('') : '<li class="empty-picks">当前城市暂无符合默认投递条件的岗位。可浏览待核条目。</li>';
@@ -98,7 +99,7 @@ function render() {
   $('jobs').innerHTML = visible.length ? visible.map(job => `
     <li><button class="job-row" type="button" data-job="${escape(job.id)}" aria-current="${job.id === state.selected}">
       <span class="job-name title-3">${escape(job.title)}</span>
-      <span class="job-meta caption-2">${escape(job.company)} · ${escape(job.cities.join(' / '))} · ${escape(job.tracks[0])}
+      <span class="job-meta caption-2">${escape(job.company)} · ${escape(job.cities.join(' / '))} · ${escape(job.tracks[0])}${salaryTag(job)}
         ${available(job) ? '' : '<span class="row-state"> · ' + escape(status(job)) + '</span>'}</span>
       <strong class="job-score heading-5" aria-label="匹配度 ${score(job)} 分">${score(job)}</strong>
     </button></li>`).join('') : `<li class="empty"><strong class="title-3">${scope === 'saved' ? '暂无收藏岗位' : '没有符合条件的岗位'}</strong>
@@ -140,11 +141,13 @@ function renderDetail(job) {
       <p class="detail-kicker caption-1">${escape(job.company)} · ${escape(job.tracks.join(' / '))}</p>
       <h2 class="detail-title heading-4" tabindex="-1">${escape(job.title)}</h2>
       <p class="detail-meta caption-2">${escape(job.cities.join(' / '))} · ${escape(job.type)} · ${escape(job.source)}</p>
-      <dl class="decision-bar">
+      <dl class="decision-bar${job.salary ? ' has-salary' : ''}">
         <div><dt class="caption-2">简历匹配</dt><dd class="title-1 score-number">${score(job)} <span class="caption-2">/ 100</span></dd></div>
         <div><dt class="caption-2">投递截止</dt><dd class="title-1">${job.deadline ? escape(job.deadline) : '未公布'}</dd></div>
         <div><dt class="caption-2">发布状态</dt><dd class="title-1">${escape(status(job))}</dd></div>
+        ${job.salary ? '<div><dt class="caption-2">公开薪资</dt><dd class="title-1 salary-value">' + escape(job.salary.label) + '</dd></div>' : ''}
       </dl>
+      ${job.salary?.note ? '<p class="caption-2 salary-note">' + escape(job.salary.note) + '</p>' : ''}
       <div class="eligibility${warning ? ' warning' : ''}">
         <strong class="title-3">投递资格 · ${escape(job.eligibility)}</strong>
         <p class="body-6">${escape(job.requirement)}</p>
