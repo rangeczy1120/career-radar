@@ -21,7 +21,7 @@
 }
 * {box-sizing:border-box}
 body {margin:0}
-body[data-view=welcome] {background:#181818;color:#fff}
+body[data-view=welcome] {background:#203956;color:#fff}
 [hidden] {display:none!important}
 p, h1, h2, h3, h4, dl, dd {margin:0}
 h1,h2,h3,h4 {text-wrap:balance}
@@ -133,25 +133,34 @@ button,.apply {transition:transform 200ms var(--motion),background-color 240ms v
 }
 .hero-visual img {
   width:100%;height:100%;display:block;object-fit:cover;object-position:64% 50%;
-  filter:saturate(.82) brightness(.88);animation:scene-arrive 1200ms var(--motion) both;
+  filter:saturate(.84) brightness(.85);animation:scene-arrive 1200ms var(--motion) both;
 }
+.hero-visual[data-particles=ready] img {animation:scene-form 1850ms var(--motion) both}
+.scene-particles {position:absolute;inset:0;width:100%;height:100%;z-index:2;pointer-events:none}
 .scene-lines {position:absolute;inset:0;display:flex;justify-content:space-evenly;pointer-events:none;z-index:1}
 .scene-lines span {height:100%;border-inline-start:1px solid rgb(196 232 255 / 9%)}
 .scene-lines::before,.scene-lines::after {content:"";position:absolute;inset:33% 0 auto;border-top:1px solid rgb(196 232 255 / 9%)}
 .scene-lines::after {inset-block-start:66%}
 .scene-sweep {
-  position:absolute;inset:0;z-index:1;border-right:1px solid #b3e8ff;box-shadow:6px 0 24px #83d9ff88;
+  position:absolute;inset:0;z-index:2;border-right:1px solid #b3e8ff;box-shadow:6px 0 24px #83d9ff88;
   opacity:0;pointer-events:none;animation:scan-across 1320ms var(--motion) 260ms both;
 }
-.hero-mode {
-  position:absolute;top:24px;right:32px;z-index:2;padding:8px 12px;border:1px solid rgb(220 229 243 / 18%);border-radius:8px;
-  background:rgb(24 27 33 / 64%);color:#e3f6ff;backdrop-filter:blur(12px);
+.hero-controls {
+  position:absolute;top:24px;right:32px;z-index:3;display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end;
 }
+.hero-mode,#motion-toggle {
+  padding:8px 12px;border:1px solid rgb(220 234 250 / 18%);border-radius:8px;
+  background:rgb(28 49 73 / 78%);color:#e3f6ff;backdrop-filter:blur(12px);
+}
+#motion-toggle {min-height:44px}
+#motion-toggle:hover {background:#284c70}
+#motion-toggle:focus-visible {outline-color:#91e5ff}
+.hero-visual.motion-paused :is(img,.scene-sweep) {animation:none}
 .hero-mode[data-state=loading] {color:#a9edff;animation:breathe 900ms var(--motion) 4 alternate}
 .hero-metrics {
-  position:absolute;inset:auto 32px 16px 64px;z-index:2;display:grid;grid-template-columns:1fr 1fr 1.34fr;gap:16px;
+  position:absolute;inset:auto 32px 16px 64px;z-index:3;display:grid;grid-template-columns:1fr 1fr 1.34fr;gap:16px;
   padding:16px;color:#fff;border:1px solid rgb(220 229 243 / 16%);border-radius:12px;
-  background:rgb(24 27 33 / 63%);backdrop-filter:blur(14px);font-variant-numeric:tabular-nums;
+  background:rgb(26 47 70 / 68%);backdrop-filter:blur(14px);font-variant-numeric:tabular-nums;
 }
 .hero-metrics div+div {border-inline-start:1px solid rgb(220 229 243 / 16%);padding-inline-start:16px}
 .hero-metrics dt {font-size:.875rem;line-height:1.25rem;color:#cfdef5}
@@ -159,6 +168,7 @@ button,.apply {transition:transform 200ms var(--motion),background-color 240ms v
 .hero-metrics time {font-size:1rem}
 @keyframes arrive {from {opacity:0;transform:translateY(12px)} to {opacity:1;transform:none}}
 @keyframes scene-arrive {from {opacity:.55;transform:scale(1.045)} to {opacity:1;transform:none}}
+@keyframes scene-form {from {opacity:.14;transform:scale(1.035)} to {opacity:1;transform:none}}
 @keyframes scan-across {
   0% {opacity:0;transform:translateX(-100%)}
   30% {opacity:.85}
@@ -437,7 +447,8 @@ dialog li+li {margin-top:8px}
     mask-image:linear-gradient(90deg,transparent,#000 10%,#000 91%,transparent),
       linear-gradient(180deg,transparent,#000 14%,#000 72%,transparent);
   }
-  .hero-mode {top:8px;right:8px;padding:4px 8px}
+  .hero-controls {top:8px;right:8px;left:8px;gap:4px}
+  .hero-mode,#motion-toggle {padding:4px 8px}
   .hero-metrics {inset:auto 8px 8px;grid-template-columns:1fr 1fr 1.3fr;gap:8px}
   .hero-metrics dt,.hero-metrics time {font-size:.75rem;line-height:1rem}
   .hero-metrics dd {font-size:1.125rem;line-height:1.5rem}

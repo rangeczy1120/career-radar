@@ -21,9 +21,13 @@
       <div class="hero-artwork" aria-hidden="true">
         <img src="/* skyline */" alt="" width="1280" height="853" fetchpriority="high">
         <div class="scene-lines"><span></span><span></span><span></span></div>
+        <canvas class="scene-particles" id="scene-particles" hidden></canvas>
         <div class="scene-sweep"></div>
       </div>
-      <span class="hero-mode caption-2" id="hero-mode">正在载入岗位</span>
+      <div class="hero-controls">
+        <span class="hero-mode caption-2" id="hero-mode">正在载入岗位</span>
+        <button type="button" class="button-sm" id="motion-toggle" hidden>暂停动效</button>
+      </div>
       <dl class="hero-metrics" aria-label="岗位目录概况">
         <div><dt>已收录</dt><dd id="hero-total">—</dd></div>
         <div><dt>可考虑投递</dt><dd id="hero-open">—</dd></div>
