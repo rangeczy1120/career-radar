@@ -3,13 +3,13 @@ import { seed } from './seed.mjs';
 
 const read = name => readFile(new URL(name, import.meta.url), 'utf8');
 const dest = name => new URL(name, import.meta.url);
-const [template, style, app, resumeUi, motion, manifest, skyline] = await Promise.all([
-  read('index.html'), read('style.css'), read('app.js'), read('resume-ui.js'), read('skyline-motion.js'), read('.openai/hosting.json'),
-  readFile(dest('assets/career-skyline.jpg')),
+const [template, style, app, resumeUi, motion, manifest, riverfront] = await Promise.all([
+  read('index.html'), read('style.css'), read('app.js'), read('resume-ui.js'), read('river-motion.js'), read('.openai/hosting.json'),
+  readFile(dest('assets/riverfront-dawn.jpg')),
 ]);
 const data = JSON.stringify(seed).replaceAll('<', '\\u003c');
 const page = offline => template.replace('/* styles */', () => style)
-  .replace('/* skyline */', () => 'data:image/jpeg;base64,' + skyline.toString('base64'))
+  .replace('/* riverfront */', () => 'data:image/jpeg;base64,' + riverfront.toString('base64'))
   .replace('/* payload */', () => 'window.OFFLINE=' + offline + ';window.INITIAL_FEED=' + data + ';')
   .replace('/* app */', () => [app, resumeUi, motion].join('\n'));
 

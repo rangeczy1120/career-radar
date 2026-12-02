@@ -102,7 +102,7 @@ function setFeedDate(date) {
 
 function renderWelcomeStatus() {
   const mode = $('hero-mode');
-  mode.dataset.state = state.loading ? 'loading' : 'ready';
+  mode.dataset.state = state.loading ? 'loading' : state.offline || state.feedUnavailable ? 'snapshot' : 'ready';
   mode.textContent = state.loading ? '正在载入岗位' : state.offline ? '本地目录快照'
     : state.feedUnavailable ? '随站目录快照' : '岗位目录已就绪';
 }

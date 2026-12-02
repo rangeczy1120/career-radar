@@ -10,27 +10,26 @@
 </head>
 <body data-view="welcome">
 <div id="welcome" class="welcome">
-  <header class="welcome-brand"><span class="radar-mark" aria-hidden="true"></span><span>个人求职雷达</span></header>
+  <div class="hero-visual" aria-hidden="true">
+    <img src="/* riverfront */" alt="" width="1536" height="1024" fetchpriority="high">
+    <canvas id="river-scene" hidden></canvas>
+  </div>
+  <header class="welcome-header">
+    <div class="welcome-brand"><span class="radar-mark" aria-hidden="true"></span><span>个人求职雷达</span></div>
+    <button type="button" class="button-sm" id="motion-toggle" hidden>暂停画面</button>
+  </header>
   <main class="welcome-main" aria-labelledby="welcome-title">
     <div class="welcome-copy">
       <h1 id="welcome-title" class="welcome-title" tabindex="-1">找到适合你的<br>下一段实习</h1>
-      <p class="welcome-description">追踪广州、深圳、上海、北京、武汉的金融与科技岗位，按简历匹配筛选机会。</p>
+      <p class="welcome-description">按简历匹配筛选五城岗位，查看岗位要求、薪资和投递入口。</p>
+      <p class="welcome-cities caption-2">广州 · 深圳 · 上海 · 北京 · 武汉</p>
       <a href="#workbench" id="enter-workbench" class="button-md">进入岗位工作台</a>
-    </div>
-    <div class="hero-visual">
-      <div class="hero-artwork" aria-hidden="true">
-        <img src="/* skyline */" alt="" width="1280" height="853" fetchpriority="high" hidden>
-        <canvas class="scene-particles" id="scene-particles" hidden></canvas>
-      </div>
-      <div class="hero-controls">
-        <span class="hero-mode caption-2" id="hero-mode">正在载入岗位</span>
-        <button type="button" class="button-sm" id="motion-toggle" hidden>暂停动效</button>
-      </div>
       <dl class="hero-metrics" aria-label="岗位目录概况">
         <div><dt>已收录</dt><dd id="hero-total">—</dd></div>
         <div><dt>可考虑投递</dt><dd id="hero-open">—</dd></div>
         <div><dt>最近核验</dt><dd><time id="last-update">—</time></dd></div>
       </dl>
+      <p class="hero-mode caption-2" id="hero-mode" role="status">正在载入岗位</p>
     </div>
   </main>
 </div>
