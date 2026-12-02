@@ -16,6 +16,7 @@ const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({
 })[char]);
 const score = job => job.scores.reduce((sum, part) => sum + part, 0);
 const project = job => job.type === '招聘项目';
+const boss = job => job.source === 'BOSS直聘';
 const closed = job => job.status === 'closed' || Boolean(job.deadline && job.deadline < today);
 const status = job => job.status === 'closed' ? '来源显示已关闭'
   : closed(job) ? '已过截止日' : project(job) ? '招聘项目入口' : job.status === 'unknown' ? '状态待核' : '公开列出';
@@ -63,7 +64,7 @@ function render() {
   const scope = controls.scope.value;
   const query = controls.query.value.trim().toLowerCase();
   const visible = jobs.filter(job => {
-    const haystack = [job.title, job.company, ...job.cities, ...job.tracks, ...job.jd, job.requirement,
+    const haystack = [job.title, job.company, job.source, ...job.cities, ...job.tracks, ...job.jd, job.requirement,
       ...(job.detail?.requirements || []), ...(job.detail?.duties || [])].join(' ').toLowerCase();
     return (!state.city || job.cities.includes(state.city))
       && (!controls.track.value || job.tracks.includes(controls.track.value))
@@ -87,8 +88,9 @@ function render() {
   $('saved-shortcut').setAttribute('aria-pressed', scope === 'saved');
   $('last-update').textContent = state.feed.updated;
   $('result-count').textContent = visible.length + (scope === 'open' ? ' 个可考虑投递' : ' 条结果');
-  $('source-counts').textContent = '目录收录 ' + jobs.filter(job => !project(job)).length + ' 个具体岗位和 '
-    + jobs.filter(project).length + ' 个招聘项目入口。';
+  const bossCount = jobs.filter(boss).length;
+  $('source-counts').textContent = '目录收录 ' + jobs.filter(job => !project(job) && !boss(job)).length + ' 个具体岗位、'
+    + jobs.filter(project).length + ' 个项目入口' + (bossCount ? '和 ' + bossCount + ' 条 BOSS 线索。' : '。');
   $('feed-note').textContent = state.offline
     ? '本地版 · ' + state.feed.note
     : state.feed.note + (state.feedUnavailable ? ' 暂时无法读取线上更新。' : '');
@@ -130,11 +132,12 @@ function renderDetail(job) {
   if (!available(job)) applicationLabel = '查看招聘原页';
   if (project(job)) applicationLabel = '进入官方招聘系统';
   if (!project(job) && job.status === 'unknown' && !closed(job) && !watch(job)) applicationLabel = '核对投递入口';
+  if (boss(job)) applicationLabel = job.apply === job.url ? '打开 BOSS 列表搜索' : '打开 BOSS 职位';
   const applicationHref = project(job) || (!closed(job) && !watch(job)) ? job.apply : job.url;
   const warning = job.eligibility !== '可考虑' || !available(job);
   const d = job.detail;
   const sourceLink = '<a href="' + link(job.url) + '" target="_blank" rel="noopener noreferrer">'
-    + (project(job) ? '查看官方项目说明' : job.source.includes('索引') ? '查看完整 JD 索引' : '查看发布方完整 JD 原文') + '</a>';
+    + (boss(job) ? '查看 BOSS 公开列表' : project(job) ? '查看官方项目说明' : job.source.includes('索引') ? '查看完整 JD 索引' : '查看发布方完整 JD 原文') + '</a>';
   $('detail').innerHTML = `
     <div class="detail-top">
       <button type="button" class="back secondary button-sm">返回岗位目录</button>
@@ -142,7 +145,7 @@ function renderDetail(job) {
       <h2 class="detail-title heading-4" tabindex="-1">${escape(job.title)}</h2>
       <p class="detail-meta caption-2">${escape(job.cities.join(' / '))} · ${escape(job.type)} · ${escape(job.source)}</p>
       <dl class="decision-bar${job.salary ? ' has-salary' : ''}">
-        <div><dt class="caption-2">简历匹配</dt><dd class="title-1 score-number">${score(job)} <span class="caption-2">/ 100</span></dd></div>
+        <div><dt class="caption-2">${boss(job) && job.status === 'unknown' ? '匹配初评' : '简历匹配'}</dt><dd class="title-1 score-number">${score(job)} <span class="caption-2">/ 100</span></dd></div>
         <div><dt class="caption-2">投递截止</dt><dd class="title-1">${job.deadline ? escape(job.deadline) : '未公布'}</dd></div>
         <div><dt class="caption-2">发布状态</dt><dd class="title-1">${escape(status(job))}</dd></div>
         ${job.salary ? '<div><dt class="caption-2">公开薪资</dt><dd class="title-1 salary-value">' + escape(job.salary.label) + '</dd></div>' : ''}
@@ -163,11 +166,11 @@ function renderDetail(job) {
     </div>
     <div class="detail-nav" role="tablist" aria-label="岗位详情">
       ${detailTabs.map(([id, label])=>'<button type="button" role="tab" class="button-sm" id="tab-' + id + '" aria-controls="' + id
-        + '" aria-selected="' + (state.tab === id) + '" tabindex="' + (state.tab === id ? '0' : '-1') + '">' + (id === 'posting' && project(job) ? '项目说明' : label) + '</button>').join('')}
+        + '" aria-selected="' + (state.tab === id) + '" tabindex="' + (state.tab === id ? '0' : '-1') + '">' + (id === 'posting' ? (boss(job) ? '职位摘要' : project(job) ? '项目说明' : label) : label) + '</button>').join('')}
     </div>
     <div class="analysis">
       <section id="posting" role="tabpanel" aria-labelledby="tab-posting" tabindex="0"${state.tab !== 'posting' ? ' hidden' : ''}>
-        <p class="caption-2 muted">${project(job) ? '公开项目资料整理' : d ? '公开 JD 逐项解读' : '公开 JD 摘要'} · ${sourceLink} · ${escape(job.checked)} 核验</p>
+        <p class="caption-2 muted">${boss(job) ? '公开列表摘要，完整 JD 待核' : project(job) ? '公开项目资料整理' : d ? '公开 JD 逐项解读' : '公开 JD 摘要'} · ${sourceLink} · ${escape(job.checked)} 核验</p>
         ${d ? section(project(job) ? '项目内容' : '工作职责', d.duties) + section('任职资格', d.requirements)
           + section('优先条件与其他信息', d.extras) + section('地点与投递条件', d.conditions) : listItems(job.jd)}
       </section>
@@ -297,6 +300,13 @@ $('profile-button').addEventListener('click', () => $('profile').showModal());
 $('close-profile').addEventListener('click', () => $('profile').close());
 $('sources-button').addEventListener('click', () => $('sources').showModal());
 $('close-sources').addEventListener('click', () => $('sources').close());
+$('boss-shortcut').addEventListener('click', () => {
+  $('sources').close();
+  resetSearch('all');
+  controls.query.value = 'BOSS直聘';
+  render();
+  scrollToWorkspace();
+});
 
 loadTracks();
 render();
