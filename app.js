@@ -82,7 +82,7 @@ const skeletonRows = count => '<li class="skeleton-row" aria-hidden="true"><i cl
 function renderLoading() {
   $('hero-total').textContent = '—';
   $('hero-open').textContent = '—';
-  $('last-update').textContent = '—';
+  setFeedDate('');
   $('result-count').textContent = '载入中';
   $('jobs').innerHTML = skeletonRows(5);
   $('shortlist').innerHTML = skeletonRows(3);
@@ -91,11 +91,28 @@ function renderLoading() {
   $('source-counts').textContent = '正在读取岗位目录。';
 }
 
+function setFeedDate(date) {
+  for (const id of ['last-update', 'job-update']) {
+    const label = $(id);
+    label.textContent = date || '—';
+    if (date) label.dateTime = date;
+    else label.removeAttribute('datetime');
+  }
+}
+
+function renderWelcomeStatus() {
+  const mode = $('hero-mode');
+  mode.dataset.state = state.loading ? 'loading' : 'ready';
+  mode.textContent = state.loading ? '正在载入岗位' : state.offline ? '本地目录快照'
+    : state.feedUnavailable ? '随站目录快照' : '岗位目录已就绪';
+}
+
 function render() {
   $('cities').innerHTML = ['', ...cities].map(city =>
     '<button class="city button-sm" type="button" data-city="' + city + '" aria-pressed="' + (city === state.city) + '">' + (city || '全部城市') + '</button>'
   ).join('');
   renderFilters();
+  renderWelcomeStatus();
   workspace.setAttribute('aria-busy', String(state.loading));
   $('feed-feedback').hidden = !state.loading && !state.feedUnavailable;
   $('feed-state').textContent = state.loading ? '正在读取最新岗位与匹配结果…' : state.feedUnavailable ? '暂时无法读取线上更新，已显示随站快照。' : '';
@@ -133,9 +150,7 @@ function render() {
   $('saved-shortcut').setAttribute('aria-pressed', scope === 'saved');
   $('hero-total').textContent = jobs.length;
   $('hero-open').textContent = jobs.filter(available).length;
-  const lastUpdate = $('last-update');
-  lastUpdate.textContent = state.feed.updated;
-  lastUpdate.dateTime = state.feed.updated;
+  setFeedDate(state.feed.updated);
   $('result-count').textContent = visible.length + (scope === 'open' ? ' 个可考虑投递' : ' 条结果');
   const bossCount = jobs.filter(boss).length;
   $('source-counts').textContent = '目录收录 ' + jobs.filter(job => !project(job) && !boss(job)).length + ' 个具体岗位、'
@@ -374,7 +389,7 @@ $('active-filters').addEventListener('click', event => {
   if ($('active-filters').hidden) $('scope').focus();
 });
 document.addEventListener('keydown', event => {
-  if (event.key !== '/' || event.altKey || event.ctrlKey || event.metaKey || event.isComposing ||
+  if ($('workbench').hidden || event.key !== '/' || event.altKey || event.ctrlKey || event.metaKey || event.isComposing ||
     event.target.closest?.('input,textarea,select,[contenteditable],dialog') || document.querySelector('dialog[open]')) return;
   event.preventDefault();
   setMobileDetail(false);
@@ -421,6 +436,38 @@ async function loadLiveFeed() {
   }
 }
 
+function showPage(fromNavigation) {
+  const hash = location.hash;
+  const welcome = !hash || hash === '#welcome';
+  const changed = $('workbench').hidden !== welcome;
+  $('welcome').hidden = !welcome;
+  $('workbench').hidden = welcome;
+  document.body.dataset.view = welcome ? 'welcome' : 'workbench';
+  if (!changed) return;
+
+  if (welcome) {
+    document.querySelectorAll('dialog[open]').forEach(dialog => dialog.close());
+    $('job-notice').hidden = true;
+  } else {
+    setMobileDetail(false);
+  }
+  const target = !welcome && hash === '#job-workspace' ? workspace : null;
+  const heading = target || $(welcome ? 'welcome-title' : 'page-title');
+  requestAnimationFrame(() => {
+    if (target) target.scrollIntoView({ block: 'start' });
+    else window.scrollTo({ top: 0, behavior: 'instant' });
+    if (fromNavigation) heading.focus({ preventScroll: true });
+  });
+}
+
+$('enter-workbench').addEventListener('click', event => {
+  if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  history.pushState(null, '', '#workbench');
+  showPage(true);
+});
+window.addEventListener('hashchange', () => showPage(true));
+showPage(false);
 $('feed-retry').addEventListener('click', loadLiveFeed);
 loadTracks();
 if (state.offline) render();

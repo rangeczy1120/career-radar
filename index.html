@@ -8,11 +8,34 @@
 <title>个人求职雷达</title>
 <style>/* styles */</style>
 </head>
-<body>
+<body data-view="welcome">
+<div id="welcome" class="welcome">
+  <header class="welcome-brand"><span class="radar-mark" aria-hidden="true"></span><span>个人求职雷达</span></header>
+  <main class="welcome-main" aria-labelledby="welcome-title">
+    <div class="welcome-copy">
+      <h1 id="welcome-title" class="welcome-title" tabindex="-1">找到适合你的<br>下一段实习</h1>
+      <p class="welcome-description">追踪广州、深圳、上海、北京、武汉的金融与科技岗位，按简历匹配筛选机会。</p>
+      <a href="#workbench" id="enter-workbench" class="button-md">进入岗位工作台</a>
+    </div>
+    <div class="hero-visual">
+      <img src="/* skyline */" alt="" width="1280" height="853" fetchpriority="high">
+      <div class="scene-lines" aria-hidden="true"><span></span><span></span><span></span></div>
+      <div class="scene-sweep" aria-hidden="true"></div>
+      <span class="hero-mode caption-2" id="hero-mode">正在载入岗位</span>
+      <dl class="hero-metrics" aria-label="岗位目录概况">
+        <div><dt>已收录</dt><dd id="hero-total">—</dd></div>
+        <div><dt>可考虑投递</dt><dd id="hero-open">—</dd></div>
+        <div><dt>最近核验</dt><dd><time id="last-update">—</time></dd></div>
+      </dl>
+    </div>
+  </main>
+</div>
+
+<div id="workbench" hidden>
 <a class="skip-link button-md" href="#job-workspace">跳到岗位目录</a>
 <header class="top">
   <nav class="top-inner" aria-label="站点导航">
-    <a class="brand title-3" href="#page-title"><span class="radar-mark" aria-hidden="true"></span>个人求职雷达</a>
+    <a class="brand title-3" href="#welcome" aria-label="个人求职雷达，返回首页"><span class="radar-mark" aria-hidden="true"></span>个人求职雷达</a>
     <div class="top-actions">
       <a class="nav-catalog button-sm" href="#job-workspace">岗位目录</a>
       <button type="button" id="saved-shortcut" class="button-sm">收藏 <span id="saved-count" aria-label="已收藏数量">0</span></button>
@@ -24,8 +47,7 @@
 <main>
   <section class="overview" aria-labelledby="page-title" id="overview">
     <div class="intro">
-      <h1 class="heading-1" id="page-title">找到适合你的<br>下一段实习</h1>
-      <p class="body-3 muted">在五城机会中，按城市和方向筛选，核对薪资、资格与简历匹配。</p>
+      <h1 class="heading-4" id="page-title" tabindex="-1">岗位工作台</h1>
       <form id="job-search" role="search">
         <div class="search-input">
           <label class="sr-only" for="query">搜索公司、岗位或技能</label>
@@ -37,14 +59,7 @@
       </form>
       <div class="cities" id="cities" aria-label="工作城市"></div>
     </div>
-    <div class="hero-visual">
-      <img src="/* skyline */" alt="" width="1280" height="853" fetchpriority="high">
-      <dl class="hero-metrics" aria-label="岗位目录概况">
-        <div><dt>已收录</dt><dd id="hero-total">—</dd></div>
-        <div><dt>可考虑投递</dt><dd id="hero-open">—</dd></div>
-        <div><dt>最近核验</dt><dd><time id="last-update">—</time></dd></div>
-      </dl>
-    </div>
+    <p class="workspace-date caption-2 muted">最近核验 <time id="job-update">—</time></p>
   </section>
 
   <aside class="shortlist" aria-labelledby="picks-title">
@@ -72,6 +87,7 @@
     <section class="detail" id="detail" aria-label="岗位分析"></section>
   </section>
 </main>
+</div>
 <div class="job-notice" id="job-notice" role="status" hidden></div>
 
 <dialog id="sources">
