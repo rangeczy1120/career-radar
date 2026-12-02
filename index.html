@@ -4,36 +4,51 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
+<meta name="description" content="从五城岗位中筛选机会，查看投递资格、简历匹配与准备计划。">
 <title>个人求职雷达</title>
 <style>/* styles */</style>
 </head>
 <body>
+<a class="skip-link button-md" href="#job-workspace">跳到岗位目录</a>
 <header class="top">
-  <div class="top-inner">
-    <a class="brand" href="#"><span aria-hidden="true">◉</span> 个人求职雷达</a>
-    <div class="top-actions"><button type="button" id="sources-button">招聘来源</button><button type="button" id="profile-button">匹配依据</button></div>
-  </div>
+  <nav class="top-inner" aria-label="站点导航">
+    <a class="brand title-3" href="#page-title"><span aria-hidden="true">◉</span> 个人求职雷达</a>
+    <div class="top-actions">
+      <button type="button" id="saved-shortcut" class="button-sm">收藏 <span id="saved-count" aria-label="已收藏数量">0</span></button>
+      <button type="button" id="sources-button" class="button-sm">招聘来源</button>
+      <button type="button" id="profile-button" class="button-sm">匹配依据</button>
+    </div>
+  </nav>
 </header>
 <main>
   <section class="overview" aria-labelledby="page-title">
-    <div><p class="eyebrow">求职工作台</p><h1 id="page-title">求职工作台</h1><p class="muted">广州、深圳、上海、北京、武汉</p></div>
-    <div class="overview-stats">
-      <div><strong id="active-count">–</strong><span>岗位待投递核实</span></div>
-      <div><strong id="saved-count">–</strong><span>已收藏</span></div>
-      <div><strong id="last-update">–</strong><span>最近岗位更新</span></div>
+    <div class="intro">
+      <h1 class="heading-1" id="page-title">找到适合你的<br>下一段实习</h1>
+      <p class="body-3 muted">核对资格和截止，再决定先投哪一份。</p>
+      <form id="job-search" role="search">
+        <label class="sr-only" for="query">搜索公司、岗位或技能</label>
+        <input id="query" type="search" placeholder="搜索公司、岗位或技能">
+        <button type="submit" class="primary button-md">查看岗位</button>
+      </form>
+      <div class="cities" id="cities" aria-label="工作城市"></div>
     </div>
+    <aside class="shortlist" aria-labelledby="picks-title">
+      <div class="shortlist-heading"><h2 class="heading-6" id="picks-title">优先查看</h2><span class="caption-2 muted" id="picks-filter">按匹配分排序</span></div>
+      <ul class="shortlist-list" id="shortlist"></ul>
+    </aside>
   </section>
 
-  <section class="workspace" aria-label="岗位目录和分析">
+  <section class="workspace" aria-label="岗位目录和分析" id="job-workspace" tabindex="-1">
     <section class="directory" aria-labelledby="list-title">
-      <div class="directory-top"><h2 id="list-title">岗位目录</h2><label class="sr-only" for="query">搜索岗位</label><input id="query" type="search" placeholder="搜索公司、岗位或技能"></div>
-      <div class="cities" id="cities" aria-label="工作城市"></div>
+      <div class="directory-top">
+        <div class="directory-heading"><h2 class="heading-5" id="list-title">岗位目录</h2><p class="caption-2 muted" id="result-count" aria-live="polite"></p></div>
+        <p class="caption-2 muted">最近核验 <strong id="last-update">–</strong></p>
+      </div>
       <div class="filters">
         <label class="sr-only" for="track">岗位方向</label><select id="track"><option value="">所有方向</option></select>
         <label class="sr-only" for="scope">岗位状态</label><select id="scope"><option value="open">可考虑投递</option><option value="all">全部条目</option><option value="watch">门槛或状态待核</option><option value="project">招聘项目入口</option><option value="closed">已关闭</option><option value="saved">已收藏</option></select>
         <label class="sr-only" for="sort">排序依据</label><select id="sort"><option value="fit">匹配度排序</option><option value="checked">最近核验</option><option value="deadline">截止日期</option></select>
       </div>
-      <p class="result-count" id="result-count" aria-live="polite"></p>
       <ul class="job-list" id="jobs"></ul>
       <p class="feed-note" id="feed-note"></p>
     </section>

@@ -2,7 +2,8 @@ const cities = ['广州', '深圳', '上海', '北京', '武汉'];
 const $ = id => document.getElementById(id);
 const controls = { query: $('query'), track: $('track'), scope: $('scope'), sort: $('sort') };
 const workspace = document.querySelector('.workspace');
-const state = { city: '', selected: '', feed: window.INITIAL_FEED, offline: window.OFFLINE };
+const state = { city: '', selected: '', tab: 'posting', feed: window.INITIAL_FEED, offline: window.OFFLINE };
+const detailTabs = [['posting', '岗位 JD'], ['fit', '简历匹配'], ['rewrite', '简历改写'], ['practice', '技能计划']];
 const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Shanghai', dateStyle: 'short' }).format(new Date());
 let saved = new Set();
 
@@ -42,6 +43,20 @@ function loadTracks() {
   controls.track.value = tracks.includes(selected) ? selected : '';
 }
 
+function renderShortlist(jobs) {
+  const ranked = jobs.filter(job => available(job) && (!state.city || job.cities.includes(state.city)))
+    .sort((a, b) => score(b) - score(a)).slice(0, 3);
+  $('picks-filter').textContent = state.city ? state.city + ' · 按匹配分排序' : '按匹配分排序';
+  $('shortlist').innerHTML = ranked.length ? ranked.map((job, index) => `
+    <li class="pick-item${index === 2 ? ' pick-third' : ''}">
+      <button type="button" class="pick-row" data-pick="${escape(job.id)}">
+        <span class="pick-copy"><span class="title-4">${escape(job.title)}</span>
+          <span class="caption-2 muted">${escape(job.company)} · ${escape(job.cities.join(' / '))}</span></span>
+        <strong class="heading-5 job-score" aria-label="匹配度 ${score(job)} 分">${score(job)}</strong>
+      </button>
+    </li>`).join('') : '<li class="empty-picks">当前城市暂无符合默认投递条件的岗位。可浏览待核条目。</li>';
+}
+
 function render() {
   const jobs = state.feed.jobs;
   const scope = controls.scope.value;
@@ -63,32 +78,44 @@ function render() {
     return score(b) - score(a);
   });
 
-  if (!visible.some(job => job.id === state.selected)) state.selected = visible[0]?.id || '';
-  $('active-count').textContent = jobs.filter(available).length;
+  if (!visible.some(job => job.id === state.selected)) {
+    state.selected = visible[0]?.id || '';
+    state.tab = 'posting';
+  }
   $('saved-count').textContent = jobs.filter(job => saved.has(job.id)).length;
+  $('saved-shortcut').setAttribute('aria-pressed', scope === 'saved');
   $('last-update').textContent = state.feed.updated;
-  $('result-count').textContent = visible.length + ' 条结果';
+  $('result-count').textContent = visible.length + (scope === 'open' ? ' 个可考虑投递' : ' 条结果');
   $('source-counts').textContent = '目录收录 ' + jobs.filter(job => !project(job)).length + ' 个具体岗位和 '
     + jobs.filter(project).length + ' 个招聘项目入口。';
   $('feed-note').textContent = state.offline
     ? '本地版 · ' + state.feed.note
     : state.feed.note + (state.feedUnavailable ? ' 暂时无法读取线上更新。' : '');
   $('cities').innerHTML = ['', ...cities].map(city =>
-    '<button class="city" type="button" data-city="' + city + '" aria-pressed="' + (city === state.city) + '">' + (city || '五城') + '</button>'
+    '<button class="city button-sm" type="button" data-city="' + city + '" aria-pressed="' + (city === state.city) + '">' + (city || '全部') + '</button>'
   ).join('');
+  renderShortlist(jobs);
   $('jobs').innerHTML = visible.length ? visible.map(job => `
     <li><button class="job-row" type="button" data-job="${escape(job.id)}" aria-current="${job.id === state.selected}">
-      <span class="job-name">${escape(job.title)}</span>
-      <span class="job-meta">${escape(job.company)} · ${escape(job.cities.join(' / '))} · ${escape(job.tracks[0])}</span>
-      <span class="job-score" aria-label="匹配度 ${score(job)} 分">${score(job)}</span>
-    </button></li>`).join('') : '<li class="empty">没有符合条件的岗位。试试更换城市、方向或岗位状态。</li>';
+      <span class="job-name title-3">${escape(job.title)}</span>
+      <span class="job-meta caption-2">${escape(job.company)} · ${escape(job.cities.join(' / '))} · ${escape(job.tracks[0])}
+        ${available(job) ? '' : '<span class="row-state"> · ' + escape(status(job)) + '</span>'}</span>
+      <strong class="job-score heading-5" aria-label="匹配度 ${score(job)} 分">${score(job)}</strong>
+    </button></li>`).join('') : `<li class="empty"><strong class="title-3">${scope === 'saved' ? '暂无收藏岗位' : '没有符合条件的岗位'}</strong>
+      <p class="caption-2 muted">${scope === 'saved' ? '打开任一岗位详情，点击收藏岗位。' : '尝试更换城市、关键词、方向或岗位状态。'}</p>
+      <button id="reset-search" class="secondary button-sm" type="button">${scope === 'saved' ? '浏览岗位' : '重置筛选'}</button></li>`;
   renderDetail(visible.find(job => job.id === state.selected));
+}
+
+function setMobileDetail(open) {
+  workspace.classList.toggle('detail-open', open);
+  document.body.classList.toggle('show-detail', open);
 }
 
 function renderDetail(job) {
   if (!job) {
     $('detail').innerHTML = '<p class="empty">选择一个岗位查看 JD 和匹配分析。</p>';
-    workspace.classList.remove('detail-open');
+    setMobileDetail(false);
     return;
   }
 
@@ -103,39 +130,52 @@ function renderDetail(job) {
   if (project(job)) applicationLabel = '进入官方招聘系统';
   if (!project(job) && job.status === 'unknown' && !closed(job) && !watch(job)) applicationLabel = '核对投递入口';
   const applicationHref = project(job) || (!closed(job) && !watch(job)) ? job.apply : job.url;
-  const warning = !available(job);
+  const warning = job.eligibility !== '可考虑' || !available(job);
   const d = job.detail;
   const sourceLink = '<a href="' + link(job.url) + '" target="_blank" rel="noopener noreferrer">'
     + (project(job) ? '查看官方项目说明' : job.source.includes('索引') ? '查看完整 JD 索引' : '查看发布方完整 JD 原文') + '</a>';
   $('detail').innerHTML = `
     <div class="detail-top">
-      <button type="button" class="back">返回岗位目录</button>
-      <p class="detail-kicker">${escape(job.company)} · ${escape(job.tracks.join(' / '))}</p>
-      <h2 class="detail-title" tabindex="-1">${escape(job.title)}</h2>
-      <p class="detail-meta">${escape(job.cities.join(' / '))} · ${escape(job.type)} · ${status(job)} · ${job.deadline ? '截止 ' + escape(job.deadline) : '截止未公布'}</p>
+      <button type="button" class="back secondary button-sm">返回岗位目录</button>
+      <p class="detail-kicker caption-1">${escape(job.company)} · ${escape(job.tracks.join(' / '))}</p>
+      <h2 class="detail-title heading-4" tabindex="-1">${escape(job.title)}</h2>
+      <p class="detail-meta caption-2">${escape(job.cities.join(' / '))} · ${escape(job.type)} · ${escape(job.source)}</p>
+      <dl class="decision-bar">
+        <div><dt class="caption-2">简历匹配</dt><dd class="title-1 score-number">${score(job)} <span class="caption-2">/ 100</span></dd></div>
+        <div><dt class="caption-2">投递截止</dt><dd class="title-1">${job.deadline ? escape(job.deadline) : '未公布'}</dd></div>
+        <div><dt class="caption-2">发布状态</dt><dd class="title-1">${escape(status(job))}</dd></div>
+      </dl>
+      <div class="eligibility${warning ? ' warning' : ''}">
+        <strong class="title-3">投递资格 · ${escape(job.eligibility)}</strong>
+        <p class="body-6">${escape(job.requirement)}</p>
+      </div>
+      <div class="match-reason">
+        <h3 class="title-3">为什么匹配</h3>
+        <p class="body-3 muted">${escape(job.evidence)}</p>
+      </div>
       <div class="detail-actions">
-        <a class="apply" href="${link(applicationHref)}" target="_blank" rel="noopener noreferrer">${applicationLabel}</a>
-        <button class="save" type="button" aria-pressed="${saved.has(job.id)}">${saved.has(job.id) ? '取消收藏' : '收藏岗位'}</button>
-        <span class="source">${escape(job.source)} · ${escape(job.checked)} 核验</span>
+        <a class="apply primary button-md" href="${link(applicationHref)}" target="_blank" rel="noopener noreferrer">${applicationLabel}</a>
+        <button class="save secondary button-md" type="button" aria-pressed="${saved.has(job.id)}">${saved.has(job.id) ? '取消收藏' : '收藏岗位'}</button>
       </div>
     </div>
-    <div class="match">
-      <div class="match-value"><strong>${score(job)}</strong><span>匹配度 / 100</span></div>
-      <div class="match-parts">${metrics}</div>
+    <div class="detail-nav" role="tablist" aria-label="岗位详情">
+      ${detailTabs.map(([id, label])=>'<button type="button" role="tab" class="button-sm" id="tab-' + id + '" aria-controls="' + id
+        + '" aria-selected="' + (state.tab === id) + '" tabindex="' + (state.tab === id ? '0' : '-1') + '">' + (id === 'posting' && project(job) ? '项目说明' : label) + '</button>').join('')}
     </div>
-    <p class="eligibility${warning ? ' warning' : ''}"><strong>投递资格 · ${escape(job.eligibility)}</strong> ${escape(job.requirement)}</p>
-    <nav class="detail-nav" aria-label="详情导航">
-      <a href="#posting">${project(job) ? '项目说明' : '岗位 JD'}</a><a href="#fit">匹配分析</a><a href="#rewrite">简历改写</a><a href="#practice">技能计划</a>
-    </nav>
     <div class="analysis">
-      <section id="posting"><h3>${project(job) ? '官方项目说明' : '岗位 JD'}</h3>
-        <p class="caption">${project(job) ? '公开项目资料整理' : d ? '按发布方公开内容逐项转述' : '公开 JD 摘要'} · ${sourceLink}</p>
+      <section id="posting" role="tabpanel" aria-labelledby="tab-posting" tabindex="0"${state.tab !== 'posting' ? ' hidden' : ''}>
+        <p class="caption-2 muted">${project(job) ? '公开项目资料整理' : d ? '公开 JD 逐项解读' : '公开 JD 摘要'} · ${sourceLink} · ${escape(job.checked)} 核验</p>
         ${d ? section(project(job) ? '项目内容' : '工作职责', d.duties) + section('任职资格', d.requirements)
           + section('优先条件与其他信息', d.extras) + section('地点与投递条件', d.conditions) : listItems(job.jd)}
       </section>
-      <section id="fit"><h3>简历匹配分析</h3><p>${escape(job.evidence)}</p>${listItems(d?.match)}<p class="gap"><strong>待补证据　</strong>${escape(job.gaps)}</p></section>
-      <section id="rewrite"><h3>简历修改建议</h3>${d?.rewrite?.length ? listItems(d.rewrite, true) : '<p>' + escape(job.resume) + '</p>'}</section>
-      <section id="practice"><h3>技能学习与练习</h3><p>${escape(job.study)}</p>${listItems(d?.plan, true)}
+      <section id="fit" role="tabpanel" aria-labelledby="tab-fit" tabindex="0"${state.tab !== 'fit' ? ' hidden' : ''}>
+        <h3 class="heading-6">评分依据</h3><div class="match-parts">${metrics}</div>${listItems(d?.match)}<p class="gap"><strong>待补证据　</strong>${escape(job.gaps)}</p>
+      </section>
+      <section id="rewrite" role="tabpanel" aria-labelledby="tab-rewrite" tabindex="0"${state.tab !== 'rewrite' ? ' hidden' : ''}>
+        <h3 class="heading-6">简历修改建议</h3>${d?.rewrite?.length ? listItems(d.rewrite, true) : '<p>' + escape(job.resume) + '</p>'}
+      </section>
+      <section id="practice" role="tabpanel" aria-labelledby="tab-practice" tabindex="0"${state.tab !== 'practice' ? ' hidden' : ''}>
+        <h3 class="heading-6">技能学习与练习</h3><p>${escape(job.study)}</p>${listItems(d?.plan, true)}
         ${d?.deliverable ? '<p class="gap"><strong>作品交付　</strong>' + escape(d.deliverable) + '</p>' : ''}
         ${d?.interview ? '<p><strong>面试自检　</strong>' + escape(d.interview) + '</p>' : ''}
       </section>
@@ -150,20 +190,84 @@ $('cities').addEventListener('click', event => {
   [...$('cities').children].find(item => item.dataset.city === state.city)?.focus();
 });
 
+function scrollToWorkspace() {
+  workspace.focus({ preventScroll: true });
+  workspace.scrollIntoView({ block: 'start' });
+}
+
+function resetSearch(scope = 'open') {
+  controls.query.value = '';
+  controls.track.value = '';
+  controls.scope.value = scope;
+  state.city = '';
+  setMobileDetail(false);
+}
+
+function openJob(id) {
+  const job = state.feed.jobs.find(item => item.id === id);
+  if (!job) return;
+  state.selected = id;
+  state.tab = 'posting';
+  setMobileDetail(true);
+  for (const button of $('jobs').querySelectorAll('[data-job]')) {
+    button.setAttribute('aria-current', button.dataset.job === id);
+  }
+  renderDetail(job);
+  const heading = $('detail').querySelector('.detail-title');
+  if (matchMedia('(max-width:700px)').matches) {
+    window.scrollTo(0, 0);
+    heading?.focus({ preventScroll: true });
+  }
+}
+
+function selectTab(id) {
+  state.tab = id;
+  for (const [key] of detailTabs) {
+    const selected = key === id;
+    const tab = $('tab-' + key);
+    tab.setAttribute('aria-selected', selected);
+    tab.tabIndex = selected ? 0 : -1;
+    $(key).hidden = !selected;
+  }
+  $('tab-' + id).focus();
+}
+
+$('job-search').addEventListener('submit', event => {
+  event.preventDefault();
+  scrollToWorkspace();
+});
+$('saved-shortcut').addEventListener('click', () => {
+  resetSearch(controls.scope.value === 'saved' ? 'open' : 'saved');
+  render();
+  scrollToWorkspace();
+});
+$('shortlist').addEventListener('click', event => {
+  const row = event.target.closest('[data-pick]');
+  if (!row) return;
+  controls.track.value = '';
+  controls.query.value = '';
+  controls.scope.value = 'open';
+  render();
+  openJob(row.dataset.pick);
+  if (!matchMedia('(max-width:700px)').matches) scrollToWorkspace();
+});
 $('jobs').addEventListener('click', event => {
   const row = event.target.closest('[data-job]');
-  if (!row) return;
-  state.selected = row.dataset.job;
-  workspace.classList.add('detail-open');
-  for (const button of $('jobs').querySelectorAll('[data-job]')) button.setAttribute('aria-current', button === row);
-  renderDetail(state.feed.jobs.find(job => job.id === state.selected));
-  if (matchMedia('(max-width:640px)').matches) $('detail').querySelector('.detail-title')?.focus();
+  if (row) openJob(row.dataset.job);
+  if (event.target.closest('#reset-search')) {
+    resetSearch();
+    render();
+    scrollToWorkspace();
+  }
 });
 
 $('detail').addEventListener('click', event => {
+  const tab = event.target.closest('[role=tab]');
+  if (tab) selectTab(tab.getAttribute('aria-controls'));
   if (event.target.closest('.back')) {
-    workspace.classList.remove('detail-open');
-    $('jobs').querySelector('[aria-current="true"]')?.focus();
+    setMobileDetail(false);
+    const selected = $('jobs').querySelector('[aria-current="true"]');
+    selected?.focus();
   }
   if (event.target.closest('.save')) {
     if (saved.has(state.selected)) saved.delete(state.selected);
@@ -172,6 +276,18 @@ $('detail').addEventListener('click', event => {
     render();
     $('detail').querySelector('.save')?.focus();
   }
+});
+$('detail').addEventListener('keydown', event => {
+  if (event.target.getAttribute('role') !== 'tab') return;
+  const pos = detailTabs.findIndex(([id]) => id === state.tab);
+  let next;
+  if (event.key === 'ArrowRight') next = (pos + 1) % detailTabs.length;
+  else if (event.key === 'ArrowLeft') next = (pos - 1 + detailTabs.length) % detailTabs.length;
+  else if (event.key === 'Home') next = 0;
+  else if (event.key === 'End') next = detailTabs.length - 1;
+  else return;
+  event.preventDefault();
+  selectTab(detailTabs[next][0]);
 });
 for (const control of Object.values(controls)) control.addEventListener(control === controls.query ? 'input' : 'change', render);
 $('profile-button').addEventListener('click', () => $('profile').showModal());
