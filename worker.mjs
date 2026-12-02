@@ -1,0 +1,140 @@
+import { seed } from './seed.mjs';
+import { html } from './page.mjs';
+
+const feedKey = 'career-feed.json';
+const datePattern = /^\d{4}-\d{2}-\d{2}$/;
+const cities = new Set(['广州', '深圳', '上海', '北京']);
+const eligibility = new Set(['待确认', '届别待核', '门槛不符', '可考虑']);
+const statuses = new Set(['listed', 'closed', 'unknown']);
+const noCache = { 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff' };
+const textFields = ['company', 'title', 'type', 'source', 'requirement', 'evidence', 'gaps', 'resume', 'study'];
+const textValid = (value, max = 700) => typeof value === 'string' && value.trim().length > 0 && value.length <= max;
+const dateValid = value => typeof value === 'string' && datePattern.test(value)
+  && !Number.isNaN(Date.parse(value)) && new Date(value).toISOString().startsWith(value);
+
+function linkValid(value, allowMail = false) {
+  if (!textValid(value, 2048)) return false;
+  try {
+    const url = new URL(value);
+    return (url.protocol === 'https:' && !url.username && !url.password)
+      || (allowMail && url.protocol === 'mailto:' && /^[^@\s]+@[^@\s.]+\.[^@\s]+$/.test(url.pathname));
+  } catch {
+    return false;
+  }
+}
+
+function validateJob(job) {
+  return job && textValid(job.id, 80) && /^[a-z0-9-]+$/.test(job.id)
+    && textFields.every(field => textValid(job[field]))
+    && Array.isArray(job.cities) && job.cities.length > 0 && job.cities.length <= 4 && job.cities.every(city => cities.has(city))
+    && Array.isArray(job.tracks) && job.tracks.length > 0 && job.tracks.length <= 6 && job.tracks.every(track => textValid(track, 35))
+    && Array.isArray(job.jd) && job.jd.length > 0 && job.jd.length <= 8 && job.jd.every(item => textValid(item))
+    && Array.isArray(job.scores) && job.scores.length === 3
+    && job.scores.every((score, i) => Number.isInteger(score) && score >= 0 && score <= [40, 35, 25][i])
+    && linkValid(job.url) && linkValid(job.apply, true)
+    && eligibility.has(job.eligibility) && statuses.has(job.status)
+    && dateValid(job.checked) && (job.deadline === null || dateValid(job.deadline));
+}
+
+function json(body, status = 200) {
+  return Response.json(body, { status, headers: noCache });
+}
+
+async function readFeed(bucket) {
+  if (!bucket) throw new Error('岗位存储未连接');
+  const object = await bucket.get(feedKey);
+  return { feed: object ? await object.json() : seed, etag: object?.etag || null };
+}
+
+async function updateFeed(bucket, input) {
+  const { feed, etag } = await readFeed(bucket);
+  const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Shanghai', dateStyle: 'short' }).format(new Date());
+  if (!input || input.revision !== (etag || 'seed')) throw new Error('岗位列表已变更，请重新读取，再合并提交');
+  if (input.date !== today || !textValid(input.note, 240) || !Array.isArray(input.upserts) || input.upserts.length > 35
+    || !input.upserts.every(job => validateJob(job) && job.checked === input.date)) {
+    throw new Error('更新数据不合规，请核对日期、城市、来源链接和完整分析字段');
+  }
+  const jobs = new Map(feed.jobs.map(job => [job.id, job]));
+  for (const job of input.upserts) {
+    const { id, cities, tracks, jd, scores, url, apply, deadline, eligibility, status, checked } = job;
+    jobs.set(id, {
+      id, cities, tracks, jd, scores, url, apply, deadline, eligibility, status, checked,
+      ...Object.fromEntries(textFields.map(field => [field, job[field]])),
+    });
+  }
+  if (jobs.size > 600) throw new Error('岗位目录达到容量上限');
+  const updated = { updated: input.date, note: input.note, jobs: [...jobs.values()] };
+  const result = await bucket.put(feedKey, JSON.stringify(updated), {
+    onlyIf: etag ? { etagMatches: etag } : { etagDoesNotMatch: '*' },
+    httpMetadata: { contentType: 'application/json' },
+  });
+  if (!result) throw new Error('检测到并发更新，请重新读取岗位后重试');
+  return { revision: result.etag, updated: updated.updated, count: updated.jobs.length };
+}
+
+const properties = {
+  id: { type: 'string' }, cities: { type: 'array', items: { type: 'string', enum: [...cities] } },
+  tracks: { type: 'array', items: { type: 'string' } }, jd: { type: 'array', items: { type: 'string' } },
+  scores: { type: 'array', items: { type: 'integer' }, description: 'JD 技能 / 40，简历证据 / 35，可迁移性 / 25，依此顺序。' },
+  url: { type: 'string' }, apply: { type: 'string' }, deadline: { type: ['string', 'null'] },
+  eligibility: { type: 'string', enum: [...eligibility] }, status: { type: 'string', enum: [...statuses] },
+  checked: { type: 'string' }, ...Object.fromEntries(textFields.map(field => [field, { type: 'string' }])),
+};
+const writerSchema = { type: 'object', required: ['revision', 'date', 'note', 'upserts'],
+  properties: { revision: { type: 'string' }, date: { type: 'string' }, note: { type: 'string' },
+    upserts: { type: 'array', items: { type: 'object', properties, required: Object.keys(properties) } } } };
+const mcpTools = [
+  { name: 'read_career_feed', description: '读取当前岗位、核验日期、分析和用于并发控制的 revision。', inputSchema: { type: 'object' } },
+  { name: 'update_career_feed', description: '保存已核验的岗位及个性化分析，输入当天北京时间日期。保留未更新的岗位；可用空数组登记今日核验。', inputSchema: writerSchema },
+];
+
+async function readRevision(bucket) {
+  const { feed, etag } = await readFeed(bucket);
+  return { ...feed, revision: etag || 'seed' };
+}
+
+function mcpContent(data, isError = false) {
+  return { isError, content: [{ type: 'text', text: JSON.stringify(data) }] };
+}
+
+async function mcp(bucket, input) {
+  const envelope = { jsonrpc: '2.0', id: input?.id ?? null };
+  if (input?.method === 'server/discover') return json({ ...envelope, result: { supportedVersions: ['2026-07-28'], capabilities: { tools: {} } } });
+  if (input?.method === 'tools/list') return json({ ...envelope, result: { tools: mcpTools } });
+  if (input?.method === 'tools/call') {
+    try {
+      if (input.params?.name === 'read_career_feed') return json({ ...envelope, result: mcpContent(await readRevision(bucket)) });
+      if (input.params?.name === 'update_career_feed') return json({ ...envelope, result: mcpContent(await updateFeed(bucket, input.params.arguments)) });
+      return json({ ...envelope, result: mcpContent({ error: '未知操作' }, true) });
+    } catch (error) {
+      return json({ ...envelope, result: mcpContent({ error: error.message }, true) });
+    }
+  }
+  return json({ ...envelope, error: { code: -32601, message: 'Method not found' } });
+}
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    if (request.method === 'GET' && url.pathname === '/') {
+      return new Response(html, { headers: { ...noCache, 'content-type': 'text/html; charset=utf-8' } });
+    }
+    if (request.method === 'GET' && url.pathname === '/api/jobs') {
+      try { return json(await readRevision(env.BUCKET)); }
+      catch { return json({ error: '岗位存储暂不可用' }, 503); }
+    }
+    if (request.method === 'POST' && url.pathname === '/mcp') {
+      if (!request.headers.get('content-type')?.startsWith('application/json')) return json({ error: 'JSON required' }, 415);
+      const origin = request.headers.get('origin');
+      if (origin && origin !== url.origin) return json({ error: 'Origin denied' }, 403);
+      const body = await request.text();
+      if (body.length > 180_000) return json({ error: 'Request too large' }, 413);
+      try { return mcp(env.BUCKET, JSON.parse(body)); }
+      catch { return json({ error: 'Invalid JSON' }, 400); }
+    }
+    return json({ error: '页面不存在' }, 404);
+  },
+};
+
+export { validateJob };
+
