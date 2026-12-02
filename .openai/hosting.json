@@ -1,8 +1,6 @@
 {
   "project_id": "YOUR_SITES_PROJECT_ID",
-  "r2": {
-    "binding": "BUCKET"
-  },
+  "r2": "BUCKET",
   "capabilities": [
     "mcp"
   ]
