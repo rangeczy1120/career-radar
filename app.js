@@ -449,6 +449,11 @@ function showPage(fromNavigation) {
     document.querySelectorAll('dialog[open]').forEach(dialog => dialog.close());
     $('job-notice').hidden = true;
   } else {
+    const illustration = $('workbench-art');
+    if (!illustration.hasAttribute('src')) {
+      illustration.src = document.querySelector('.hero-visual img').src;
+      illustration.hidden = false;
+    }
     setMobileDetail(false);
   }
   const target = !welcome && hash === '#job-workspace' ? workspace : null;
