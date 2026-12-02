@@ -3,13 +3,13 @@ import { seed } from './seed.mjs';
 
 const read = name => readFile(new URL(name, import.meta.url), 'utf8');
 const dest = name => new URL(name, import.meta.url);
-const [template, style, app, manifest] = await Promise.all([
-  read('index.html'), read('style.css'), read('app.js'), read('.openai/hosting.json'),
+const [template, style, app, resumeUi, manifest] = await Promise.all([
+  read('index.html'), read('style.css'), read('app.js'), read('resume-ui.js'), read('.openai/hosting.json'),
 ]);
 const data = JSON.stringify(seed).replaceAll('<', '\\u003c');
 const page = offline => template.replace('/* styles */', () => style)
   .replace('/* payload */', () => 'window.OFFLINE=' + offline + ';window.INITIAL_FEED=' + data + ';')
-  .replace('/* app */', () => app);
+  .replace('/* app */', () => app + '\n' + resumeUi);
 
 await mkdir(dest('dist/server/'), { recursive: true });
 await mkdir(dest('dist/.openai/'), { recursive: true });
@@ -18,6 +18,7 @@ await Promise.all([
   copyFile(dest('seed.mjs'), dest('dist/server/seed.mjs')),
   copyFile(dest('details.mjs'), dest('dist/server/details.mjs')),
   copyFile(dest('additions.mjs'), dest('dist/server/additions.mjs')),
+  copyFile(dest('resume.mjs'), dest('dist/server/resume.mjs')),
   writeFile(dest('dist/server/page.mjs'), 'export const html = ' + JSON.stringify(page(false)) + ';\n'),
   writeFile(dest('dist/.openai/hosting.json'), manifest),
 ]);

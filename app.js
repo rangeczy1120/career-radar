@@ -179,6 +179,7 @@ function renderDetail(job) {
       </section>
       <section id="rewrite" role="tabpanel" aria-labelledby="tab-rewrite" tabindex="0"${state.tab !== 'rewrite' ? ' hidden' : ''}>
         <h3 class="heading-6">简历修改建议</h3>${d?.rewrite?.length ? listItems(d.rewrite, true) : '<p>' + escape(job.resume) + '</p>'}
+        ${state.offline ? '' : '<button class="secondary button-md" type="button" data-resume-job>为这个岗位选素材</button>'}
       </section>
       <section id="practice" role="tabpanel" aria-labelledby="tab-practice" tabindex="0"${state.tab !== 'practice' ? ' hidden' : ''}>
         <h3 class="heading-6">技能学习与练习</h3><p>${escape(job.study)}</p>${listItems(d?.plan, true)}
@@ -296,8 +297,6 @@ $('detail').addEventListener('keydown', event => {
   selectTab(detailTabs[next][0]);
 });
 for (const control of Object.values(controls)) control.addEventListener(control === controls.query ? 'input' : 'change', render);
-$('profile-button').addEventListener('click', () => $('profile').showModal());
-$('close-profile').addEventListener('click', () => $('profile').close());
 $('sources-button').addEventListener('click', () => $('sources').showModal());
 $('close-sources').addEventListener('click', () => $('sources').close());
 $('boss-shortcut').addEventListener('click', () => {

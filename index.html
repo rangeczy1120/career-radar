@@ -16,7 +16,7 @@
     <div class="top-actions">
       <button type="button" id="saved-shortcut" class="button-sm">收藏 <span id="saved-count" aria-label="已收藏数量">0</span></button>
       <button type="button" id="sources-button" class="button-sm">招聘来源</button>
-      <button type="button" id="profile-button" class="button-sm">匹配依据</button>
+      <button type="button" id="profile-button" class="button-sm">我的简历</button>
     </div>
   </nav>
 </header>
@@ -86,10 +86,69 @@
     </section>
   </div>
 </dialog>
-<dialog id="profile">
-  <div class="profile-head"><h2>匹配依据</h2><button type="button" id="close-profile">关闭</button></div>
-  <p>默认匹配资料使用合成示例。</p>
-  <p>匹配分满分 100。JD 技能占 40 分，简历的直接证据占 35 分，背景与任务的可迁移性占 25 分。投递资格单独显示。分数用于排序和准备，录用以团队流程为准。</p>
+<dialog id="profile" aria-labelledby="profile-title">
+  <div class="profile-head"><h2 id="profile-title">我的简历</h2><button type="button" id="close-profile">关闭</button></div>
+  <nav id="resume-nav" class="resume-nav" aria-label="简历功能">
+    <button type="button" class="button-sm secondary" id="resume-tab" aria-pressed="true">当前简历</button>
+    <button type="button" class="button-sm secondary" id="materials-tab" aria-pressed="false">素材库</button>
+  </nav>
+  <p id="resume-status" class="caption-2 resume-status" role="status"></p>
+  <section id="resume-panel">
+    <form id="resume-form">
+      <fieldset id="resume-fields" disabled>
+        <div class="resume-file-row">
+          <p class="caption-2" id="resume-current"></p>
+          <a href="/api/resume/file" id="resume-download" hidden>下载 PDF</a>
+        </div>
+        <label for="resume-file">上传或替换 PDF</label>
+        <input id="resume-file" name="file" type="file" accept="application/pdf,.pdf" aria-describedby="resume-file-help">
+        <small id="resume-file-help">最大 5 MB。保存后替换当前文件。</small>
+        <label for="resume-summary">用于岗位匹配的简历文字</label>
+        <textarea id="resume-summary" name="summary" rows="6" maxlength="8000" placeholder="粘贴或编辑教育、项目、技能和到岗信息" aria-describedby="resume-summary-help"></textarea>
+        <small id="resume-summary-help">可用最新版简历的文字更新匹配依据。PDF 单独保存，文字需要手动填写。已入库岗位会在复核后更新分析。</small>
+        <button type="submit" class="primary button-md">保存简历</button>
+      </fieldset>
+    </form>
+    <details class="resume-default" id="resume-default">
+      <summary>查看原有匹配依据和评分规则</summary>
+      <p>默认匹配资料使用合成示例。可在上方填写个人资料。</p>
+      <p>匹配分满分 100。JD 技能占 40 分，简历的直接证据占 35 分，背景与任务的可迁移性占 25 分。投递资格单独显示。分数用于排序和准备，录用以团队流程为准。</p>
+    </details>
+  </section>
+  <section id="materials-panel" aria-label="我的简历素材" hidden>
+    <div class="material-filters">
+      <label class="sr-only" for="material-category">筛选素材分类</label>
+      <select id="material-category" disabled><option value="">全部类别</option></select>
+      <label class="sr-only" for="material-query">搜索素材</label>
+      <input id="material-query" type="search" placeholder="搜索名称、方向或经历" disabled>
+      <button type="button" id="material-add" class="primary button-sm" disabled>添加素材</button>
+    </div>
+    <p id="materials-context" class="caption-2 muted"></p>
+    <form id="material-form" hidden>
+      <fieldset id="material-fields">
+        <h3 id="material-form-title">添加素材</h3>
+        <label for="material-kind">分类</label>
+        <select id="material-kind" name="category" required></select>
+        <label for="material-title">素材名称</label>
+        <input id="material-title" name="title" maxlength="100" required>
+        <label for="material-tags">适用方向</label>
+        <input id="material-tags" name="tags" maxlength="150" placeholder="例如 量化、咨询、AI Agent">
+        <label for="material-text">经历描述</label>
+        <textarea id="material-text" name="text" rows="3" maxlength="2000" required placeholder="写下背景、你的职责和采取的行动"></textarea>
+        <label for="material-result">成果与证据</label>
+        <textarea id="material-result" name="result" rows="2" maxlength="700" placeholder="填写可核验的指标、奖项、交付物或链接"></textarea>
+        <div class="resume-actions">
+          <button type="submit" class="primary button-sm">保存素材</button>
+          <button type="button" class="secondary button-sm" id="material-cancel">取消</button>
+        </div>
+      </fieldset>
+    </form>
+    <div id="material-selection-actions" class="resume-actions" hidden>
+      <button type="button" id="material-selection-save" class="primary button-sm">保存岗位组合</button>
+      <button type="button" id="material-copy" class="secondary button-sm">复制所选素材</button>
+    </div>
+    <ul id="material-list" class="material-list"></ul>
+  </section>
 </dialog>
 <script>/* payload */</script>
 <script>/* app */</script>
