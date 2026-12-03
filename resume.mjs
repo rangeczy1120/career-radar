@@ -18,7 +18,7 @@ const blank = () => ({ summary: '', summaryUpdated: null, file: null, materials:
 const bounded = (value, max) => typeof value === 'string' && value.length <= max;
 const validId = value => bounded(value, 80) && /^[a-z0-9-]+$/.test(value);
 
-async function resumeKey(request) {
+export async function resumeKey(request) {
   // Sites supplies this identity after checking access, including on authenticated MCP requests.
   const userId = request.headers.get('oai-authenticated-user-id');
   if (!userId) return null;
@@ -27,7 +27,7 @@ async function resumeKey(request) {
   return 'private-resumes/' + id + '.json';
 }
 
-async function readResume(bucket, key) {
+export async function readResume(bucket, key) {
   if (!bucket) throw new Error('简历存储未连接');
   const object = await bucket.get(key);
   return object ? { record: await object.json(), revision: object.etag } : { record: blank(), revision: null };

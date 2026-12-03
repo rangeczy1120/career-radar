@@ -242,7 +242,7 @@ function renderDetail(job) {
       </section>
       <section id="rewrite" role="tabpanel" aria-labelledby="tab-rewrite" tabindex="0"${state.tab !== 'rewrite' ? ' hidden' : ''}>
         <h3 class="heading-6">简历修改建议</h3>${d?.rewrite?.length ? listItems(d.rewrite, true) : '<p>' + escape(job.resume) + '</p>'}
-        ${state.offline ? '' : '<button class="secondary button-md" type="button" data-resume-job>为这个岗位选素材</button>'}
+        ${state.offline ? '' : '<div class="builder-entry"><button class="secondary button-md" type="button" data-resume-job>为这个岗位选素材</button><button class="primary button-md" type="button" data-build-resume>生成投递简历</button></div>'}
       </section>
       <section id="practice" role="tabpanel" aria-labelledby="tab-practice" tabindex="0"${state.tab !== 'practice' ? ' hidden' : ''}>
         <h3 class="heading-6">技能学习与练习</h3><p>${escape(job.study)}</p>${listItems(d?.plan, true)}

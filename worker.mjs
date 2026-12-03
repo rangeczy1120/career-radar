@@ -1,6 +1,7 @@
 import { seed } from './seed.mjs';
 import { html } from './page.mjs';
 import { resumeEndpoint, resumeForMatching } from './resume.mjs';
+import { resumeBuilderEndpoint } from './resume-builder.mjs';
 
 const feedKey = 'career-feed.json';
 const datePattern = /^\d{4}-\d{2}-\d{2}$/;
@@ -166,6 +167,12 @@ export default {
     }
     if (url.pathname === '/api/resume' || url.pathname === '/api/resume/file') {
       return resumeEndpoint(env.BUCKET, request, url);
+    }
+    if (url.pathname === '/api/resume-builder' || url.pathname.startsWith('/api/resume-builder/')) {
+      return resumeBuilderEndpoint(env, request, url, async id => {
+        const { feed } = await readFeed(env.BUCKET);
+        return feed.jobs.find(job => job.id === id);
+      });
     }
     if (request.method === 'POST' && url.pathname === '/mcp') {
       if (!request.headers.get('content-type')?.startsWith('application/json')) return json({ error: 'JSON required' }, 415);

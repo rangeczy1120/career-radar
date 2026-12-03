@@ -129,6 +129,7 @@
   <nav id="resume-nav" class="resume-nav" aria-label="简历功能">
     <button type="button" class="button-sm secondary" id="resume-tab" aria-pressed="true">当前简历</button>
     <button type="button" class="button-sm secondary" id="materials-tab" aria-pressed="false">素材库</button>
+    <button type="button" class="button-sm secondary" id="profile-builder">简历生成器</button>
   </nav>
   <p id="resume-status" class="caption-2 resume-status" role="status"></p>
   <div id="resume-loading" class="resume-loading" aria-hidden="true" hidden>
@@ -193,6 +194,71 @@
     </div>
     <ul id="material-list" class="material-list"></ul>
   </section>
+</dialog>
+<dialog id="resume-builder" aria-labelledby="builder-title">
+  <div class="profile-head">
+    <h2 id="builder-title" class="heading-6">生成投递简历</h2>
+    <button type="button" class="button-sm" id="builder-close">关闭</button>
+  </div>
+  <p id="builder-status" class="caption-2" role="status"></p>
+  <fieldset id="builder-fields" disabled>
+    <div class="builder-setup">
+      <section class="builder-group">
+        <label class="title-3" for="builder-job">目标岗位</label>
+        <select id="builder-job"></select>
+        <label class="title-3" for="builder-template">Word 模板</label>
+        <select id="builder-template"></select>
+        <div class="resume-actions">
+          <a class="button-sm" href="/api/resume-builder/sample" download>下载示例模板</a>
+          <button type="button" class="secondary button-sm" id="builder-remove" hidden>移除所选模板</button>
+        </div>
+        <details class="builder-upload">
+          <summary class="button-sm">上传自定义模板</summary>
+          <p class="caption-2 muted">在 Word 正文放一次 <code>{{简历内容}}</code>，抬头可用 <code>{{姓名}}</code>、<code>{{联系方式}}</code> 和 <code>{{目标岗位}}</code>。仅支持 .docx，2 MB 以内。</p>
+          <label class="sr-only" for="builder-file">选择 Word 模板</label>
+          <input type="file" id="builder-file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
+          <button type="button" id="builder-upload" class="secondary button-sm">保存模板</button>
+        </details>
+      </section>
+      <section class="builder-group">
+        <h3 class="title-3" id="builder-tips-title">采用的岗位建议</h3>
+        <p class="caption-2 muted">勾选后用于 DeepSeek 改写。</p>
+        <div class="builder-options builder-tips" id="builder-tips" aria-labelledby="builder-tips-title"></div>
+      </section>
+    </div>
+    <section class="builder-group builder-facts">
+      <h3 class="title-3" id="builder-material-title">简历素材 <span id="builder-count" class="caption-2 muted"></span></h3>
+      <div class="builder-options" id="builder-materials" aria-labelledby="builder-material-title"></div>
+    </section>
+    <section class="builder-group builder-generate">
+      <details id="builder-deepseek">
+        <summary class="button-sm">DeepSeek 接入</summary>
+        <p class="caption-2 muted" id="builder-key-note">AI 改写会把该岗位 JD、选中的建议和素材发给 DeepSeek。抬头和 Word 文件在网站内处理。</p>
+        <div id="builder-key-field">
+          <label class="title-4" for="builder-key">DeepSeek API Key（本次使用）</label>
+          <input id="builder-key" type="password" autocomplete="off" maxlength="250" spellcheck="false" placeholder="粘贴 API Key">
+        </div>
+      </details>
+      <div class="resume-actions">
+        <button type="button" class="primary button-md" id="builder-generate">生成基础初稿</button>
+        <button type="button" class="secondary button-md" id="builder-ai">用 DeepSeek 改写</button>
+      </div>
+    </section>
+  </fieldset>
+  <form id="builder-preview" hidden>
+    <fieldset id="builder-preview-fields">
+      <h3 class="heading-6">核对和编辑初稿</h3>
+      <p class="caption-2 muted" id="builder-draft-note"></p>
+      <div class="builder-address">
+        <label data-builder-field="姓名">姓名<input id="builder-name" type="text" maxlength="100" autocomplete="name"></label>
+        <label data-builder-field="联系方式">联系方式<input id="builder-contact" type="text" maxlength="300" autocomplete="off" placeholder="手机、邮箱或个人链接"></label>
+        <label data-builder-field="目标岗位">简历抬头<input id="builder-target" type="text" maxlength="220"></label>
+      </div>
+      <label class="title-3" for="builder-body">简历正文</label>
+      <textarea id="builder-body" rows="12" maxlength="48000" required></textarea>
+      <button class="primary button-md" type="submit">下载 .docx 投递简历</button>
+    </fieldset>
+  </form>
 </dialog>
 <script>/* payload */</script>
 <script>/* app */</script>

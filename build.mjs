@@ -3,15 +3,15 @@ import { seed } from './seed.mjs';
 
 const read = name => readFile(new URL(name, import.meta.url), 'utf8');
 const dest = name => new URL(name, import.meta.url);
-const [template, style, app, resumeUi, motion, manifest, riverfront] = await Promise.all([
-  read('index.html'), read('style.css'), read('app.js'), read('resume-ui.js'), read('river-motion.js'), read('.openai/hosting.json'),
+const [template, style, app, resumeUi, builderUi, motion, manifest, riverfront] = await Promise.all([
+  read('index.html'), read('style.css'), read('app.js'), read('resume-ui.js'), read('resume-builder-ui.js'), read('river-motion.js'), read('.openai/hosting.json'),
   readFile(dest('assets/riverfront-dawn.jpg')),
 ]);
 const data = JSON.stringify(seed).replaceAll('<', '\\u003c');
 const page = offline => template.replace('/* styles */', () => style)
   .replace('/* riverfront */', () => 'data:image/jpeg;base64,' + riverfront.toString('base64'))
   .replace('/* payload */', () => 'window.OFFLINE=' + offline + ';window.INITIAL_FEED=' + data + ';')
-  .replace('/* app */', () => [app, resumeUi, motion].join('\n'));
+  .replace('/* app */', () => [app, resumeUi, builderUi, motion].join('\n'));
 
 await mkdir(dest('dist/server/'), { recursive: true });
 await mkdir(dest('dist/.openai/'), { recursive: true });
@@ -21,6 +21,9 @@ await Promise.all([
   copyFile(dest('details.mjs'), dest('dist/server/details.mjs')),
   copyFile(dest('additions.mjs'), dest('dist/server/additions.mjs')),
   copyFile(dest('resume.mjs'), dest('dist/server/resume.mjs')),
+  copyFile(dest('resume-builder.mjs'), dest('dist/server/resume-builder.mjs')),
+  copyFile(dest('word-template.mjs'), dest('dist/server/word-template.mjs')),
+  copyFile(dest('node_modules/fflate/esm/browser.js'), dest('dist/server/fflate.mjs')),
   writeFile(dest('dist/server/page.mjs'), 'export const html = ' + JSON.stringify(page(false)) + ';\n'),
   writeFile(dest('dist/.openai/hosting.json'), manifest),
 ]);
