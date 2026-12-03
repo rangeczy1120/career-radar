@@ -217,21 +217,108 @@ export function fillNativeWord(bytes, entries, identity) {
   }
   if (!input.size) throw new TemplateError('请保留至少一条需要导出的正文。');
   const used = new Set(rows.filter(row => input.has(row.id)).map(row => row.section));
+  return finishWord(archive, docs, rows, identity, row => {
+    if (row.kind === 'heading') return used.has(row.section);
+    const values = input.get(row.id);
+    if (!values) return false;
+    fillRow(row, values);
+    return true;
+  });
+}
+
+const sectionAliases = new Map([
+  ['教育背景', /教育|education/i],
+  ['实习经历', /实习|工作|internship|work/i],
+  ['项目与研究经历', /项目|科研|研究|竞赛|project|research/i],
+  ['校园与志愿经历', /校园|社团|志愿|活动|activities/i],
+  ['技能与证书', /技能|证书|其他信息|skills|certifications/i],
+  ['其他信息', /其他|简介|总结|summary|profile/i],
+]);
+
+function cloneRow(row, parent, before) {
+  const p = row.p.cloneNode(true);
+  for (const name of ['bookmarkStart', 'bookmarkEnd', 'commentRangeStart', 'commentRangeEnd', 'commentReference']) {
+    for (const tag of list(p, name)) tag.parentNode.removeChild(tag);
+  }
+  for (const attribute of Array.from(p.attributes)) {
+    if (/^(paraId|textId)$/.test(attribute.localName)) p.removeAttributeNode(attribute);
+  }
+  const words = list(p, 't').filter(node => owned(node, p));
+  parent.insertBefore(p, before);
+  return { ...row, p, runs: row.runs.map((run, index) => ({ ...run, node: words[index] })) };
+}
+
+export function fillNativeResume(bytes, sections, identity) {
+  const { archive, rows, docs } = native(bytes);
+  const main = rows.filter(row => row.part === mainPart);
+  const headings = main.filter(row => row.kind === 'heading' && !/^(个人简历|求职简历)$/.test(row.text));
+  const content = main.filter(row => row.kind === 'content');
+  if (!content.length) throw new TemplateError('这份模板的正文没有可填写的文字段落。');
+  const chapters = headings.map(heading => ({
+    heading, lines: content.filter(row => row.section === heading.text),
+  })).filter(chapter => chapter.lines.length);
+  const available = new Set(chapters);
+  const assignments = sections.map(section => {
+    const chapter = [...available].find(candidate => candidate.heading.text === section.title);
+    if (chapter) available.delete(chapter);
+    return { section, chapter };
+  });
+  for (const assignment of assignments) {
+    if (assignment.chapter) continue;
+    const alias = sectionAliases.get(assignment.section.title);
+    const chapter = [...available].find(candidate => alias?.test(candidate.heading.text));
+    if (chapter) {
+      assignment.chapter = chapter;
+      available.delete(chapter);
+    }
+  }
+
+  const retained = new Set();
+  const fallback = chapters.find(chapter => sectionAliases.get('项目与研究经历').test(chapter.heading.text)) || chapters[0];
+  const lastParagraph = content.at(-1).p;
+  const appendBefore = lastParagraph.nextSibling;
+  for (const { section, chapter } of assignments) {
+    const anchor = chapter?.lines[0].p;
+    const parent = anchor?.parentNode || lastParagraph.parentNode;
+    const before = anchor || appendBefore;
+    const layout = chapter || fallback;
+    if (chapter) {
+      replaceSpans(chapter.heading, [section.title]);
+      retained.add(chapter.heading.id);
+    } else {
+      const heading = cloneRow(layout?.heading || content[0], parent, before);
+      replaceSpans(heading, [section.title]);
+    }
+    const styles = layout?.lines || content;
+    const isBullet = row => list(row.p, 'numPr').some(node => owned(node, row.p));
+    const titleStyle = styles.find(row => row.columns.length > 1 && !isBullet(row)) ||
+      styles.find(row => !isBullet(row)) || styles[0];
+    const bulletStyle = styles.find(row => row.columns.length === 1 && isBullet(row)) ||
+      styles.find(row => row !== titleStyle && row.columns.length === 1) || titleStyle;
+    for (const item of section.items) {
+      const title = cloneRow(titleStyle, parent, before);
+      if (title.columns.length >= 3) fillRow(title, [item.title, item.role, item.period]);
+      else if (title.columns.length === 2) fillRow(title, [item.title, [item.role, item.period].filter(Boolean).join(' · ')]);
+      else replaceSpans(title, [[item.title, item.role, item.period].filter(Boolean).join(' · ')]);
+      for (const point of item.bullets) {
+        const bullet = cloneRow(bulletStyle, parent, before);
+        replaceSpans(bullet, [point]);
+      }
+    }
+  }
+  return finishWord(archive, docs, rows, identity, row => retained.has(row.id));
+}
+
+function finishWord(archive, docs, rows, identity, keepRow) {
   const omittedBookmarks = new Set();
   for (const row of rows) {
     if (row.kind === 'fixed') continue;
-    if (row.kind === 'heading') {
-      if (!/^个人简历$|^求职简历$/.test(row.text) && !used.has(row.section)) clearUnused(row, omittedBookmarks);
+    if (row.kind === 'heading' || row.kind === 'content') {
+      if (!/^(个人简历|求职简历)$/.test(row.text) && !keepRow(row)) clearUnused(row, omittedBookmarks);
       continue;
     }
-    if (row.kind !== 'content') {
-      if (row.kind === 'contact') replaceContact(row, identity.contact || '');
-      else replaceSpans(row, [identity[row.kind] || '']);
-      continue;
-    }
-    const values = input.get(row.id);
-    if (values) fillRow(row, values);
-    else clearUnused(row, omittedBookmarks);
+    if (row.kind === 'contact') replaceContact(row, identity.contact || '');
+    else replaceSpans(row, [identity[row.kind] || '']);
   }
   for (const [part, doc] of docs) {
     if (part === mainPart) {

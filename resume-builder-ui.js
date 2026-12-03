@@ -4,7 +4,6 @@
   const jobInput = $('builder-job');
   const templateInput = $('builder-template');
   const preview = $('builder-preview');
-  const bodyInput = $('builder-body');
   const layout = $('builder-layout');
   const keyInput = $('builder-key');
   const choose = id => [...$(id).querySelectorAll('input:checked')].map(input => input.value);
@@ -12,7 +11,7 @@
   let templates = [];
   let deepseek = { canSave: false, source: null };
   let busy = false;
-  let generatedMode;
+  let generatedItems = [];
 
   function status(message, error = false) {
     const notice = $('builder-status');
@@ -66,9 +65,8 @@
 
   function resetDraft() {
     preview.hidden = true;
-    bodyInput.value = '';
     layout.replaceChildren();
-    generatedMode = null;
+    generatedItems = [];
   }
 
   function showDeepSeek(settings) {
@@ -219,35 +217,49 @@
   });
 
   function showDraft(result) {
-    generatedMode = result.mode;
-    const native = result.mode === 'native';
+    generatedItems = result.sections.flatMap(section => section.items);
     const names = { name: '姓名', contact: '联系方式', target: '目标岗位' };
-    previewFields(native ? result.fields.map(field => names[field]) :
-      templates.find(template => template.id === templateInput.value)?.fields || []);
-    $('builder-body-field').hidden = native;
-    bodyInput.disabled = native;
-    bodyInput.value = result.body || '';
-    layout.hidden = !native;
-    if (native) {
-      let previous;
-      layout.innerHTML = result.layout.map(row => {
-        const heading = (row.section || '正文') !== previous ? '<h4 class="title-3">' + escape(row.section || '正文') + '</h4>' : '';
-        previous = row.section || '正文';
-        const controls = row.values.map((value, index) => {
-          const name = row.values.length > 1 ? '第 ' + (index + 1) + ' 栏' : '段落内容';
-          return '<label><span class="sr-only">' + name + '</span><textarea rows="' + (row.values.length === 1 ? 2 : 1) +
-            '" maxlength="1800">' + escape(value) + '</textarea></label>';
-        }).join('');
-        return heading + '<div class="builder-native-row" data-slot="' + escape(row.id) + '">' + controls + '</div>';
-      }).join('');
-    }
+    previewFields(result.fields.map(field => names[field] || field));
+    let index = 0;
+    layout.innerHTML = result.sections.map(({ title, items }) =>
+      '<section class="draft-section"><h4 class="title-3">' + escape(title) + '</h4>' +
+      items.map(item => {
+        const metadata = [item.role, item.period].filter(Boolean).join(' · ');
+        return '<article class="draft-item" data-item="' + index++ + '">' +
+          '<div class="draft-item-head"><h5 class="title-4" data-draft-title>' + escape(item.title) + '</h5>' +
+          '<span class="caption-2 muted" data-draft-metadata>' + escape(metadata) + '</span></div>' +
+          '<ul data-draft-points>' + item.bullets.map(point => '<li>' + escape(point) + '</li>').join('') + '</ul>' +
+          (item.thin ? '<p class="caption-2 muted">这条素材记录较简略，补充具体分工或产出后可重新生成。</p>' : '') +
+          '<details class="draft-edit"><summary class="button-sm">编辑这段</summary>' +
+          '<label>经历标题<input data-edit-title maxlength="120" value="' + escape(item.title) + '"></label>' +
+          (item.role ? '<label>分工<input data-edit-role maxlength="50" value="' + escape(item.role) + '"></label>' : '') +
+          (item.period ? '<label>时间<input data-edit-period maxlength="50" value="' + escape(item.period) + '"></label>' : '') +
+          '<label>经历正文 · 每行一个要点<textarea data-edit-points rows="5" maxlength="3600">' +
+          escape(item.bullets.join('\n')) + '</textarea></label></details></article>';
+      }).join('') + '</section>'
+    ).join('');
     preview.hidden = false;
-    $('builder-draft-note').textContent = native
-      ? '已按模板段落生成。核对各栏内容后下载，空栏会保留其版式。'
-      : 'DeepSeek 已整理正文。核对内容后下载。';
-    status('DeepSeek 已生成初稿，可在下方编辑。');
+    $('builder-draft-note').textContent = '以下经历已按岗位组织。核对后可直接下载 Word，也可逐段编辑。';
+    status('DeepSeek 已写好岗位定制稿。');
     preview.scrollIntoView({ block: 'nearest' });
   }
+
+  layout.addEventListener('input', event => {
+    const row = event.target.closest('[data-item]');
+    if (!row) return;
+    const item = generatedItems[Number(row.dataset.item)];
+    item.title = row.querySelector('[data-edit-title]').value.trim();
+    item.role = row.querySelector('[data-edit-role]')?.value.trim() || '';
+    item.period = row.querySelector('[data-edit-period]')?.value.trim() || '';
+    item.bullets = row.querySelector('[data-edit-points]').value.split('\n').map(line => line.trim()).filter(Boolean);
+    row.querySelector('[data-draft-title]').textContent = item.title;
+    row.querySelector('[data-draft-metadata]').textContent = [item.role, item.period].filter(Boolean).join(' · ');
+    row.querySelector('[data-draft-points]').replaceChildren(...item.bullets.map(point => {
+      const li = document.createElement('li');
+      li.textContent = point;
+      return li;
+    }));
+  });
 
   function generate() {
     const materials = choose('builder-materials');
@@ -261,7 +273,7 @@
       status(deepseek.canSave ? '请先验证并保存 DeepSeek API Key。' : 'DeepSeek 设置暂不可用。', true);
       return;
     }
-    run('DeepSeek 正在按原模板整理简历…', async () => {
+    run('DeepSeek 正在根据岗位改写经历…', async () => {
       const response = await api('/draft', {
         job: jobInput.value, template: templateInput.value, materials, mode: 'deepseek',
         suggestions: choose('builder-tips').map(Number),
@@ -272,17 +284,11 @@
   $('builder-ai').addEventListener('click', generate);
   preview.addEventListener('submit', event => {
     event.preventDefault();
-    if (!generatedMode) return;
+    if (!generatedItems.length) return;
     run('正在导出 Word 简历…', async () => {
-      const content = generatedMode === 'native' ? {
-        layout: [...layout.querySelectorAll('[data-slot]')].map(row => ({
-          id: row.dataset.slot,
-          values: [...row.querySelectorAll('textarea')].map(input => input.value),
-        })),
-      } : { body: bodyInput.value };
       const response = await api('/export', {
         template: templateInput.value, name: $('builder-name').value,
-        contact: $('builder-contact').value, target: $('builder-target').value, ...content,
+        contact: $('builder-contact').value, target: $('builder-target').value, items: generatedItems,
       });
       const href = URL.createObjectURL(await response.blob());
       const encoded = response.headers.get('content-disposition')?.match(/filename\*=UTF-8''([^;]+)/i)?.[1];

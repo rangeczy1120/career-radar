@@ -242,7 +242,7 @@
             <button type="button" class="button-sm" id="builder-key-remove" hidden>移除已保存的密钥</button>
           </div>
         </div>
-        <p class="caption-2 muted">生成时，DeepSeek 会收到岗位、所选建议、素材和用于识别版式的模板段落文字。</p>
+        <p class="caption-2 muted">生成时，DeepSeek 会收到岗位、所选建议和素材。Word 模板由网站排版处理。</p>
       </details>
       <div class="resume-actions">
         <button type="button" class="primary button-md" id="builder-ai">用 DeepSeek 生成简历</button>
@@ -258,11 +258,7 @@
         <label data-builder-field="联系方式">联系方式<input id="builder-contact" type="text" maxlength="300" autocomplete="off" placeholder="手机、邮箱或个人链接"></label>
         <label data-builder-field="目标岗位">简历抬头<input id="builder-target" type="text" maxlength="220"></label>
       </div>
-      <div id="builder-body-field" class="builder-section-editor">
-        <label class="title-3" for="builder-body">简历正文</label>
-        <textarea id="builder-body" rows="12" maxlength="48000" required></textarea>
-      </div>
-      <div id="builder-layout" class="builder-section-editor" hidden></div>
+      <div id="builder-layout" class="builder-section-editor"></div>
       <button class="primary button-md" type="submit">下载 .docx 投递简历</button>
     </fieldset>
   </form>

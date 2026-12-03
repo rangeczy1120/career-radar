@@ -12,9 +12,19 @@ const starterMaterials = [
   }
 ];
 
+const projectDetails = {"sample-project":"使用合成文件检查报告证据追溯，记录演示异常并复核。"};
+
+function enrichStarter(material) {
+  const detail = projectDetails[material.id];
+  if (!detail) return material;
+  const original = starterMaterials.find(item => item.id === material.id);
+  return ['title', 'text', 'result'].every(field => original[field] === material[field])
+    ? { ...material, text: detail } : material;
+}
+
 export const resumeHeaders = { 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff' };
 const json = (value, status = 200) => Response.json(value, { headers: resumeHeaders, status });
-const blank = () => ({ summary: '', summaryUpdated: null, file: null, materials: starterMaterials, selections: {} });
+const blank = () => ({ summary: '', summaryUpdated: null, file: null, materials: starterMaterials.map(enrichStarter), selections: {} });
 const bounded = (value, max) => typeof value === 'string' && value.length <= max;
 const validId = value => bounded(value, 80) && /^[a-z0-9-]+$/.test(value);
 
@@ -30,7 +40,10 @@ export async function resumeKey(request) {
 export async function readResume(bucket, key) {
   if (!bucket) throw new Error('简历存储未连接');
   const object = await bucket.get(key);
-  return object ? { record: await object.json(), revision: object.etag } : { record: blank(), revision: null };
+  if (!object) return { record: blank(), revision: null };
+  const record = await object.json();
+  record.materials = record.materials.map(enrichStarter);
+  return { record, revision: object.etag };
 }
 
 function publicRecord(record, revision) {
