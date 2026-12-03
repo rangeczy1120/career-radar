@@ -5,12 +5,14 @@
   const templateInput = $('builder-template');
   const preview = $('builder-preview');
   const bodyInput = $('builder-body');
+  const layout = $('builder-layout');
   const keyInput = $('builder-key');
   const choose = id => [...$(id).querySelectorAll('input:checked')].map(input => input.value);
   let library;
   let templates = [];
   let configured = false;
   let busy = false;
+  let generatedMode;
 
   function status(message, error = false) {
     const notice = $('builder-status');
@@ -56,19 +58,30 @@
       (caption ? '<small>' + escape(caption) + '</small>' : '') + '</span></label>';
   }
 
-  function templateFields() {
+  function previewFields(fields) {
+    preview.querySelectorAll('[data-builder-field]').forEach(label => {
+      label.hidden = !fields.includes(label.dataset.builderField);
+    });
+  }
+
+  function resetDraft() {
+    preview.hidden = true;
+    bodyInput.value = '';
+    layout.replaceChildren();
+    generatedMode = null;
+  }
+
+  function templateChanged() {
     const picked = templates.find(template => template.id === templateInput.value);
     $('builder-remove').hidden = !picked || picked.id === 'standard';
-    preview.querySelectorAll('[data-builder-field]').forEach(label => {
-      label.hidden = !picked?.fields.includes(label.dataset.builderField);
-    });
+    resetDraft();
   }
 
   function renderTemplates(items, selection = 'standard') {
     templates = items;
     templateInput.replaceChildren(...items.map(item => new Option(item.name, item.id)));
     templateInput.value = selection;
-    templateFields();
+    templateChanged();
   }
 
   function currentJob() {
@@ -96,16 +109,14 @@
       item.id, item.title, [item.category, relevant ? '方向相关' : ''].filter(Boolean).join(' · '), saved.has(item.id)
     )).join('') || '<p class="caption-2 muted">先在「我的简历」的素材库中添加经历。</p>';
     $('builder-target').value = (job.company + '  /  ' + job.title).slice(0, 220);
-    preview.hidden = true;
-    bodyInput.value = '';
+    resetDraft();
     countMaterials();
   }
 
   async function open(jobId) {
     if (state.offline || dialog.open || busy) return;
     library = null;
-    preview.hidden = true;
-    bodyInput.value = '';
+    resetDraft();
     keyInput.value = '';
     $('builder-file').value = '';
     $('builder-deepseek').open = false;
@@ -116,11 +127,11 @@
       configured = data.deepseekReady;
       $('builder-key-field').hidden = configured;
       $('builder-key-note').textContent = (configured ? '服务器已配置密钥。' : '临时密钥不会保存在网站。') +
-        ' AI 改写会把岗位 JD、所选建议和素材发给 DeepSeek。下方抬头和 Word 文件在网站内处理。';
+        ' 生成时向 DeepSeek 发送岗位、所选建议、素材和模板样例段落。Word 文件和你在下方填写的联系方式在网站内处理。';
       const jobs = state.feed.jobs;
       jobInput.replaceChildren(...jobs.map(job => new Option(job.company + ' / ' + job.title, job.id)));
       jobInput.value = jobs.some(job => job.id === jobId) ? jobId : jobs[0]?.id || '';
-      renderTemplates(data.templates);
+      renderTemplates(data.templates, data.templates.at(-1)?.id);
       showJob();
       status('请选择模板和要写进简历的素材。');
     });
@@ -137,7 +148,7 @@
   dialog.addEventListener('cancel', event => { if (busy) event.preventDefault(); });
   dialog.addEventListener('close', () => { keyInput.value = ''; });
   jobInput.addEventListener('change', showJob);
-  templateInput.addEventListener('change', templateFields);
+  templateInput.addEventListener('change', templateChanged);
   $('builder-materials').addEventListener('change', event => {
     if (choose('builder-materials').length > 12) {
       event.target.checked = false;
@@ -171,44 +182,73 @@
     });
   });
 
-  function generate(mode) {
+  function showDraft(result) {
+    generatedMode = result.mode;
+    const native = result.mode === 'native';
+    const names = { name: '姓名', contact: '联系方式', target: '目标岗位' };
+    previewFields(native ? result.fields.map(field => names[field]) :
+      templates.find(template => template.id === templateInput.value)?.fields || []);
+    $('builder-body-field').hidden = native;
+    bodyInput.disabled = native;
+    bodyInput.value = result.body || '';
+    layout.hidden = !native;
+    if (native) {
+      let previous;
+      layout.innerHTML = result.layout.map(row => {
+        const heading = (row.section || '正文') !== previous ? '<h4 class="title-3">' + escape(row.section || '正文') + '</h4>' : '';
+        previous = row.section || '正文';
+        const controls = row.values.map((value, index) => {
+          const name = row.values.length > 1 ? '第 ' + (index + 1) + ' 栏' : '段落内容';
+          return '<label><span class="sr-only">' + name + '</span><textarea rows="' + (row.values.length === 1 ? 2 : 1) +
+            '" maxlength="1800">' + escape(value) + '</textarea></label>';
+        }).join('');
+        return heading + '<div class="builder-native-row" data-slot="' + escape(row.id) + '">' + controls + '</div>';
+      }).join('');
+    }
+    preview.hidden = false;
+    $('builder-draft-note').textContent = native
+      ? '已按模板段落生成。核对各栏内容后下载，空栏会保留其版式。'
+      : 'DeepSeek 已整理正文。核对内容后下载。';
+    status('DeepSeek 已生成初稿，可在下方编辑。');
+    preview.scrollIntoView({ block: 'nearest' });
+  }
+
+  function generate() {
     const materials = choose('builder-materials');
     if (!jobInput.value || !materials.length) {
       status('请选择岗位，并勾选要使用的素材。', true);
       return;
     }
-    const key = mode === 'deepseek' ? keyInput.value.trim() : '';
-    if (mode === 'deepseek' && !configured && !key) {
+    const key = keyInput.value.trim();
+    if (!configured && !key) {
       $('builder-deepseek').open = true;
       keyInput.focus();
       status('请输入本次使用的 DeepSeek API Key。', true);
       return;
     }
     keyInput.value = '';
-    const message = mode === 'deepseek' ? 'DeepSeek 正在改写所选素材…' : '正在整理初稿…';
-    run(message, async () => {
+    run('DeepSeek 正在按原模板整理简历…', async () => {
       const response = await api('/draft', {
-        job: jobInput.value, materials, mode, suggestions: choose('builder-tips').map(Number), ...(key ? { key } : {}),
+        job: jobInput.value, template: templateInput.value, materials, mode: 'deepseek',
+        suggestions: choose('builder-tips').map(Number), ...(key ? { key } : {}),
       });
-      const result = await response.json();
-      bodyInput.value = result.body;
-      preview.hidden = false;
-      const restored = result.restored ? '有 ' + result.restored + ' 条素材回退到了原始表述。' : '';
-      $('builder-draft-note').textContent = result.mode === 'deepseek'
-        ? 'DeepSeek 初稿。' + restored + '请逐条核对事实再下载。'
-        : '由所选素材整理。你可以删减内容、调整顺序和措辞。';
-      status('初稿已生成，可在下方编辑。');
-      preview.scrollIntoView({ block: 'nearest' });
+      showDraft(await response.json());
     });
   }
-  $('builder-generate').addEventListener('click', () => generate('basic'));
-  $('builder-ai').addEventListener('click', () => generate('deepseek'));
+  $('builder-ai').addEventListener('click', generate);
   preview.addEventListener('submit', event => {
     event.preventDefault();
-    run('正在套入 Word 模板…', async () => {
+    if (!generatedMode) return;
+    run('正在导出 Word 简历…', async () => {
+      const content = generatedMode === 'native' ? {
+        layout: [...layout.querySelectorAll('[data-slot]')].map(row => ({
+          id: row.dataset.slot,
+          values: [...row.querySelectorAll('textarea')].map(input => input.value),
+        })),
+      } : { body: bodyInput.value };
       const response = await api('/export', {
         template: templateInput.value, name: $('builder-name').value,
-        contact: $('builder-contact').value, target: $('builder-target').value, body: bodyInput.value,
+        contact: $('builder-contact').value, target: $('builder-target').value, ...content,
       });
       const href = URL.createObjectURL(await response.blob());
       const encoded = response.headers.get('content-disposition')?.match(/filename\*=UTF-8''([^;]+)/i)?.[1];

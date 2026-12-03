@@ -209,12 +209,12 @@
         <label class="title-3" for="builder-template">Word 模板</label>
         <select id="builder-template"></select>
         <div class="resume-actions">
-          <a class="button-sm" href="/api/resume-builder/sample" download>下载示例模板</a>
+          <a class="button-sm" href="/api/resume-builder/sample" download>下载内置模板</a>
           <button type="button" class="secondary button-sm" id="builder-remove" hidden>移除所选模板</button>
         </div>
         <details class="builder-upload">
           <summary class="button-sm">上传自定义模板</summary>
-          <p class="caption-2 muted">在 Word 正文放一次 <code>{{简历内容}}</code>，抬头可用 <code>{{姓名}}</code>、<code>{{联系方式}}</code> 和 <code>{{目标岗位}}</code>。仅支持 .docx，2 MB 以内。</p>
+          <p class="caption-2 muted">直接上传你的 Word 原版。生成器会沿用章节和版式，把示例经历换成选中的素材。支持 2 MB 以内的 .docx。</p>
           <label class="sr-only" for="builder-file">选择 Word 模板</label>
           <input type="file" id="builder-file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
           <button type="button" id="builder-upload" class="secondary button-sm">保存模板</button>
@@ -222,7 +222,7 @@
       </section>
       <section class="builder-group">
         <h3 class="title-3" id="builder-tips-title">采用的岗位建议</h3>
-        <p class="caption-2 muted">勾选后用于 DeepSeek 改写。</p>
+        <p class="caption-2 muted">DeepSeek 会根据这些建议调整你的经历表述。</p>
         <div class="builder-options builder-tips" id="builder-tips" aria-labelledby="builder-tips-title"></div>
       </section>
     </div>
@@ -233,15 +233,14 @@
     <section class="builder-group builder-generate">
       <details id="builder-deepseek">
         <summary class="button-sm">DeepSeek 接入</summary>
-        <p class="caption-2 muted" id="builder-key-note">AI 改写会把该岗位 JD、选中的建议和素材发给 DeepSeek。抬头和 Word 文件在网站内处理。</p>
+        <p class="caption-2 muted" id="builder-key-note">生成时会向 DeepSeek 发送岗位、所选建议、素材和用于识别版式的模板段落文字。</p>
         <div id="builder-key-field">
           <label class="title-4" for="builder-key">DeepSeek API Key（本次使用）</label>
           <input id="builder-key" type="password" autocomplete="off" maxlength="250" spellcheck="false" placeholder="粘贴 API Key">
         </div>
       </details>
       <div class="resume-actions">
-        <button type="button" class="primary button-md" id="builder-generate">生成基础初稿</button>
-        <button type="button" class="secondary button-md" id="builder-ai">用 DeepSeek 改写</button>
+        <button type="button" class="primary button-md" id="builder-ai">用 DeepSeek 生成简历</button>
       </div>
     </section>
   </fieldset>
@@ -254,8 +253,11 @@
         <label data-builder-field="联系方式">联系方式<input id="builder-contact" type="text" maxlength="300" autocomplete="off" placeholder="手机、邮箱或个人链接"></label>
         <label data-builder-field="目标岗位">简历抬头<input id="builder-target" type="text" maxlength="220"></label>
       </div>
-      <label class="title-3" for="builder-body">简历正文</label>
-      <textarea id="builder-body" rows="12" maxlength="48000" required></textarea>
+      <div id="builder-body-field" class="builder-section-editor">
+        <label class="title-3" for="builder-body">简历正文</label>
+        <textarea id="builder-body" rows="12" maxlength="48000" required></textarea>
+      </div>
+      <div id="builder-layout" class="builder-section-editor" hidden></div>
       <button class="primary button-md" type="submit">下载 .docx 投递简历</button>
     </fieldset>
   </form>

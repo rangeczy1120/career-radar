@@ -1,4 +1,6 @@
 import { readFile, writeFile, mkdir, copyFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import { build } from 'esbuild';
 import { seed } from './seed.mjs';
 
 const read = name => readFile(new URL(name, import.meta.url), 'utf8');
@@ -24,6 +26,16 @@ await Promise.all([
   copyFile(dest('resume.mjs'), dest('dist/server/resume.mjs')),
   copyFile(dest('resume-builder.mjs'), dest('dist/server/resume-builder.mjs')),
   copyFile(dest('word-template.mjs'), dest('dist/server/word-template.mjs')),
+  build({
+    entryPoints: [fileURLToPath(dest('native-word.mjs'))],
+    outfile: fileURLToPath(dest('dist/server/native-word.mjs')),
+    bundle: true,
+    format: 'esm',
+    platform: 'neutral',
+    mainFields: ['module', 'main'],
+    external: ['./fflate.mjs', './word-template.mjs'],
+    banner: { js: '/*!\n' + await read('node_modules/@xmldom/xmldom/LICENSE') + '\n*/' },
+  }),
   writeFile(dest('dist/server/fflate.mjs'), zipLibrary),
   writeFile(dest('dist/server/page.mjs'), 'export const html = ' + JSON.stringify(page(false)) + ';\n'),
   writeFile(dest('dist/.openai/hosting.json'), manifest),

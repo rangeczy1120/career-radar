@@ -388,7 +388,7 @@ dialog li+li {margin-top:8px}
 .builder-upload summary,#builder-deepseek summary {cursor:pointer;color:var(--accent);min-height:32px}
 .builder-upload p,#builder-key-note {margin:4px 0 8px}
 #builder-key-field {display:grid;align-items:start;gap:4px}
-#resume-builder input:is([type=text],[type=password],[type=file]),#builder-body {
+#resume-builder input:is([type=text],[type=password],[type=file]),#resume-builder textarea {
   width:100%;min-width:0;min-height:44px;padding:8px 12px;border-radius:8px;border:1px solid var(--field-line);
   background:var(--field);color:var(--ink);font:inherit;
 }
@@ -397,6 +397,10 @@ dialog li+li {margin-top:8px}
 #builder-preview-fields {display:grid;gap:8px}
 #builder-preview-fields button {justify-self:start}
 #builder-body {resize:vertical;line-height:1.65}
+.builder-section-editor {display:grid;gap:8px}
+.builder-native-row {display:flex;gap:8px}
+.builder-native-row label {flex:1;min-width:0}
+.builder-native-row textarea {display:block;resize:vertical}
 #resume-builder :disabled {opacity:.65;cursor:not-allowed}
 .source-guide section {border-top:1px solid var(--line);padding-top:12px;margin-top:12px}
 .source-guide h3 {font-size:1rem;line-height:1.5rem}
@@ -421,6 +425,8 @@ dialog li+li {margin-top:8px}
   .decision-bar,.decision-bar.has-salary {grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media(max-width:760px) {
+  .builder-native-row {flex-wrap:wrap}
+  .builder-native-row label {min-width:min(128px,100%)}
   #resume-builder {width:100%;height:100%;max-height:100dvh;border:0;border-radius:0;padding:16px}
   #resume-builder .profile-head {top:-16px;margin:-16px -16px 0;padding:12px 16px}
   .builder-setup,.builder-address,#builder-materials {grid-template-columns:minmax(0,1fr)}

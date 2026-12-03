@@ -28,7 +28,7 @@ function markersIn(xml) {
   });
 }
 
-function readTemplate(bytes) {
+export function readWordArchive(bytes) {
   if (bytes.length > templateLimit) throw new TemplateError('Word 模板不能超过 2 MB。');
   let files;
   let volume = 0;
@@ -58,13 +58,18 @@ function readTemplate(bytes) {
     throw new TemplateError('请选择 Word .docx 文件。');
   }
   const parts = Object.keys(files).filter(path => wordPart.test(path));
-  const fields = parts.flatMap(path => {
+  for (const path of parts) {
     const xml = strFromU8(files[path]);
     if (/<!DOCTYPE|<!ENTITY|<w:altChunk\b|\bDDE(?:AUTO)?\b/i.test(xml)) {
       throw new TemplateError('模板含有不支持的外部内容或动态字段。');
     }
-    return markersIn(xml);
-  });
+  }
+  return { files, parts };
+}
+
+function readTemplate(bytes) {
+  const { files, parts } = readWordArchive(bytes);
+  const fields = parts.flatMap(path => markersIn(strFromU8(files[path])));
   const unknown = fields.find(field => !templateFields.includes(field));
   if (unknown) throw new TemplateError('模板含有不支持的占位符「' + unknown.slice(0, 70) + '」。');
   const bodyCount = markersIn(strFromU8(files['word/document.xml'])).filter(field => field === '简历内容').length;
@@ -74,7 +79,14 @@ function readTemplate(bytes) {
   return { files, parts, fields: [...new Set(fields)] };
 }
 
-export const inspectTemplate = bytes => readTemplate(bytes).fields;
+export function inspectTemplate(bytes) {
+  const { files, parts } = readWordArchive(bytes);
+  const fields = parts.flatMap(path => markersIn(strFromU8(files[path])));
+  const main = markersIn(strFromU8(files['word/document.xml']));
+  const usesLegacyBody = main.filter(field => field === '简历内容').length === 1 &&
+    fields.filter(field => field === '简历内容').length === 1 && fields.every(field => templateFields.includes(field));
+  return usesLegacyBody ? [...new Set(fields)] : [];
+}
 
 function replaceParagraph(source, data) {
   let offset = 0;
