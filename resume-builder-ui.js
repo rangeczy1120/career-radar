@@ -116,7 +116,20 @@
     const saved = new Set((library.selections[job.id] || []).slice(0, 12));
     const records = library.materials.map(item => ({ item, relevant: alternatives(job, item) }));
     records.sort((a, b) => Number(saved.has(b.item.id)) - Number(saved.has(a.item.id)) || Number(b.relevant) - Number(a.relevant));
-    $('builder-tips').innerHTML = notes.map((note, index) => checkbox(String(index), note, '', true)).join('');
+    const jdGroups = [
+      ['岗位职责', job.detail?.duties],
+      ['任职要求', job.detail?.requirements],
+      ['优先条件', job.detail?.extras],
+      ['工作及投递条件', job.detail?.conditions],
+      ['已收录的岗位信息', job.jd],
+      ['资格说明', [job.requirement]],
+    ];
+    $('builder-jd-note').textContent = job.detail?.duties?.length
+      ? 'DeepSeek 会先读本站已收录的岗位职责和要求，再用素材里的证据改写经历。'
+      : '本岗位暂只有公开摘要。DeepSeek 会根据已收录的内容和所选素材改写经历。';
+    $('builder-jd').innerHTML = jdGroups.filter(([, lines]) => lines?.some(Boolean))
+      .map(([title, lines]) => '<p class="title-4">' + escape(title) + '</p>' + listItems(lines.filter(Boolean))).join('');
+    $('builder-tips').innerHTML = notes.map((note, index) => checkbox(String(index), note, '', false)).join('');
     $('builder-materials').innerHTML = records.map(({ item, relevant }) => checkbox(
       item.id, item.title, [item.category, relevant ? '方向相关' : ''].filter(Boolean).join(' · '), saved.has(item.id)
     )).join('') || '<p class="caption-2 muted">先在「我的简历」的素材库中添加经历。</p>';
@@ -216,6 +229,11 @@
     });
   });
 
+  function pointHtml(point) {
+    const { keyword, text } = splitResumePoint(point);
+    return '<li>' + (keyword ? '<strong>' + escape(keyword) + '：</strong>' : '') + escape(text) + '</li>';
+  }
+
   function showDraft(result) {
     generatedItems = result.sections.flatMap(section => section.items);
     const names = { name: '姓名', contact: '联系方式', target: '目标岗位' };
@@ -228,7 +246,7 @@
         return '<article class="draft-item" data-item="' + index++ + '">' +
           '<div class="draft-item-head"><h5 class="title-4" data-draft-title>' + escape(item.title) + '</h5>' +
           '<span class="caption-2 muted" data-draft-metadata>' + escape(metadata) + '</span></div>' +
-          '<ul data-draft-points>' + item.bullets.map(point => '<li>' + escape(point) + '</li>').join('') + '</ul>' +
+          '<ul data-draft-points>' + item.bullets.map(pointHtml).join('') + '</ul>' +
           (item.thin ? '<p class="caption-2 muted">这条素材记录较简略，补充具体分工或产出后可重新生成。</p>' : '') +
           '<details class="draft-edit"><summary class="button-sm">编辑这段</summary>' +
           '<label>经历标题<input data-edit-title maxlength="120" value="' + escape(item.title) + '"></label>' +
@@ -239,8 +257,16 @@
       }).join('') + '</section>'
     ).join('');
     preview.hidden = false;
-    $('builder-draft-note').textContent = '以下经历已按岗位组织。核对后可直接下载 Word，也可逐段编辑。';
-    status('DeepSeek 已写好岗位定制稿。');
+    const focus = result.focus || [];
+    $('builder-focus').open = false;
+    $('builder-focus').hidden = !focus.length;
+    $('builder-focus-items').innerHTML = focus.map(item =>
+      '<li><strong>' + escape(item.keyword) + '：</strong>' + escape(item.task) + '</li>').join('');
+    const missing = result.missing || [];
+    $('builder-draft-note').textContent = missing.length
+      ? '本次未生成 ' + missing.length + ' 条素材（' + missing.join('、') + '）。已生成的经历可以编辑和下载。'
+      : '经历已按岗位整理，每条要点的开头是能力或动作关键词。';
+    status(missing.length ? '已保留能够核对的经历初稿。' : 'DeepSeek 已写好岗位定制稿。');
     preview.scrollIntoView({ block: 'nearest' });
   }
 
@@ -254,11 +280,7 @@
     item.bullets = row.querySelector('[data-edit-points]').value.split('\n').map(line => line.trim()).filter(Boolean);
     row.querySelector('[data-draft-title]').textContent = item.title;
     row.querySelector('[data-draft-metadata]').textContent = [item.role, item.period].filter(Boolean).join(' · ');
-    row.querySelector('[data-draft-points]').replaceChildren(...item.bullets.map(point => {
-      const li = document.createElement('li');
-      li.textContent = point;
-      return li;
-    }));
+    row.querySelector('[data-draft-points]').innerHTML = item.bullets.map(pointHtml).join('');
   });
 
   function generate() {
@@ -273,7 +295,7 @@
       status(deepseek.canSave ? '请先验证并保存 DeepSeek API Key。' : 'DeepSeek 设置暂不可用。', true);
       return;
     }
-    run('DeepSeek 正在根据岗位改写经历…', async () => {
+    run('DeepSeek 正在分析 JD，并按岗位重点改写经历…', async () => {
       const response = await api('/draft', {
         job: jobInput.value, template: templateInput.value, materials, mode: 'deepseek',
         suggestions: choose('builder-tips').map(Number),

@@ -221,9 +221,16 @@
         </details>
       </section>
       <section class="builder-group">
-        <h3 class="title-3" id="builder-tips-title">采用的岗位建议</h3>
-        <p class="caption-2 muted">DeepSeek 会根据这些建议调整你的经历表述。</p>
-        <div class="builder-options builder-tips" id="builder-tips" aria-labelledby="builder-tips-title"></div>
+        <h3 class="title-3">岗位 JD</h3>
+        <p class="caption-2 muted" id="builder-jd-note"></p>
+        <details class="builder-upload">
+          <summary class="button-sm">查看 DeepSeek 将读取的岗位内容</summary>
+          <div class="builder-options builder-tips" id="builder-jd"></div>
+        </details>
+        <details class="builder-upload">
+          <summary class="button-sm" id="builder-tips-title">补充参考建议（可选）</summary>
+          <div class="builder-options builder-tips" id="builder-tips" aria-labelledby="builder-tips-title"></div>
+        </details>
       </section>
     </div>
     <section class="builder-group builder-facts">
@@ -253,6 +260,10 @@
     <fieldset id="builder-preview-fields">
       <h3 class="heading-6">核对和编辑初稿</h3>
       <p class="caption-2 muted" id="builder-draft-note"></p>
+      <details class="builder-upload draft-focus" id="builder-focus" hidden>
+        <summary class="button-sm">查看 DeepSeek 提炼的岗位重点</summary>
+        <ul id="builder-focus-items"></ul>
+      </details>
       <div class="builder-address">
         <label data-builder-field="姓名">姓名<input id="builder-name" type="text" maxlength="100" autocomplete="name"></label>
         <label data-builder-field="联系方式">联系方式<input id="builder-contact" type="text" maxlength="300" autocomplete="off" placeholder="手机、邮箱或个人链接"></label>

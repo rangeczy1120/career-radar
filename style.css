@@ -405,6 +405,9 @@ dialog li+li {margin-top:8px}
 .draft-item h5,.draft-item ul,.draft-item p {margin:0}
 .draft-item ul {padding-inline-start:20px}
 .draft-item li + li {margin-top:5px}
+.draft-item li strong {font-weight:700}
+.draft-focus ul,#builder-jd ul {margin:4px 0 8px;padding-inline-start:20px}
+#builder-jd p {margin:6px 0 0}
 .draft-edit summary {cursor:pointer;color:var(--accent);padding:2px 0}
 .draft-edit label {display:grid;gap:4px;margin-top:6px}
 .draft-edit textarea {display:block;resize:vertical}

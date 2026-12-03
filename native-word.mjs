@@ -1,6 +1,7 @@
 import { DOMParser, XMLSerializer } from '@xmldom/xmldom';
 import { strFromU8, strToU8, zipSync } from './fflate.mjs';
 import { readWordArchive, TemplateError } from './word-template.mjs';
+import { splitResumePoint } from './resume-point.mjs';
 
 const ns = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
 const xmlNs = 'http://www.w3.org/XML/1998/namespace';
@@ -248,6 +249,41 @@ function cloneRow(row, parent, before) {
   return { ...row, p, runs: row.runs.map((run, index) => ({ ...run, node: words[index] })) };
 }
 
+function setBold(run, enabled) {
+  const doc = run.ownerDocument;
+  let props = Array.from(run.childNodes).find(node => node.localName === 'rPr');
+  if (!props) {
+    props = doc.createElementNS(ns, 'w:rPr');
+    run.insertBefore(props, run.firstChild);
+  }
+  let bold = Array.from(props.childNodes).find(node => node.localName === 'b');
+  if (!bold) {
+    bold = doc.createElementNS(ns, 'w:b');
+    const afterBold = Array.from(props.childNodes).find(node => node.nodeType === 1 &&
+      !['rStyle', 'rFonts'].includes(node.localName));
+    props.insertBefore(bold, afterBold || null);
+  }
+  bold.setAttributeNS(ns, 'w:val', enabled ? '1' : '0');
+}
+
+function fillPoint(row, point) {
+  const { keyword, text } = splitResumePoint(point);
+  replaceSpans(row, [text]);
+  if (!keyword) return;
+  const { start, end } = row.columns[0];
+  const original = row.runs.find(run => run.end > start && run.start < end).node.parentNode;
+  const doc = original.ownerDocument;
+  const prefix = original.cloneNode(false);
+  const properties = Array.from(original.childNodes).find(node => node.localName === 'rPr');
+  if (properties) prefix.appendChild(properties.cloneNode(true));
+  setBold(prefix, true);
+  setBold(original, false);
+  const lead = doc.createElementNS(ns, 'w:t');
+  lead.textContent = keyword + '：';
+  prefix.appendChild(lead);
+  original.parentNode.insertBefore(prefix, original);
+}
+
 export function fillNativeResume(bytes, sections, identity) {
   const { archive, rows, docs } = native(bytes);
   const main = rows.filter(row => row.part === mainPart);
@@ -302,7 +338,7 @@ export function fillNativeResume(bytes, sections, identity) {
       else replaceSpans(title, [[item.title, item.role, item.period].filter(Boolean).join(' · ')]);
       for (const point of item.bullets) {
         const bullet = cloneRow(bulletStyle, parent, before);
-        replaceSpans(bullet, [point]);
+        fillPoint(bullet, point);
       }
     }
   }
