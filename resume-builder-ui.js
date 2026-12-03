@@ -10,7 +10,7 @@
   const choose = id => [...$(id).querySelectorAll('input:checked')].map(input => input.value);
   let library;
   let templates = [];
-  let configured = false;
+  let deepseek = { canSave: false, source: null };
   let busy = false;
   let generatedMode;
 
@@ -71,6 +71,20 @@
     generatedMode = null;
   }
 
+  function showDeepSeek(settings) {
+    deepseek = settings;
+    const personal = settings.source === 'personal';
+    $('builder-key-state').textContent = personal ? '· 已保存' : settings.source === 'site' ? '· 站点已配置' : '· 未配置';
+    $('builder-key-field').hidden = !settings.canSave;
+    $('builder-key-remove').hidden = !personal;
+    $('builder-key-save').textContent = personal ? '验证并更换密钥' : '验证并保存';
+    $('builder-key-note').textContent = personal
+      ? '密钥已加密保存在你的账号下，生成时会自动使用。'
+      : settings.source === 'site'
+        ? '生成时会自动使用站点密钥。保存个人密钥后，将优先使用个人密钥。'
+        : settings.canSave ? '验证并保存一次，即可在登录同一账号时自动使用。' : '密钥设置暂不可用。';
+  }
+
   function templateChanged() {
     const picked = templates.find(template => template.id === templateInput.value);
     $('builder-remove').hidden = !picked || picked.id === 'standard';
@@ -124,10 +138,7 @@
     await run('正在读取岗位、模板和素材…', async () => {
       const [data, record] = await Promise.all([api('').then(response => response.json()), resumeRequest()]);
       library = record;
-      configured = data.deepseekReady;
-      $('builder-key-field').hidden = configured;
-      $('builder-key-note').textContent = (configured ? '服务器已配置密钥。' : '临时密钥不会保存在网站。') +
-        ' 生成时向 DeepSeek 发送岗位、所选建议、素材和模板样例段落。Word 文件和你在下方填写的联系方式在网站内处理。';
+      showDeepSeek(data.deepseek);
       const jobs = state.feed.jobs;
       jobInput.replaceChildren(...jobs.map(job => new Option(job.company + ' / ' + job.title, job.id)));
       jobInput.value = jobs.some(job => job.id === jobId) ? jobId : jobs[0]?.id || '';
@@ -147,6 +158,31 @@
   $('builder-close').addEventListener('click', () => dialog.close());
   dialog.addEventListener('cancel', event => { if (busy) event.preventDefault(); });
   dialog.addEventListener('close', () => { keyInput.value = ''; });
+  $('builder-key-save').addEventListener('click', () => {
+    const key = keyInput.value.trim();
+    if (!key) {
+      keyInput.focus();
+      status('请输入 DeepSeek API Key。', true);
+      return;
+    }
+    run('正在向 DeepSeek 验证密钥…', async () => {
+      const result = await (await api('/settings/deepseek', { key })).json();
+      keyInput.value = '';
+      showDeepSeek(result.deepseek);
+      status(result.balanceAvailable
+        ? 'DeepSeek 密钥已保存，可以生成简历。'
+        : 'DeepSeek 密钥已保存。账户余额不足，充值后可生成。');
+    });
+  });
+  $('builder-key-remove').addEventListener('click', () => {
+    if (!confirm('移除此账号保存的 DeepSeek API Key？')) return;
+    run('正在移除 DeepSeek 密钥…', async () => {
+      const result = await (await api('/settings/deepseek', { key: null })).json();
+      keyInput.value = '';
+      showDeepSeek(result.deepseek);
+      status('已移除个人 DeepSeek 密钥。');
+    });
+  });
   jobInput.addEventListener('change', showJob);
   templateInput.addEventListener('change', templateChanged);
   $('builder-materials').addEventListener('change', event => {
@@ -219,18 +255,16 @@
       status('请选择岗位，并勾选要使用的素材。', true);
       return;
     }
-    const key = keyInput.value.trim();
-    if (!configured && !key) {
+    if (!deepseek.source) {
       $('builder-deepseek').open = true;
-      keyInput.focus();
-      status('请输入本次使用的 DeepSeek API Key。', true);
+      if (deepseek.canSave) keyInput.focus();
+      status(deepseek.canSave ? '请先验证并保存 DeepSeek API Key。' : 'DeepSeek 设置暂不可用。', true);
       return;
     }
-    keyInput.value = '';
     run('DeepSeek 正在按原模板整理简历…', async () => {
       const response = await api('/draft', {
         job: jobInput.value, template: templateInput.value, materials, mode: 'deepseek',
-        suggestions: choose('builder-tips').map(Number), ...(key ? { key } : {}),
+        suggestions: choose('builder-tips').map(Number),
       });
       showDraft(await response.json());
     });

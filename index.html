@@ -232,12 +232,17 @@
     </section>
     <section class="builder-group builder-generate">
       <details id="builder-deepseek">
-        <summary class="button-sm">DeepSeek 接入</summary>
-        <p class="caption-2 muted" id="builder-key-note">生成时会向 DeepSeek 发送岗位、所选建议、素材和用于识别版式的模板段落文字。</p>
+        <summary class="button-sm">DeepSeek 设置 <span id="builder-key-state" class="muted"></span></summary>
+        <p class="caption-2 muted" id="builder-key-note"></p>
         <div id="builder-key-field">
-          <label class="title-4" for="builder-key">DeepSeek API Key（本次使用）</label>
+          <label class="title-4" for="builder-key">DeepSeek API Key</label>
           <input id="builder-key" type="password" autocomplete="off" maxlength="250" spellcheck="false" placeholder="粘贴 API Key">
+          <div class="resume-actions">
+            <button type="button" class="secondary button-sm" id="builder-key-save">验证并保存</button>
+            <button type="button" class="button-sm" id="builder-key-remove" hidden>移除已保存的密钥</button>
+          </div>
         </div>
+        <p class="caption-2 muted">生成时，DeepSeek 会收到岗位、所选建议、素材和用于识别版式的模板段落文字。</p>
       </details>
       <div class="resume-actions">
         <button type="button" class="primary button-md" id="builder-ai">用 DeepSeek 生成简历</button>

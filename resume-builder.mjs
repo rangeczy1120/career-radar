@@ -5,6 +5,8 @@ import { fillNativeWord, outlineNativeWord } from './native-word.mjs';
 const json = (data, status = 200) => Response.json(data, { status, headers: resumeHeaders });
 const validText = (text, limit) => typeof text === 'string' && text.length <= limit;
 const idValid = value => typeof value === 'string' && /^[a-z0-9-]{1,80}$/.test(value);
+const validDeepSeekKey = key => typeof key === 'string' && /^[!-~]{8,250}$/.test(key);
+const encoder = new TextEncoder();
 const maxMaterials = 12;
 const maxTemplates = 5;
 const categoryOrder = ['教育与课程', '实习与工作', '项目经历', '科研与竞赛', '技能与证书', '校园与志愿', '其他'];
@@ -55,6 +57,57 @@ function binaryText(bytes) {
 
 const fromBase64 = text => Uint8Array.from(atob(text), char => char.charCodeAt(0));
 const sanitizeName = value => [...value.replace(/[\x00-\x1f\x7f/\\]/g, '_').trim()].slice(0, 105).join('');
+
+const deepSeekPath = resumePath => 'deepseek-settings/' + resumePath.split('/').at(-1);
+
+async function deepSeekSettings(env, path) {
+  const canSave = Boolean(env.RESUME_CREDENTIALS_KEY && env.BUCKET);
+  const personal = canSave && Boolean(await env.BUCKET.get(path));
+  return { canSave, source: personal ? 'personal' : validDeepSeekKey(env.DEEPSEEK_API_KEY) ? 'site' : null };
+}
+
+async function credentialCipher(env) {
+  const bytes = fromBase64(env.RESUME_CREDENTIALS_KEY);
+  if (bytes.length !== 32) throw new Error('Unexpected credentials secret size');
+  return crypto.subtle.importKey('raw', bytes, 'AES-GCM', false, ['encrypt', 'decrypt']);
+}
+
+async function savedDeepSeekKey(env, path) {
+  if (!env.RESUME_CREDENTIALS_KEY || !env.BUCKET) return null;
+  const entry = await env.BUCKET.get(path);
+  if (!entry) return null;
+  try {
+    const { iv, ciphertext } = await entry.json();
+    const cipher = await credentialCipher(env);
+    const plain = await crypto.subtle.decrypt({
+      name: 'AES-GCM', iv: fromBase64(iv), additionalData: encoder.encode(path),
+    }, cipher, fromBase64(ciphertext));
+    return new TextDecoder().decode(plain);
+  } catch {
+    throw new BuilderError('无法读取已保存的 DeepSeek 密钥，请在 DeepSeek 设置中重新保存。', 409);
+  }
+}
+
+async function updateDeepSeekSettings(env, path, key) {
+  if (!env.RESUME_CREDENTIALS_KEY || !env.BUCKET) throw new BuilderError('DeepSeek 设置暂不可用。', 503);
+  if (key === null) {
+    await env.BUCKET.delete(path);
+    return { deepseek: await deepSeekSettings(env, path) };
+  }
+  if (!validDeepSeekKey(key)) throw new BuilderError('请输入有效的 DeepSeek API Key。');
+  const balance = await requestDeepSeek('/user/balance', key, { method: 'GET' }, 12_000);
+  const info = await balance.json().catch(() => null);
+  if (typeof info?.is_available !== 'boolean') throw new BuilderError('DeepSeek 未能验证密钥，请稍后重试。', 502);
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const cipher = await credentialCipher(env);
+  const encrypted = await crypto.subtle.encrypt({
+    name: 'AES-GCM', iv, additionalData: encoder.encode(path),
+  }, cipher, encoder.encode(key));
+  await env.BUCKET.put(path, JSON.stringify({
+    iv: binaryText(iv), ciphertext: binaryText(new Uint8Array(encrypted)),
+  }), { httpMetadata: { contentType: 'application/json' } });
+  return { deepseek: await deepSeekSettings(env, path), balanceAvailable: info.is_available };
+}
 
 async function readTemplates(bucket, key) {
   if (!bucket) throw new BuilderError('模板库暂不可用。', 503);
@@ -108,22 +161,15 @@ function modelInputs(job, selected, tips) {
   return { job: jobContext, facts };
 }
 
-async function callDeepSeek(key, system, payload) {
+async function requestDeepSeek(path, key, options, timeoutMs) {
   let response;
-  const timeout = AbortSignal.timeout(45_000);
+  const timeout = AbortSignal.timeout(timeoutMs);
   try {
-    response = await fetch('https://api.deepseek.com/chat/completions', {
+    response = await fetch('https://api.deepseek.com' + path, {
+      ...options,
       // Sites Workers may lack fetch_redirect_error. Handle redirects without forwarding credentials.
-      method: 'POST', redirect: 'manual', signal: timeout,
-      headers: { authorization: 'Bearer ' + key, 'content-type': 'application/json' },
-      body: JSON.stringify({
-        model: 'deepseek-flash', thinking: { type: 'disabled' }, response_format: { type: 'json_object' },
-        max_tokens: 4800, temperature: .2,
-        messages: [
-          { role: 'system', content: system },
-          { role: 'user', content: JSON.stringify(payload) },
-        ],
-      }),
+      redirect: 'manual', signal: timeout,
+      headers: { ...options.headers, authorization: 'Bearer ' + key },
     });
   } catch (error) {
     if (timeout.aborted) throw new BuilderError('DeepSeek 响应超时，请稍后重试。', 504);
@@ -135,12 +181,27 @@ async function callDeepSeek(key, system, payload) {
       throw new BuilderError('DeepSeek 接口返回了重定向，请稍后重试。', 502);
     }
     const byStatus = {
-      401: 'DeepSeek 密钥校验失败，请检查或重新输入。',
+      401: 'DeepSeek 密钥校验失败，请在 DeepSeek 设置中检查或更换密钥。',
       402: 'DeepSeek 余额不足。',
       429: 'DeepSeek 请求受限，请稍后再试。',
     };
     throw new BuilderError(byStatus[response.status] || 'DeepSeek 暂时未能返回结果，请重试。', 502);
   }
+  return response;
+}
+
+async function callDeepSeek(key, system, payload) {
+  const response = await requestDeepSeek('/chat/completions', key, {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      model: 'deepseek-flash', thinking: { type: 'disabled' }, response_format: { type: 'json_object' },
+      max_tokens: 4800, temperature: .2,
+      messages: [
+        { role: 'system', content: system },
+        { role: 'user', content: JSON.stringify(payload) },
+      ],
+    }),
+  }, 45_000);
   try {
     const result = (await response.json()).choices?.[0];
     if (result?.finish_reason !== 'stop') throw new Error();
@@ -241,8 +302,8 @@ async function draft(env, resumePath, storageKey, data, findJob) {
       !data.suggestions.every(index => Number.isInteger(index) && index >= 0 && index < possible.length)) {
     throw new BuilderError('岗位建议已变更，请重新打开生成器。', 409);
   }
-  const key = data.key || env.DEEPSEEK_API_KEY;
-  if (typeof key !== 'string' || !/^[!-~]{8,250}$/.test(key)) throw new BuilderError('请输入可用的 DeepSeek API Key。');
+  const key = data.key || await savedDeepSeekKey(env, deepSeekPath(resumePath)) || env.DEEPSEEK_API_KEY;
+  if (!validDeepSeekKey(key)) throw new BuilderError('请先在 DeepSeek 设置中保存 API Key。');
   const inputs = modelInputs(job, selected, [...new Set(data.suggestions)].map(index => possible[index]));
   if (!template.fields.includes('简历内容')) {
     return deepseekLayout(key, inputs, outlineNativeWord(template.source));
@@ -260,8 +321,8 @@ export async function resumeBuilderEndpoint(env, request, url, findJob) {
   try {
     if (request.method === 'GET' && resource === '/sample') return attachment(standardWord(), '墨蓝单栏简历模板');
     if (request.method === 'GET' && resource === '') {
-      const { items } = await readTemplates(bucket, storageKey);
-      return json({ templates: templateHeaders(items), deepseekReady: Boolean(env.DEEPSEEK_API_KEY) });
+      const [{ items }, deepseek] = await Promise.all([readTemplates(bucket, storageKey), deepSeekSettings(env, deepSeekPath(resumePath))]);
+      return json({ templates: templateHeaders(items), deepseek, deepseekReady: Boolean(deepseek.source) });
     }
     if (request.method !== 'POST' || request.headers.get('origin') !== url.origin) {
       return json({ error: '请求必须来自本站。' }, 403);
@@ -280,6 +341,9 @@ export async function resumeBuilderEndpoint(env, request, url, findJob) {
       return json({ templates: templateHeaders(items), selected: id }, 201);
     }
     const data = await inputJson(request);
+    if (resource === '/settings/deepseek') {
+      return json(await updateDeepSeekSettings(env, deepSeekPath(resumePath), data.key));
+    }
     if (resource === '/draft') return json(await draft(env, resumePath, storageKey, data, findJob));
     if (!idValid(data.template)) throw new BuilderError('请选择一个 Word 模板。');
     if (resource === '/export') {
