@@ -110,9 +110,11 @@ function modelInputs(job, selected, tips) {
 
 async function callDeepSeek(key, system, payload) {
   let response;
+  const timeout = AbortSignal.timeout(45_000);
   try {
     response = await fetch('https://api.deepseek.com/chat/completions', {
-      method: 'POST', redirect: 'error', signal: AbortSignal.timeout(45_000),
+      // Sites Workers may lack fetch_redirect_error. Handle redirects without forwarding credentials.
+      method: 'POST', redirect: 'manual', signal: timeout,
       headers: { authorization: 'Bearer ' + key, 'content-type': 'application/json' },
       body: JSON.stringify({
         model: 'deepseek-flash', thinking: { type: 'disabled' }, response_format: { type: 'json_object' },
@@ -123,10 +125,15 @@ async function callDeepSeek(key, system, payload) {
         ],
       }),
     });
-  } catch {
+  } catch (error) {
+    if (timeout.aborted) throw new BuilderError('DeepSeek 响应超时，请稍后重试。', 504);
+    console.warn('DeepSeek request failed before receiving an HTTP response.', error instanceof TypeError ? 'TypeError' : 'FetchError');
     throw new BuilderError('DeepSeek 暂时无法连接，请重试。', 502);
   }
   if (!response.ok) {
+    if (response.status >= 300 && response.status < 400) {
+      throw new BuilderError('DeepSeek 接口返回了重定向，请稍后重试。', 502);
+    }
     const byStatus = {
       401: 'DeepSeek 密钥校验失败，请检查或重新输入。',
       402: 'DeepSeek 余额不足。',
