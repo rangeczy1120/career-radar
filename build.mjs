@@ -8,6 +8,7 @@ const [template, style, app, resumeUi, builderUi, motion, manifest, riverfront] 
   readFile(dest('assets/riverfront-dawn.jpg')),
 ]);
 const data = JSON.stringify(seed).replaceAll('<', '\\u003c');
+const zipLibrary = '/*!\n' + await read('node_modules/fflate/LICENSE') + '\n*/\n' + await read('node_modules/fflate/esm/browser.js');
 const page = offline => template.replace('/* styles */', () => style)
   .replace('/* riverfront */', () => 'data:image/jpeg;base64,' + riverfront.toString('base64'))
   .replace('/* payload */', () => 'window.OFFLINE=' + offline + ';window.INITIAL_FEED=' + data + ';')
@@ -23,7 +24,7 @@ await Promise.all([
   copyFile(dest('resume.mjs'), dest('dist/server/resume.mjs')),
   copyFile(dest('resume-builder.mjs'), dest('dist/server/resume-builder.mjs')),
   copyFile(dest('word-template.mjs'), dest('dist/server/word-template.mjs')),
-  copyFile(dest('node_modules/fflate/esm/browser.js'), dest('dist/server/fflate.mjs')),
+  writeFile(dest('dist/server/fflate.mjs'), zipLibrary),
   writeFile(dest('dist/server/page.mjs'), 'export const html = ' + JSON.stringify(page(false)) + ';\n'),
   writeFile(dest('dist/.openai/hosting.json'), manifest),
 ]);
