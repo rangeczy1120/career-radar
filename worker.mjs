@@ -2,6 +2,8 @@ import { seed } from './seed.mjs';
 import { html } from './page.mjs';
 import { resumeEndpoint, resumeForMatching } from './resume.mjs';
 import { resumeBuilderEndpoint } from './resume-builder.mjs';
+import { careerProfileEndpoint } from './career-profile.mjs';
+import { projectAsset } from './project-assets.mjs';
 
 const feedKey = 'career-feed.json';
 const datePattern = /^\d{4}-\d{2}-\d{2}$/;
@@ -158,6 +160,7 @@ async function mcp(bucket, input, request) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (request.method === 'GET' && url.pathname.startsWith('/project-assets/')) return projectAsset(url.pathname);
     if (request.method === 'GET' && url.pathname === '/') {
       return new Response(html, { headers: { ...noCache, 'content-type': 'text/html; charset=utf-8' } });
     }
@@ -167,6 +170,9 @@ export default {
     }
     if (url.pathname === '/api/resume' || url.pathname === '/api/resume/file') {
       return resumeEndpoint(env.BUCKET, request, url);
+    }
+    if (url.pathname === '/api/career-profile' || url.pathname.startsWith('/api/career-profile/')) {
+      return careerProfileEndpoint(env, request, url);
     }
     if (url.pathname === '/api/resume-builder' || url.pathname.startsWith('/api/resume-builder/')) {
       return resumeBuilderEndpoint(env, request, url, async id => {

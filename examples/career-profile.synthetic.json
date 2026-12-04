@@ -1,0 +1,35 @@
+{
+  "format": "career-profile",
+  "schemaVersion": 1,
+  "exportMode": "metadata_only",
+  "exportedAt": "2000-01-01T00:00:00.000Z",
+  "experiences": [
+    {
+      "id": "synthetic-demo-project",
+      "type": "project",
+      "title": "示例仓库｜模拟库存核对",
+      "state": "active",
+      "tags": ["数据核验"],
+      "facts": [
+        {
+          "id": "synthetic-demo-claim",
+          "revision": 1,
+          "kind": "contribution",
+          "text": "为虚构仓库编写字段核验清单，并用演示订单复核汇总结果。",
+          "scope": "individual",
+          "provenance": "manual",
+          "evidenceIds": ["synthetic-demo-evidence"],
+          "verification": { "status": "pending" }
+        }
+      ]
+    }
+  ],
+  "evidence": [
+    {
+      "id": "synthetic-demo-evidence",
+      "kind": "user_note",
+      "label": "虚构的演示核验笔记",
+      "visibility": "private"
+    }
+  ]
+}

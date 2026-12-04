@@ -1,0 +1,154 @@
+import { CareerProfileError, isProjectExperience, migrateProfile, profileForRecord, replaceProfile } from './career-profile-core.mjs';
+
+const syncVersion = 2;
+const text = (value, limit) => typeof value === 'string' ? value.trim().slice(0, limit) : '';
+const nameKey = value => value.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+const activeProjects = profile => profile.experiences.filter(item => isProjectExperience(item) && item.state === 'active');
+const fail = (message, status) => { throw new CareerProfileError(message, status); };
+
+export function resumeBasics(record) {
+  return { name: '', contact: '', education: [], campus: [], skills: [], ...record.basics };
+}
+
+export function needsResumeSync(record) {
+  return Boolean(record.file && (record.resumeSync?.version !== syncVersion || record.resumeSync.fileUpdated !== record.file.updated));
+}
+
+export function editResumeBasics(record, form) {
+  const old = resumeBasics(record);
+  const manual = new Set(old.manual || []);
+  const next = { ...old };
+  for (const [field, limit] of [['name', 100], ['contact', 300]]) {
+    if (typeof form.get(field) !== 'string') continue;
+    const value = text(form.get(field), limit);
+    if (value === old[field]) continue;
+    next[field] = value;
+    manual.add(field);
+  }
+  if (next.name !== old.name || next.contact !== old.contact) record.basics = { ...next, manual: [...manual], revision: crypto.randomUUID() };
+}
+
+function syncBasics(record, data) {
+  const old = resumeBasics(record);
+  const education = (Array.isArray(data?.education) ? data.education : []).slice(0, 5).flatMap(item => {
+    const school = text(item?.school, 120);
+    return school ? [{ school, period: text(item.period, 50), details: text(item.details, 220) }] : [];
+  });
+  const list = field => Array.isArray(data?.[field])
+    ? [...new Set(data[field].slice(0, 6).map(item => text(item, 450)).filter(Boolean))] : [];
+  const campus = list('campus');
+  const skills = list('skills');
+  const next = { ...old,
+    name: old.manual?.includes('name') ? old.name : text(data?.name, 100) || old.name,
+    contact: old.manual?.includes('contact') ? old.contact : text(data?.contact, 300) || old.contact,
+    education: education.length ? education : old.education,
+    campus: campus.length ? campus : old.campus,
+    skills: skills.length ? skills : old.skills,
+  };
+  if (JSON.stringify(next) !== JSON.stringify(old)) record.basics = { ...next, revision: crypto.randomUUID() };
+}
+
+function similarity(left, right) {
+  const a = nameKey(left);
+  const b = nameKey(right);
+  if (a.length >= 5 && b.length >= 5 && (a.includes(b) || b.includes(a))) return 1;
+  const commonWords = new Set(['project', 'system', 'design', 'research', 'python', 'agent', 'demo', 'analysis']);
+  const words = value => (value.toLowerCase().match(/[a-z][a-z0-9]{4,}/g) || []).filter(word => !commonWords.has(word));
+  if (words(left).some(word => words(right).includes(word))) return .9;
+  const generic = new Set(['项目', '研究', '分析', '系统', '设计', '开发', '应用', '平台', '智能']);
+  const grams = value => new Set((value.match(/\p{Script=Han}{2,}/gu) || []).flatMap(run =>
+    [...run].slice(1).map((part, index) => run[index] + part)).filter(part => !generic.has(part)));
+  const ag = grams(a), bg = grams(b);
+  const common = [...ag].filter(part => bg.has(part)).length;
+  return common >= 3 ? common / Math.min(ag.size, bg.size) : 0;
+}
+
+function briefFromResume(notes) {
+  return { overview: '', contribution: '', methods: '', outcomes: '', notes, sourceIds: [], manualFields: [], updatedAt: new Date().toISOString() };
+}
+
+function linkProject(profile, candidate, target) {
+  if (!target) {
+    target = { id: crypto.randomUUID(), type: candidate.type || 'project', state: 'active', title: candidate.title, facts: [] };
+    if (candidate.notes) target.brief = briefFromResume(candidate.notes);
+    return { id: target.id, experiences: [target, ...profile.experiences], created: true };
+  }
+  const changes = {};
+  if (candidate.type === 'competition' && target.type === 'project') changes.type = 'competition';
+  if (candidate.notes && !target.brief && !target.facts.length) changes.brief = briefFromResume(candidate.notes);
+  return { id: target.id, experiences: Object.keys(changes).length
+    ? profile.experiences.map(entry => entry.id === target.id ? { ...entry, ...changes } : entry) : profile.experiences };
+}
+
+export function syncUploadedResume(record, snapshot, fileUpdated, revision, force = false) {
+  if (!record.file || record.file.updated !== fileUpdated) fail('已上传的简历发生变化，请重新同步。', 409);
+  if (!snapshot || snapshot.readable !== true || !Array.isArray(snapshot.projects)) fail('这份 PDF 暂无可读取文字。可上传带文本层的版本。', 422);
+  const previous = record.resumeSync || { links: [], pending: [] };
+  if (!force && !needsResumeSync(record)) return false;
+  syncBasics(record, snapshot.basics);
+  if (!record.careerProfile) migrateProfile(record, { materials: record.materials, stored: true, enriched: {} }, revision);
+  const before = profileForRecord(record);
+  const profile = { ...before };
+  const links = new Map(previous.links.map(item => [item.key, item.id]));
+  const received = new Set();
+  let competitions = 0;
+  const pending = [];
+  let created = 0;
+  let linked = 0;
+  for (const item of snapshot.projects.slice(0, 48)) {
+    const title = text(item?.title, 120);
+    const type = item?.type === 'competition' ? 'competition' : 'project';
+    const normalized = nameKey(title);
+    const key = type === 'competition' ? 'competition:' + normalized : normalized;
+    if (normalized.length < 2 || received.has(key)) continue;
+    received.add(key);
+    if (type === 'competition') competitions++;
+    if (links.get(key) === null) continue;
+    const all = activeProjects(profile);
+    const projects = all.filter(item => item.type === type);
+    const savedProjects = profile.experiences.filter(item => item.type === type);
+    const alias = profile.experiences.find(project => isProjectExperience(project) && project.id === links.get(key));
+    const exact = projects.filter(project => nameKey(project.title) === normalized);
+    const archived = exact.length ? null : savedProjects.find(project => project.state === 'archived' && nameKey(project.title) === normalized);
+    const candidate = { key, title, type, notes: text(item.notes, 1200) };
+    const target = alias || (exact.length === 1 ? exact[0] : archived);
+    const possible = type === 'competition' ? all : projects;
+    const similar = exact.length > 1 ? exact : possible.map(project => ({ project, score: similarity(title, project.title) }))
+      .filter(item => item.score >= .72).sort((a, b) => b.score - a.score).map(item => item.project);
+    if (!target && similar.length) {
+      pending.push({ ...candidate, matches: similar.slice(0, 5).map(project => ({ id: project.id, title: project.title, type: project.type })) });
+      continue;
+    }
+    const result = linkProject(profile, candidate, target);
+    profile.experiences = result.experiences;
+    links.set(key, result.id);
+    if (result.created) created++;
+    else linked++;
+  }
+  if (profile.experiences !== before.experiences) replaceProfile(record, profile);
+  record.resumeSync = { version: syncVersion, fileUpdated, created, linked, detected: received.size, competitions, pending,
+    links: [...links].map(([key, id]) => ({ key, id })), at: new Date().toISOString() };
+  return true;
+}
+
+export function resolveResumeProject(record, key, action, targetId) {
+  const sync = record.resumeSync;
+  const candidate = sync?.pending.find(item => item.key === key);
+  if (!candidate) fail('这条待复核记录已经变更，请刷新项目资料库。', 409);
+  const profile = profileForRecord(record);
+  const projects = activeProjects(profile);
+  const matching = projects.find(project => project.type === (candidate.type || 'project') && nameKey(project.title) === nameKey(candidate.title));
+  let id = null;
+  if (action === 'link' || action === 'create') {
+    const target = action === 'link' ? projects.find(project => project.id === targetId &&
+      candidate.matches.some(match => match.id === project.id)) : matching;
+    if (action === 'link' && !target) fail('选中的项目不存在或已归档。', 409);
+    const result = linkProject(profile, candidate, target);
+    if (result.experiences !== profile.experiences) replaceProfile(record, { ...profile, experiences: result.experiences });
+    id = result.id;
+    if (result.created) sync.created++;
+    else sync.linked++;
+  } else if (action !== 'ignore') fail('请选择已有项目、另建或忽略。');
+  sync.links = [...sync.links.filter(item => item.key !== key), { key, id }];
+  sync.pending = sync.pending.filter(item => item.key !== key);
+}

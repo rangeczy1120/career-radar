@@ -1,6 +1,9 @@
+import { CareerProfileError, approved, archiveExperience, hasProjectBrief, isProjectExperience, syncLegacyMaterial } from './career-profile-core.mjs';
+import { editResumeBasics, needsResumeSync, resolveResumeProject, resumeBasics, syncUploadedResume } from './resume-sync.mjs';
+
 const pdfLimit = 5 * 1024 * 1024;
 const requestLimit = pdfLimit + 64 * 1024;
-const categories = ['教育与课程', '实习与工作', '项目经历', '科研与竞赛', '技能与证书', '校园与志愿', '其他'];
+const categories = ['教育与课程', '实习与工作', '项目经历', '比赛经历', '科研与竞赛', '技能与证书', '校园与志愿', '其他'];
 const starterMaterials = [
   {
     "id": "sample-project",
@@ -24,7 +27,7 @@ function enrichStarter(material) {
 
 export const resumeHeaders = { 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff' };
 const json = (value, status = 200) => Response.json(value, { headers: resumeHeaders, status });
-const blank = () => ({ summary: '', summaryUpdated: null, file: null, materials: starterMaterials.map(enrichStarter), selections: {} });
+const blank = raw => ({ summary: '', summaryUpdated: null, file: null, materials: raw ? starterMaterials : starterMaterials.map(enrichStarter), selections: {} });
 const bounded = (value, max) => typeof value === 'string' && value.length <= max;
 const validId = value => bounded(value, 80) && /^[a-z0-9-]+$/.test(value);
 
@@ -37,20 +40,39 @@ export async function resumeKey(request) {
   return 'private-resumes/' + id + '.json';
 }
 
-export async function readResume(bucket, key) {
+export async function readResume(bucket, key, { raw = false } = {}) {
   if (!bucket) throw new Error('简历存储未连接');
   const object = await bucket.get(key);
-  if (!object) return { record: blank(), revision: null };
+  if (!object) return { record: blank(raw), revision: null };
   const record = await object.json();
-  record.materials = record.materials.map(enrichStarter);
+  if (!raw && !record.careerProfile) record.materials = record.materials.map(enrichStarter);
   return { record, revision: object.etag };
 }
 
+export function writeResume(bucket, key, record, revision) {
+  return bucket.put(key, JSON.stringify(record), {
+    onlyIf: revision ? { etagMatches: revision } : { etagDoesNotMatch: '*' },
+    httpMetadata: { contentType: 'application/json' },
+  });
+}
+
+export const legacyMaterialDisplay = enrichStarter;
+
 function publicRecord(record, revision) {
+  const basics = resumeBasics(record);
+  const sync = record.resumeSync;
   return {
     revision: revision ?? 'new', summary: record.summary, summaryUpdated: record.summaryUpdated,
     file: record.file && { name: record.file.name, size: record.file.size, updated: record.file.updated },
     categories, materials: record.materials, selections: record.selections,
+    basics: { name: basics.name, contact: basics.contact, education: basics.education, campus: basics.campus, skills: basics.skills },
+    needsResumeSync: needsResumeSync(record),
+    resumeSync: sync && { fileUpdated: sync.fileUpdated, created: sync.created, linked: sync.linked,
+      detected: sync.detected, competitions: sync.competitions, pending: sync.pending },
+    ...(record.careerProfile && { confirmedFactCounts: Object.fromEntries(record.careerProfile.experiences.map(item =>
+      [item.id, item.facts.filter(approved).length])) }),
+    ...(record.careerProfile && { projectBriefIds: record.careerProfile.experiences.filter(item =>
+      item.state === 'active' && isProjectExperience(item) && hasProjectBrief(item.brief)).map(item => item.id) }),
   };
 }
 
@@ -125,6 +147,7 @@ function saveMaterial(record, form) {
   record.materials = [...record.materials];
   if (index < 0) record.materials.unshift(item);
   else record.materials[index] = item;
+  return item;
 }
 
 function removeMaterial(record, id) {
@@ -169,13 +192,30 @@ async function updateResume(bucket, key, request) {
         record.summary = summary.trim();
         record.summaryUpdated = now;
       }
+      editResumeBasics(record, form);
       break;
     }
-    case 'material':
-      saveMaterial(record, form);
+    case 'sync-resume': {
+      const raw = form.get('snapshot');
+      if (!bounded(raw, 75000)) throw new ResumeError('简历同步内容格式不正确。');
+      let snapshot;
+      try { snapshot = JSON.parse(raw); } catch { throw new ResumeError('简历同步内容无法读取。'); }
+      if (!syncUploadedResume(record, snapshot, form.get('fileUpdated'), revision, form.get('force') === 'true')) {
+        return publicRecord(record, revision);
+      }
       break;
+    }
+    case 'resolve-resume-project':
+      resolveResumeProject(record, form.get('projectKey'), form.get('decision'), form.get('target'));
+      break;
+    case 'material': {
+      const item = saveMaterial(record, form);
+      if (record.careerProfile) syncLegacyMaterial(record, item);
+      break;
+    }
     case 'remove-material':
       removeMaterial(record, form.get('id'));
+      if (record.careerProfile) archiveExperience(record, form.get('id'));
       break;
     case 'selection':
       saveSelection(record, form);
@@ -183,10 +223,7 @@ async function updateResume(bucket, key, request) {
     default:
       throw new ResumeError('未知的简历操作');
   }
-  const updated = await bucket.put(key, JSON.stringify(record), {
-    onlyIf: revision ? { etagMatches: revision } : { etagDoesNotMatch: '*' },
-    httpMetadata: { contentType: 'application/json' },
-  });
+  const updated = await writeResume(bucket, key, record, revision);
   if (!updated) throw new ResumeError('检测到同时更新，请重新打开后再保存', 409);
   return publicRecord(record, updated.etag);
 }
@@ -212,7 +249,7 @@ export async function resumeEndpoint(bucket, request, url) {
       },
     });
   } catch (error) {
-    if (error instanceof ResumeError) return json({ error: error.message }, error.status);
+    if (error instanceof ResumeError || error instanceof CareerProfileError) return json({ error: error.message }, error.status);
     return json({ error: '简历存储暂不可用，请稍后重试' }, 503);
   }
 }

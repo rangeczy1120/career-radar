@@ -1,6 +1,6 @@
 # 数据结构
 
-以下定义对应 V1.0 模块中可验证的限制。真实数据存于生产 R2，仓库种子为合成样例。
+以下定义对应 V1.1 脱敏源码。仓库种子和导入示例均为合成数据。
 
 ## 岗位目录
 
@@ -36,6 +36,20 @@ R2 对象名 `career-feed.json`，正文为 `{schema: 2, updated, note, jobs}`�
 | `resume-templates/<hash>.json` | 每账号最多 5 个自定义模板，单个 DOCX 最大 2 MiB。每条为 `{id,name,fields,bytes}`，`bytes` 为 Base64 |
 | `deepseek-settings/<hash>.json` | `{iv,ciphertext}`，均为 Base64。AES-GCM，随机 12 字节 IV，完整对象路径作为附加认证数据 |
 
-素材分类为教育与课程、实习与工作、项目经历、科研与竞赛、技能与证书、校园与志愿和其他。未修改的早期默认素材可能在读取时套用新版示例扩展。单次 AI 草稿选择 1–12 条素材。PDF 与模板 Base64 不是加密格式。DeepSeek 密钥通过 Sites secret `RESUME_CREDENTIALS_KEY` 解封，密钥不会回显给浏览器。
+素材分类增加「比赛经历」，保留旧的「科研与竞赛」分类。单次 AI 草稿选择 1–12 条素材。PDF 与模板以 Base64 存储。DeepSeek 密钥另用 AES-GCM 加密，由运行时的 `RESUME_CREDENTIALS_KEY` 解封。
+
+## 经历事实与项目资料
+
+| 对象或字段 | 内容 |
+| --- | --- |
+| `private-resumes/<hash>.json` 的 `basics` | 姓名、联系方式、教育、校园活动和技能证书。新版可读取缺少新增字段的旧记录 |
+| `resumeSync` | PDF 更新时间、同步结构版本、识别/新建/关联计数、待复核项与关联关系。相同版本与原件组合默认跳过再次同步 |
+| `careerProfile` 与 `profileRevision` | 账号的长期经历、事实、证据和本地单调修订号。与 R2 ETag 分别用于草稿核对和条件写 |
+| `project-sources/<hash>/<experienceId>/` | 文档原件与提取文本分对象保存。每份上限 8 MiB，内容哈希用于重复上传检测 |
+| `career-profile-backups/<hash>/<id>.json` | 清空前保存事实库和素材。恢复沿用原经历 ID，重新关联仍保留的项目原件 |
+
+[交换格式 Schema](career-profile.schema.json) 为 `format: career-profile`、`schemaVersion: 1`。经历支持教育、项目、实习、任职、科研、比赛、组织、技能及其他。事实含方法、职责、结果、量化口径、责任范围、证据 ID、修订号和核验状态。项目及比赛还可包含简介、手动字段及关联原件 ID。
+
+JSON 可直接导入。Markdown 内嵌一个 `career-profile-json` 区块供导入。证据元数据默认可导出，正文摘录是可选项。导入预览拦截同 ID 内容冲突，新事实以待确认导入。旧素材迁移保留经历 ID 和岗位组合，旧原文作为证据来源。项目资料 ZIP 作为便携资料包单独导出。
 
 收藏和动画偏好存在本地浏览器。岗位快照与个人资料分别备份。生产 R2 数据、实际简历和实际模板不随源代码归档发布。

@@ -11,6 +11,7 @@ let selectedMaterials = new Set();
 let editingMaterial = null;
 let resumeSaving = false;
 let resumeLoad = 0;
+const automaticSyncs = new Set();
 
 function resumeStatus(message, error = false) {
   const status = $('resume-status');
@@ -19,7 +20,7 @@ function resumeStatus(message, error = false) {
 }
 
 function resumeTab(tab) {
-  for (const name of ['resume', 'materials']) {
+  for (const name of ['resume', 'materials', 'career-profile']) {
     $(name + '-tab').setAttribute('aria-pressed', String(tab === name));
     $(name + '-panel').hidden = tab !== name;
   }
@@ -31,6 +32,7 @@ function resumeControls() {
     $(id).disabled = disabled;
   }
   $('close-profile').disabled = resumeSaving;
+  $('resume-sync').disabled = disabled;
   $('material-selection-save').disabled = disabled;
   $('material-copy').disabled = disabled || !selectedMaterials.size;
   materialList.querySelectorAll('button,input').forEach(control => control.disabled = disabled);
@@ -42,6 +44,25 @@ function renderResumeFile() {
     ? file.name + ' · ' + Math.ceil(file.size / 1024) + ' KB · ' + resumeDate.format(new Date(file.updated))
     : '尚未上传 PDF';
   $('resume-download').hidden = !file;
+}
+
+function renderResumeBasics() {
+  const { name, contact, education, campus = [], skills = [] } = resumeRecord.basics || {};
+  $('resume-basics-name').value = name || '';
+  $('resume-basics-contact').value = contact || '';
+  $('resume-basics-education').textContent = education?.length ? education.map(item =>
+    [item.school, item.period, item.details].filter(Boolean).join(' · ')).join('\n') : '还没有同步到教育背景。';
+  const extras = [['学工／校园活动', campus], ['技能与证书', skills]].filter(([, items]) => items.length);
+  $('resume-basics-extra').hidden = !extras.length;
+  $('resume-basics-extra-summary').textContent = extras.map(([label, items]) => label + '（' + items.length + ' 条）').join(' · ');
+  $('resume-basics-extra-list').innerHTML = extras.map(([label, items]) => '<div><strong>' + escape(label) + '</strong><ul>' +
+    items.map(item => '<li>' + escape(item) + '</li>').join('') + '</ul></div>').join('');
+  $('resume-sync').hidden = !resumeRecord.file;
+  const sync = resumeRecord.resumeSync;
+  $('resume-sync-status').textContent = sync && !resumeRecord.needsResumeSync && sync.fileUpdated === resumeRecord.file?.updated
+    ? '简历已同步。识别 ' + (sync.detected - (sync.competitions || 0)) + ' 个项目、' + (sync.competitions || 0) + ' 个比赛，新建 ' + sync.created + ' 个，关联 ' + sync.linked +
+      ' 个，待复核 ' + sync.pending.length + ' 个。' : '';
+  $('resume-sync-status').classList.remove('error');
 }
 
 function categoryOptions(select, values, blankLabel) {
@@ -125,6 +146,7 @@ async function loadResumeRecord(job) {
     categoryOptions($('material-category'), record.categories, '全部类别');
     categoryOptions($('material-kind'), record.categories);
     renderResumeFile();
+    renderResumeBasics();
     renderMaterials();
     resumeStatus('');
   } catch (error) {
@@ -137,6 +159,47 @@ async function loadResumeRecord(job) {
       $('resume-loading').hidden = true;
       resumeDialog.removeAttribute('aria-busy');
     }
+  }
+  const file = resumeRecord?.file;
+  if (loadId === resumeLoad && resumeDialog.open && file && resumeRecord.needsResumeSync &&
+      !automaticSyncs.has(file.updated)) {
+    automaticSyncs.add(file.updated);
+    void synchronizeSavedResume();
+  }
+}
+
+async function synchronizeSavedResume(selectedFile, force = false) {
+  const file = resumeRecord?.file;
+  if (!file || resumeSaving || (!force && !resumeRecord.needsResumeSync)) return;
+  const message = $('resume-sync-status');
+  resumeSaving = true;
+  resumeControls();
+  message.classList.remove('error');
+  message.textContent = '正在读取已上传的简历…';
+  try {
+    let original = selectedFile;
+    if (!original) {
+      const response = await fetch('/api/resume/file', { cache: 'no-store' });
+      if (!response.ok) throw new Error('无法读取已上传的 PDF。');
+      original = await response.blob();
+    }
+    const snapshot = await ProjectMaterials.readResumeSnapshot(original);
+    const form = new FormData();
+    form.set('action', 'sync-resume');
+    form.set('revision', resumeRecord.revision);
+    form.set('fileUpdated', file.updated);
+    form.set('force', String(force));
+    form.set('snapshot', JSON.stringify(snapshot));
+    resumeRecord = await resumeRequest(form);
+    renderResumeBasics();
+    renderMaterials();
+    document.dispatchEvent(new Event('career:resume-synced'));
+  } catch (error) {
+    message.textContent = 'PDF 原件已保留。' + (error.message || '暂时无法同步，可以重试。');
+    message.classList.add('error');
+  } finally {
+    resumeSaving = false;
+    resumeControls();
   }
 }
 
@@ -152,6 +215,7 @@ async function saveResumeData(form, action, message, done) {
     done?.();
     if (action !== 'resume') renderMaterials();
     resumeStatus(message);
+    return true;
   } catch (error) {
     resumeStatus(error.message, true);
   } finally {
@@ -185,10 +249,14 @@ $('detail').addEventListener('click', event => {
 });
 $('resume-tab').addEventListener('click', () => resumeTab('resume'));
 $('materials-tab').addEventListener('click', () => resumeTab('materials'));
+document.addEventListener('career:profile-replaced', () => {
+  if (resumeDialog.open) loadResumeRecord(resumeJob);
+});
 $('resume-retry').addEventListener('click', () => loadResumeRecord(resumeJob));
 
 const drop = $('resume-drop');
 const fileInput = $('resume-file');
+$('resume-sync').addEventListener('click', () => synchronizeSavedResume(undefined, true));
 const validResumeFile = file => /\.pdf$/i.test(file.name) && file.size <= 5 * 1024 * 1024;
 drop.addEventListener('dragover', event => {
   if (!event.dataTransfer.types.includes('Files')) return;
@@ -212,7 +280,7 @@ drop.addEventListener('drop', event => {
   fileInput.files = files;
   resumeStatus('已选择「' + files[0].name + '」，点击保存简历上传。');
 });
-resumeForm.addEventListener('submit', event => {
+resumeForm.addEventListener('submit', async event => {
   event.preventDefault();
   const file = fileInput.files[0];
   if (file && !validResumeFile(file)) {
@@ -221,11 +289,13 @@ resumeForm.addEventListener('submit', event => {
   }
   const form = new FormData(resumeForm);
   if (!file) form.delete('file');
-  saveResumeData(form, 'resume', '简历已保存。', () => {
+  const saved = await saveResumeData(form, 'resume', '简历已保存。', () => {
     fileInput.value = '';
     $('resume-summary').value = resumeRecord.summary;
     renderResumeFile();
+    renderResumeBasics();
   });
+  if (saved && file) await synchronizeSavedResume(file);
 });
 
 $('material-query').addEventListener('input', renderMaterials);

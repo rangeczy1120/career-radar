@@ -129,6 +129,7 @@
   <nav id="resume-nav" class="resume-nav" aria-label="简历功能">
     <button type="button" class="button-sm secondary" id="resume-tab" aria-pressed="true">当前简历</button>
     <button type="button" class="button-sm secondary" id="materials-tab" aria-pressed="false">素材库</button>
+    <button type="button" class="button-sm secondary" id="career-profile-tab" aria-pressed="false">项目资料库</button>
     <button type="button" class="button-sm secondary" id="profile-builder">简历生成器</button>
   </nav>
   <p id="resume-status" class="caption-2 resume-status" role="status"></p>
@@ -146,7 +147,18 @@
         <div class="resume-drop" id="resume-drop">
           <label for="resume-file">上传或替换 PDF</label>
           <input id="resume-file" name="file" type="file" accept="application/pdf,.pdf" aria-describedby="resume-file-help">
-          <small id="resume-file-help">可拖放 PDF，最大 5 MB。保存后替换当前文件。</small>
+          <small id="resume-file-help">PDF 最大 5 MB。保存后同步基础信息、校园活动、技能证书、项目和比赛。</small>
+        </div>
+        <div class="resume-basics">
+          <label>姓名<input id="resume-basics-name" name="name" maxlength="100" autocomplete="name"></label>
+          <label>联系方式<input id="resume-basics-contact" name="contact" maxlength="300" autocomplete="off"></label>
+          <div id="resume-basics-education" class="caption-2 muted"></div>
+          <details id="resume-basics-extra" class="profile-more" hidden>
+            <summary id="resume-basics-extra-summary">生成简历时自动带入的内容</summary>
+            <div id="resume-basics-extra-list"></div>
+          </details>
+          <div class="resume-actions"><button type="button" id="resume-sync" class="button-sm secondary" hidden>同步已上传简历</button></div>
+          <p id="resume-sync-status" class="caption-2 muted" role="status"></p>
         </div>
         <label for="resume-summary">用于岗位匹配的简历文字</label>
         <textarea id="resume-summary" name="summary" rows="6" maxlength="8000" placeholder="粘贴或编辑教育、项目、技能和到岗信息" aria-describedby="resume-summary-help"></textarea>
@@ -194,6 +206,190 @@
     </div>
     <ul id="material-list" class="material-list"></ul>
   </section>
+  <section id="career-profile-panel" aria-label="经历事实库" hidden>
+    <p id="career-profile-status" class="caption-2 muted" role="status"></p>
+    <section id="career-profile-setup" class="builder-group" hidden>
+      <h3 class="title-3">建立项目资料库</h3>
+      <label class="profile-check"><input type="checkbox" id="career-profile-defaults">在预览中包含现有默认素材</label>
+      <button type="button" class="secondary button-sm" id="career-profile-migrate-preview">预览迁移</button>
+      <div id="career-profile-migration-notes"></div>
+      <button type="button" class="primary button-sm" id="career-profile-migrate" hidden>确认建立</button>
+    </section>
+    <div id="career-profile-library" hidden>
+      <details id="career-profile-resume-review" class="resume-project-review" hidden>
+        <summary id="career-profile-resume-review-title">简历项目复核</summary>
+        <p class="caption-2 muted">这些简历项目可能已存在。选择关联到已有项目，或保留为独立项目。</p>
+        <div id="career-profile-resume-review-list"></div>
+      </details>
+      <section id="project-materials" class="project-materials" aria-labelledby="project-materials-title">
+        <div class="project-materials-controls">
+          <h3 class="title-2" id="project-materials-title">项目资料库</h3>
+          <details id="project-materials-add"><summary class="button-sm secondary">新建项目或比赛</summary>
+            <form id="project-materials-create"><label>名称<input id="project-materials-name" required maxlength="120" placeholder="例如投研 Agent"></label>
+              <label>类型<select id="project-materials-kind"><option value="project">项目经历</option><option value="competition">比赛经历</option></select></label>
+              <button type="submit" class="button-sm primary">创建</button></form>
+          </details>
+        </div>
+        <details id="project-materials-sync-review" class="profile-more project-sync-review" hidden>
+          <summary id="project-materials-sync-title">复核可能重复的项目</summary>
+          <p class="caption-2 muted">可以关联到已有项目、另建项目或忽略。原有项目资料会保留。</p>
+          <div id="project-materials-sync-items"></div>
+        </details>
+        <div class="project-library-workspace">
+          <aside class="project-library-index" aria-label="项目导航">
+            <div class="project-library-index-heading"><span>项目与比赛</span><span id="project-materials-count"></span></div>
+            <div class="project-library-select">
+              <label class="sr-only" for="project-materials-project">当前项目</label>
+              <select id="project-materials-project"><option value="">选择一个项目</option></select>
+            </div>
+            <div id="project-materials-index" class="project-library-items" role="group" aria-label="选择当前项目"></div>
+          </aside>
+          <div class="project-library-body">
+        <p class="caption-2 muted" id="project-materials-status" role="status">选择已有项目，或新建项目。</p>
+        <div id="project-materials-content" hidden>
+          <header class="project-library-context">
+            <h4 class="title-2" id="project-materials-current"></h4>
+            <div class="project-library-actions">
+              <span class="caption-2 muted" id="project-materials-file-count"></span>
+              <button type="button" class="button-sm secondary" id="project-materials-rename" aria-controls="project-materials-rename-form" aria-expanded="false">重命名</button>
+            </div>
+          </header>
+          <form id="project-materials-rename-form" class="project-materials-form" hidden>
+            <label>新名称<input id="project-materials-rename-input" type="text" maxlength="120" required></label>
+            <div class="resume-actions">
+              <button type="submit" class="button-sm primary">保存名称</button>
+              <button type="button" class="button-sm secondary" id="project-materials-rename-cancel">取消</button>
+            </div>
+          </form>
+          <nav class="project-materials-nav" aria-label="当前项目视图">
+            <button type="button" data-project-view="originals" aria-pressed="true">原始资料</button>
+            <button type="button" data-project-view="brief" aria-pressed="false">项目简介</button>
+          </nav>
+          <section class="project-materials-step" data-project-pane="originals" aria-label="原始资料">
+            <details id="project-materials-add-files" class="project-materials-add-files" open>
+            <summary>添加资料</summary>
+            <form id="project-materials-upload" class="project-materials-form">
+              <label>项目文件<input id="project-materials-files" type="file" accept=".docx,.pptx,.pdf,.md,.txt,.json" required multiple></label>
+              <p class="caption-2 muted">Word、PPT、PDF、Markdown、TXT、JSON，每个文件最多 8 MiB。保存后，DeepSeek 会读取可用文字并更新项目简介。</p>
+              <button type="submit" class="button-sm primary">保存并整理</button>
+            </form>
+            <details class="project-materials-import"><summary>从公开 GitHub 仓库添加</summary>
+              <form id="project-materials-github" class="project-materials-form">
+                <label>仓库地址<input id="project-materials-repo" type="url" required placeholder="https://github.com/owner/repo"></label>
+                <label>文件路径（可选）<input id="project-materials-path" maxlength="300" placeholder="留空读取 README"></label>
+                <button type="submit" class="button-sm secondary">读取并整理</button>
+                <p class="caption-2 muted" id="project-materials-github-status" role="status">私有仓库的资料可以下载后从上方上传。</p>
+              </form>
+            </details>
+            </details>
+            <div id="project-materials-list" class="project-materials-list" aria-label="已保存资料"></div>
+            <div id="project-materials-reader-home">
+              <section id="project-materials-reader" aria-labelledby="project-materials-source-name" hidden>
+                <div class="project-reader-head">
+                  <h5 id="project-materials-source-name" class="title-4"></h5>
+                  <button type="button" id="project-materials-close-reader" class="button-sm secondary">收起原文</button>
+                </div>
+                <div id="project-materials-passages" class="project-materials-list"></div>
+              </section>
+            </div>
+          </section>
+          <section class="project-materials-step" data-project-pane="brief" hidden>
+            <div class="project-materials-step-head"><div><h4 class="title-3">项目简介</h4>
+              <p class="caption-2 muted" id="project-materials-brief-status"></p></div>
+              <button type="button" id="project-materials-use" class="button-sm primary">用于简历</button></div>
+            <dl id="project-materials-brief" class="project-brief"></dl>
+            <form id="project-materials-editor" class="project-materials-form" hidden>
+              <label>项目背景<textarea name="overview" maxlength="600" rows="2"></textarea></label>
+              <label>我的工作<textarea name="contribution" maxlength="600" rows="2"></textarea></label>
+              <label>技术与方法<textarea name="methods" maxlength="600" rows="2"></textarea></label>
+              <label>成果与交付<textarea name="outcomes" maxlength="600" rows="2"></textarea></label>
+              <label>给 AI 的补充说明<textarea name="notes" maxlength="1200" rows="3" placeholder="例如哪些是你亲自负责的，哪些是团队成果"></textarea></label>
+              <div class="resume-actions"><button type="submit" class="button-sm primary">保存修改</button>
+                <button type="button" id="project-materials-cancel" class="button-sm secondary">取消</button></div>
+            </form>
+            <div class="resume-actions"><button type="button" id="project-materials-edit" class="button-sm secondary">编辑简介</button>
+              <button type="button" id="project-materials-rebuild" class="button-sm secondary">用 DeepSeek 更新</button>
+              <button type="button" id="project-materials-export" class="button-sm secondary">导出项目笔记</button></div>
+          </section>
+        </div>
+          </div>
+        </div>
+      </section>
+      <details id="career-profile-backups" class="profile-more">
+        <summary>清空与备份</summary>
+        <p class="caption-2 muted">清空会移出当前项目、事实和联动简历素材，并保留私有备份及上传原件。</p>
+        <div class="resume-actions">
+          <button type="button" class="button-sm secondary" id="career-profile-reset">备份并清空当前库</button>
+        </div>
+        <div id="career-profile-restore-area" hidden>
+          <label>已有备份<select id="career-profile-backup"></select></label>
+          <div class="resume-actions">
+            <button type="button" class="button-sm secondary" id="career-profile-restore">恢复选中备份</button>
+          </div>
+          <p class="caption-2 muted" id="career-profile-restore-note"></p>
+        </div>
+        <p class="caption-2" id="career-profile-backup-message" role="status"></p>
+      </details>
+      <details id="career-profile-more" class="profile-more">
+      <summary>其他经历与历史资料</summary>
+      <div class="profile-filters">
+        <label class="sr-only" for="career-profile-search">搜索经历或事实</label>
+        <input id="career-profile-search" type="search" placeholder="搜索经历、单位或事实">
+        <label class="sr-only" for="career-profile-filter">经历类别</label>
+        <select id="career-profile-filter"></select>
+        <button type="button" class="primary button-sm" id="career-profile-add">新增经历</button>
+      </div>
+      <div class="profile-tools">
+        <details class="builder-group">
+          <summary class="title-4">从笔记提取事实</summary>
+          <label>资料名称<input id="career-profile-source" maxlength="120" placeholder="例如项目复盘"></label>
+          <label>文字资料<textarea id="career-profile-text" rows="4" maxlength="16000" placeholder="粘贴简历或项目笔记中的相关段落"></textarea></label>
+          <label>或读取本地笔记<input id="career-profile-input-note" type="file" accept=".txt,.md,text/plain,text/markdown"></label>
+          <label class="profile-check"><input type="checkbox" id="career-profile-consent">允许本次将上面的选中文字发送给 DeepSeek</label>
+          <button type="button" class="secondary button-sm" id="career-profile-suggest">提取候选经历</button>
+          <div id="career-profile-candidates"></div>
+        </details>
+        <details class="builder-group">
+          <summary class="title-4">导入与导出</summary>
+          <div class="resume-actions">
+            <a class="button-sm secondary" href="/api/career-profile/export?format=json">下载 JSON</a>
+            <a class="button-sm secondary" href="/api/career-profile/export?format=markdown">下载 Markdown</a>
+          </div>
+          <label>导入事实库文件<input id="career-profile-import-file" type="file" accept=".json,.md"></label>
+          <div class="resume-actions">
+            <button type="button" class="secondary button-sm" id="career-profile-import-preview">预览导入</button>
+            <button type="button" class="primary button-sm" id="career-profile-import" hidden>确认导入</button>
+          </div>
+          <div id="career-profile-import-notes"></div>
+        </details>
+      </div>
+      <details class="builder-group" id="career-profile-audit" hidden>
+        <summary class="title-4" id="career-profile-audit-title">待核对事项</summary>
+        <ul id="career-profile-audit-items"></ul>
+      </details>
+      <div id="career-profile-interview" hidden></div>
+      <form id="career-profile-editor" class="builder-group" hidden>
+        <h3 id="career-profile-editor-title" class="title-3">编辑经历</h3>
+        <div class="profile-edit-meta">
+          <label>类别<select id="career-profile-type"></select></label>
+          <label>经历名称<input id="career-profile-title" maxlength="120" required></label>
+          <label>单位或组织<input id="career-profile-organization" maxlength="160"></label>
+          <label>开始时间<input id="career-profile-start" placeholder="年、年月或年月日"></label>
+          <label>结束时间<input id="career-profile-end" placeholder="年、年月或年月日"></label>
+          <label class="profile-check"><input type="checkbox" id="career-profile-ongoing">至今</label>
+          <label>标签<input id="career-profile-tags" placeholder="用顿号分隔"></label>
+        </div>
+        <div id="career-profile-facts"></div>
+        <div class="resume-actions">
+          <button type="button" class="secondary button-sm" id="career-profile-add-fact">添加事实</button>
+          <button class="primary button-sm" type="submit">保存经历</button>
+          <button type="button" class="button-sm" id="career-profile-cancel-edit">取消</button>
+        </div>
+      </form>
+      <ul class="material-list" id="career-profile-experiences"></ul>
+      </details>
+    </div>
+  </section>
 </dialog>
 <dialog id="resume-builder" aria-labelledby="builder-title">
   <div class="profile-head">
@@ -235,6 +431,7 @@
     </div>
     <section class="builder-group builder-facts">
       <h3 class="title-3" id="builder-material-title">简历素材 <span id="builder-count" class="caption-2 muted"></span></h3>
+      <p id="builder-basics-note" class="caption-2 muted" hidden></p>
       <div class="builder-options" id="builder-materials" aria-labelledby="builder-material-title"></div>
     </section>
     <section class="builder-group builder-generate">
@@ -260,6 +457,9 @@
     <fieldset id="builder-preview-fields">
       <h3 class="heading-6">核对和编辑初稿</h3>
       <p class="caption-2 muted" id="builder-draft-note"></p>
+      <label class="profile-check" id="builder-fact-review" hidden>
+        <input type="checkbox" id="builder-fact-reviewed">已核对这份投递草稿中的职责、成果和数字
+      </label>
       <details class="builder-upload draft-focus" id="builder-focus" hidden>
         <summary class="button-sm">查看 DeepSeek 提炼的岗位重点</summary>
         <ul id="builder-focus-items"></ul>
