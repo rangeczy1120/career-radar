@@ -12,6 +12,9 @@
   let deepseek = { canSave: false, source: null };
   let busy = false;
   let generatedItems = [];
+  let draftProfileRevision;
+  let draftBasicsRevision;
+  let preferredProject;
 
   function status(message, error = false) {
     const notice = $('builder-status');
@@ -67,6 +70,10 @@
     preview.hidden = true;
     layout.replaceChildren();
     generatedItems = [];
+    draftProfileRevision = undefined;
+    draftBasicsRevision = undefined;
+    $('builder-fact-review').hidden = true;
+    $('builder-fact-reviewed').checked = false;
   }
 
   function showDeepSeek(settings) {
@@ -113,8 +120,12 @@
     const job = currentJob();
     if (!job) return;
     const notes = job.detail?.rewrite?.length ? job.detail.rewrite : [job.resume];
-    const saved = new Set((library.selections[job.id] || []).slice(0, 12));
-    const records = library.materials.map(item => ({ item, relevant: alternatives(job, item) }));
+    const counts = library.confirmedFactCounts;
+    const projectIds = new Set(library.projectBriefIds || []);
+    const usable = library.materials.filter(item => !counts || counts[item.id] > 0 || projectIds.has(item.id));
+    const eligibleIds = new Set(usable.map(item => item.id));
+    const saved = new Set([...new Set([preferredProject, ...(library.selections[job.id] || [])])].filter(id => eligibleIds.has(id)).slice(0, 12));
+    const records = usable.map(item => ({ item, relevant: alternatives(job, item) }));
     records.sort((a, b) => Number(saved.has(b.item.id)) - Number(saved.has(a.item.id)) || Number(b.relevant) - Number(a.relevant));
     const jdGroups = [
       ['岗位职责', job.detail?.duties],
@@ -131,16 +142,17 @@
       .map(([title, lines]) => '<p class="title-4">' + escape(title) + '</p>' + listItems(lines.filter(Boolean))).join('');
     $('builder-tips').innerHTML = notes.map((note, index) => checkbox(String(index), note, '', false)).join('');
     $('builder-materials').innerHTML = records.map(({ item, relevant }) => checkbox(
-      item.id, item.title, [item.category, relevant ? '方向相关' : ''].filter(Boolean).join(' · '), saved.has(item.id)
-    )).join('') || '<p class="caption-2 muted">先在「我的简历」的素材库中添加经历。</p>';
+      item.id, item.title, [item.category, projectIds.has(item.id) ? '项目简介与原文' : counts ? counts[item.id] + ' 条历史素材' : '', relevant ? '方向相关' : ''].filter(Boolean).join(' · '), saved.has(item.id)
+    )).join('') || '<p class="caption-2 muted">' + (counts ? '先在「项目资料库」添加资料或填写项目简介。' : '先在「我的简历」的素材库中添加经历。') + '</p>';
     $('builder-target').value = (job.company + '  /  ' + job.title).slice(0, 220);
     resetDraft();
     countMaterials();
   }
 
-  async function open(jobId) {
+  async function open(jobId, projectId) {
     if (state.offline || dialog.open || busy) return;
     library = null;
+    preferredProject = projectId;
     resetDraft();
     keyInput.value = '';
     $('builder-file').value = '';
@@ -149,9 +161,18 @@
     await run('正在读取岗位、模板和素材…', async () => {
       const [data, record] = await Promise.all([api('').then(response => response.json()), resumeRequest()]);
       library = record;
+      $('builder-name').value = record.basics?.name || '';
+      $('builder-contact').value = record.basics?.contact || '';
+      const basics = record.basics || {};
+      const defaults = [[basics.name, '姓名'], [basics.contact, '联系方式'], [basics.education?.length, '教育背景'],
+        [basics.campus?.length, '学工／校园活动'], [basics.skills?.length, '技能与证书']];
+      const labels = defaults.filter(([value]) => value).map(([, label]) => label);
+      $('builder-basics-note').textContent = labels.length ? '自动带入：' + labels.join('、') : '';
+      $('builder-basics-note').hidden = !labels.length;
       showDeepSeek(data.deepseek);
-      const jobs = state.feed.jobs;
-      jobInput.replaceChildren(...jobs.map(job => new Option(job.company + ' / ' + job.title, job.id)));
+      const jobs = state.feed.jobs.slice().sort((a, b) => score(b) - score(a));
+      jobInput.replaceChildren(...jobs.map(job =>
+        new Option('匹配 ' + score(job) + ' 分 · ' + job.company + ' / ' + job.title, job.id)));
       jobInput.value = jobs.some(job => job.id === jobId) ? jobId : jobs[0]?.id || '';
       renderTemplates(data.templates, data.templates.at(-1)?.id);
       showJob();
@@ -162,6 +183,10 @@
   $('profile-builder').addEventListener('click', () => {
     $('profile').close();
     open(state.selected);
+  });
+  document.addEventListener('career:use-project', event => {
+    $('profile').close();
+    open(state.selected, event.detail);
   });
   $('detail').addEventListener('click', event => {
     if (event.target.closest('[data-build-resume]')) open(state.selected);
@@ -236,6 +261,10 @@
 
   function showDraft(result) {
     generatedItems = result.sections.flatMap(section => section.items);
+    draftProfileRevision = result.profileRevision;
+    draftBasicsRevision = result.basicsRevision;
+    $('builder-fact-review').hidden = draftProfileRevision === undefined;
+    $('builder-fact-reviewed').checked = false;
     const names = { name: '姓名', contact: '联系方式', target: '目标岗位' };
     previewFields(result.fields.map(field => names[field] || field));
     let index = 0;
@@ -247,6 +276,9 @@
           '<div class="draft-item-head"><h5 class="title-4" data-draft-title>' + escape(item.title) + '</h5>' +
           '<span class="caption-2 muted" data-draft-metadata>' + escape(metadata) + '</span></div>' +
           '<ul data-draft-points>' + item.bullets.map(pointHtml).join('') + '</ul>' +
+          (item.citations ? '<details><summary class="button-sm">查看改写参考的资料</summary><ol>' +
+            item.citations.map(group => '<li>' + group.map(ref => (ref.label ? '<strong>' + escape(ref.label) + '</strong> ' : '') + escape(ref.text)).join(' · ') + '</li>').join('') +
+            '</ol></details>' : '') +
           (item.thin ? '<p class="caption-2 muted">这条素材记录较简略，补充具体分工或产出后可重新生成。</p>' : '') +
           '<details class="draft-edit"><summary class="button-sm">编辑这段</summary>' +
           '<label>经历标题<input data-edit-title maxlength="120" value="' + escape(item.title) + '"></label>' +
@@ -263,10 +295,15 @@
     $('builder-focus-items').innerHTML = focus.map(item =>
       '<li><strong>' + escape(item.keyword) + '：</strong>' + escape(item.task) + '</li>').join('');
     const missing = result.missing || [];
-    $('builder-draft-note').textContent = missing.length
+    const draftNote = missing.length
       ? '本次未生成 ' + missing.length + ' 条素材（' + missing.join('、') + '）。已生成的经历可以编辑和下载。'
       : '经历已按岗位整理，每条要点的开头是能力或动作关键词。';
-    status(missing.length ? '已保留能够核对的经历初稿。' : 'DeepSeek 已写好岗位定制稿。');
+    const omitted = result.omittedPoints || 0;
+    const ranked = result.sections.some(section => ['项目经历', '比赛经历'].includes(section.title));
+    const orderNote = ranked ? ' 项目经历在比赛经历之前。各栏按岗位匹配度和可核对成果排序。' : '';
+    $('builder-draft-note').textContent = draftNote + orderNote +
+      (omitted ? ' 有 ' + omitted + ' 个要点未通过资料校验，已从草稿中移除。' : '');
+    status(missing.length || omitted ? '已保留能够核对的经历初稿。' : 'DeepSeek 已写好岗位定制稿。');
     preview.scrollIntoView({ block: 'nearest' });
   }
 
@@ -274,6 +311,7 @@
     const row = event.target.closest('[data-item]');
     if (!row) return;
     const item = generatedItems[Number(row.dataset.item)];
+    $('builder-fact-reviewed').checked = false;
     item.title = row.querySelector('[data-edit-title]').value.trim();
     item.role = row.querySelector('[data-edit-role]')?.value.trim() || '';
     item.period = row.querySelector('[data-edit-period]')?.value.trim() || '';
@@ -307,10 +345,17 @@
   preview.addEventListener('submit', event => {
     event.preventDefault();
     if (!generatedItems.length) return;
+    if (draftProfileRevision !== undefined && !$('builder-fact-reviewed').checked) {
+      status('请先核对这一份投递草稿。', true);
+      $('builder-fact-reviewed').focus();
+      return;
+    }
     run('正在导出 Word 简历…', async () => {
       const response = await api('/export', {
         template: templateInput.value, name: $('builder-name').value,
         contact: $('builder-contact').value, target: $('builder-target').value, items: generatedItems,
+        ...(draftBasicsRevision !== undefined && { basicsRevision: draftBasicsRevision }),
+        ...(draftProfileRevision !== undefined && { profileRevision: draftProfileRevision, factReviewAccepted: true }),
       });
       const href = URL.createObjectURL(await response.blob());
       const encoded = response.headers.get('content-disposition')?.match(/filename\*=UTF-8''([^;]+)/i)?.[1];

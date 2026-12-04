@@ -2,6 +2,9 @@ import { readResume, resumeHeaders, resumeKey } from './resume.mjs';
 import { defaultTemplate, fillTemplate, inspectTemplate, standardWord, TemplateError, templateLimit, wordType } from './word-template.mjs';
 import { fillNativeResume, fillNativeWord, outlineNativeWord } from './native-word.mjs';
 import { splitResumePoint } from './resume-point.mjs';
+import { confirmedMaterials } from './career-profile-core.mjs';
+import { projectBriefReferences, relevantProjectReferences, selectTerms } from './project-context.mjs';
+import { resumeBasics } from './resume-sync.mjs';
 
 const json = (data, status = 200) => Response.json(data, { status, headers: resumeHeaders });
 const validText = (text, limit) => typeof text === 'string' && text.length <= limit;
@@ -13,13 +16,16 @@ const maxTemplates = 5;
 const resumeSections = new Map([
   ['教育背景', ['教育与课程']],
   ['实习经历', ['实习与工作']],
-  ['项目与研究经历', ['项目经历', '科研与竞赛']],
-  ['校园与志愿经历', ['校园与志愿']],
+  ['项目经历', ['项目经历', '科研与竞赛']],
+  ['比赛经历', ['比赛经历']],
+  ['学工／校园活动', ['校园与志愿']],
   ['技能与证书', ['技能与证书']],
   ['其他信息', ['其他']],
 ]);
 const allowedCategories = new Set([...resumeSections.values()].flat());
-const experienceCategories = new Set(['实习与工作', '项目经历', '科研与竞赛', '校园与志愿']);
+const experienceCategories = new Set(['实习与工作', '项目经历', '比赛经历', '科研与竞赛', '校园与志愿']);
+const rankedSections = new Set(['项目经历', '比赛经历']);
+const rankedCategories = new Set([...rankedSections].flatMap(title => resumeSections.get(title)));
 
 class BuilderError extends Error {
   constructor(message, status = 400) {
@@ -28,7 +34,7 @@ class BuilderError extends Error {
   }
 }
 
-class DeepSeekFormatError extends Error {}
+export class DeepSeekFormatError extends Error {}
 
 async function boundedBody(request, limit) {
   if (!request.body) throw new BuilderError('请求内容为空。');
@@ -71,6 +77,12 @@ const fromBase64 = text => Uint8Array.from(atob(text), char => char.charCodeAt(0
 const sanitizeName = value => [...value.replace(/[\x00-\x1f\x7f/\\]/g, '_').trim()].slice(0, 105).join('');
 
 const deepSeekPath = resumePath => 'deepseek-settings/' + resumePath.split('/').at(-1);
+
+export async function deepSeekKeyFor(env, resumePath, temporary) {
+  const key = temporary || await savedDeepSeekKey(env, deepSeekPath(resumePath)) || env.DEEPSEEK_API_KEY;
+  if (!validDeepSeekKey(key)) throw new BuilderError('请先在 DeepSeek 设置中保存 API Key。');
+  return key;
+}
 
 async function deepSeekSettings(env, path) {
   const canSave = Boolean(env.RESUME_CREDENTIALS_KEY && env.BUCKET);
@@ -158,13 +170,16 @@ async function templateSource(bucket, key, id) {
 const suggestionsFor = job => job.detail?.rewrite?.length ? job.detail.rewrite : [job.resume];
 
 const numeral = text => text.normalize('NFKC').match(/\d+(?:[,.]\d+)*%?/g) || [];
-const scrubContacts = text => text.replace(/[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}/g, '（邮箱已略）')
+export const scrubContacts = text => text.replace(/[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}/g, '（邮箱已略）')
   .replace(/(?<!\d)(?:\+?86[- ]?)?1[3-9]\d{9}(?!\d)/g, '（手机号已略）');
 
 function modelInputs(job, selected, tips) {
-  const facts = selected.map(({ id, category, title, tags, text, result }) => ({
+  const facts = selected.map(({ id, category, title, tags, text, result, approvedFacts }) => ({
     id, category, title: scrubContacts(title), tags: scrubContacts(tags),
-    description: scrubContacts(text), evidence: scrubContacts(result),
+    description: approvedFacts ? '' : scrubContacts(text), evidence: approvedFacts ? '' : scrubContacts(result),
+    ...(approvedFacts && { approvedFacts: approvedFacts.map(({ text: statement, ...fact }) => ({
+      ...fact, text: scrubContacts(statement),
+    })) }),
   }));
   const jdGroups = [
     ['岗位职责', job.detail?.duties],
@@ -217,7 +232,7 @@ async function requestDeepSeek(path, key, options, timeoutMs) {
   return response;
 }
 
-async function callDeepSeek(key, system, payload, { maxTokens, timeout }) {
+export async function callDeepSeek(key, system, payload, { maxTokens, timeout }) {
   const response = await requestDeepSeek('/chat/completions', key, {
     method: 'POST', headers: { 'content-type': 'application/json' },
     body: JSON.stringify({
@@ -231,17 +246,38 @@ async function callDeepSeek(key, system, payload, { maxTokens, timeout }) {
   }, timeout);
   try {
     const result = (await response.json()).choices?.[0];
-    if (result?.finish_reason !== 'stop') throw new Error();
-    return JSON.parse(result.message.content);
+    const content = result?.message?.content?.trim();
+    if (result?.finish_reason !== 'stop' || !content) throw new Error();
+    const fenced = content.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
+    return JSON.parse(fenced?.[1] ?? content);
   } catch {
     throw new DeepSeekFormatError('DeepSeek returned incomplete JSON.');
   }
 }
 
-function groupResume(items) {
-  return [...resumeSections].map(([title, categories]) => ({
-    title, items: items.filter(item => categories.includes(item.category)),
-  })).filter(section => section.items.length);
+function groupResume(items, priorities) {
+  return [...resumeSections].map(([title, categories]) => {
+    const included = items.filter(item => categories.includes(item.category));
+    if (priorities && rankedSections.has(title)) {
+      included.sort((a, b) => priorities.get(b.id) - priorities.get(a.id));
+    }
+    return { title, items: included };
+  }).filter(section => section.items.length);
+}
+
+function defaultResumeBasics(record) {
+  const { education, campus, skills } = resumeBasics(record);
+  const items = education.map((item, index) => ({
+    id: 'resume-education-' + index, title: item.school, role: '', period: item.period,
+    bullets: item.details ? [item.details] : [], category: '教育与课程',
+  }));
+  for (const [id, category, title, lines] of [
+    ['resume-campus', '校园与志愿', '学生工作与活动', campus],
+    ['resume-skills', '技能与证书', '专业能力与资质', skills],
+  ]) {
+    if (lines.length) items.push({ id, category, title, role: '', period: '', bullets: lines });
+  }
+  return items;
 }
 
 function validResumeItem(item) {
@@ -277,63 +313,163 @@ const writingPrompt =
   '每条要点用 2 至 16 字具体关键词开头，词组体现能力或动作，例如“报告证据核验”“药房流程拆解”。不要用“项目背景”“项目职责”“个人贡献”“项目成果”等通用模板词。' +
   '正文紧接关键词写清真实动作和结果，避免复述关键词或堆砌 JD 术语。注意写清自己负责与团队共同完成的区别。' +
   '不补造工具、日期、项目影响、上线、岗位名称、个人领导职责或数字。保留素材原有数字写法与统计口径。' +
-  '如果日期或角色无据用空字符串。每条正文最多 180 字。按与 JD 的相关程度排序，每条事实的原始 ID 必须逐字匹配，只输出 json ' +
-  '{"items":[{"id":"原始素材ID","title":"经历标题","role":"","period":"","bullets":[{"keyword":"证据链校验","text":"正文"}]}]}。每条输入素材恰好返回一次。';
+  '如果日期或角色无据用空字符串。每条正文最多 180 字，按与 JD 的相关程度排序。';
+
+const citationPrompt = '条目含 projectReferences 时，综合当前项目简介与切题原文。条目含 approvedFacts 时以其中事实为限。' +
+  '每条有引用材料的要点都须带 factIds 数组，填写当前条目的引用编号，如 R1。条目的 id 使用其编号，如 E1。' +
+  '只使用已引用资料中的数字、单位和责任归属。个人分工不明时，可以写团队实际完成的工作，保留团队或项目主语，并省略主导、负责等个人角色。' +
+  '只返回 json，示例 {"items":[{"id":"E1","title":"经历标题","role":"","period":"","bullets":[{"keyword":"证据链校验","text":"团队实现了报告引文抽取与核对。","factIds":["R1"]}],"priority":{"relevance":3,"evidence":3,"jdIds":["J1"],"factIds":["R1"]}}]}。每条输入素材最多返回一次。';
+const priorityPrompt =
+  '为项目经历、比赛经历和科研与竞赛类别评估整段 priority。relevance 和 evidence 都用 0 至 4 的整数，使用相同标准独立评分。' +
+  'relevance 对照原始 JD：4 直接完成核心任务且有对应交付，3 方法或场景直接适用，2 有能迁移的能力证据，1 仅外围相关，0 无相关证据。' +
+  'relevance 非 0 时在 jdIds 写对应的原始 J 编号，忽略到岗等通用条件。evidence：4 有明确行动与可查验的交付、验证结果或获奖，3 有具体行动和明确产出，2 有具体方法或工作但产出较弱，1 仅泛泛描述，0 无实质证据。' +
+  '在 priority.factIds 标明支持证据判断的 R 编号。如无 R 编号则用空数组，只基于已有描述和成果判断。材料的篇幅、项目名气、未达成目标与团队成果不能作为个人含金量的依据。';
+const normalizeUnits = text => text.normalize('NFKC').replace(/\s+/g, '');
+const countClaims = text => normalizeUnits(text).match(/\d+(?:\.\d+)?(?:%|万元|亿元|元|条|份|人|次|天|周|个月|月|年|倍|个)/g) || [];
 
 function normalizePoint(point) {
-  const { keyword, text } = typeof point === 'string' ? splitResumePoint(point) : point || {};
-  if (!validText(keyword, 26) || !validText(text, 220) || !keyword.trim() || !text.trim() ||
-      /[：:\n。！？；]/.test(keyword) || /\r|\n/.test(text)) return null;
-  return keyword.trim() + '：' + text.trim();
+  const parsed = typeof point === 'string' ? splitResumePoint(point) : point || {};
+  const keyword = typeof parsed.keyword === 'string' ? parsed.keyword.trim().replace(/[：:]$/, '').trim() : '';
+  const body = typeof parsed.text === 'string' ? parsed.text.trim().replace(/[\r\n]+/g, ' ') : '';
+  if (!keyword || !validText(keyword, 26) || !body || !validText(body, 220) || /[：:\n。！？；]/.test(keyword)) return null;
+  return keyword + '：' + body;
 }
 
-function acceptDraft(result, remaining, items) {
-  if (!Array.isArray(result?.items)) return;
+const correction = {
+  format: '严格按示例返回 JSON 对象和 items 数组，每段保留 1 至 4 条短要点。',
+  identity: '每个条目的 id 必须使用对应的 E 编号，不得自行命名或省略条目。',
+  reference: '每条要点的 factIds 使用同一条目中实际提供的 R 编号。',
+  number: '去掉来源未提供的数字、比例或单位，保留原资料的统计口径。',
+  role: '去掉缺乏原文支持的负责、主导、独立等表述。若只知道项目或团队做了什么，使用项目或团队作主语。',
+};
+
+function modelCards(facts) {
+  return new Map(facts.map((fact, index) => {
+    const code = 'E' + (index + 1);
+    const field = fact.projectReferences ? 'projectReferences' : fact.approvedFacts ? 'approvedFacts' : null;
+    const references = field && new Map(fact[field].map((ref, position) => ['R' + (position + 1), ref]));
+    const model = { ...fact, id: code, ...(field && { [field]: [...references].map(([id, ref]) => ({ ...ref, id })) }) };
+    return [code, { fact, references, model }];
+  }));
+}
+
+function experiencePriority(card, priority, jd) {
+  const { fact, references } = card;
+  const material = references ? [...references.values()] : [];
+  const text = [fact.title, fact.tags, fact.description, fact.evidence, ...material.map(ref => ref.text)]
+    .join(' ').normalize('NFKC').toLowerCase();
+  const band = value => Number.isInteger(value) && value >= 0 && value <= 4;
+  const jdIds = new Set(jd.map(line => line.id));
+  const validJD = Array.isArray(priority?.jdIds) && priority.jdIds.length > 0 && priority.jdIds.every(id => jdIds.has(id));
+  const overlap = jd.reduce((best, line) => {
+    const terms = selectTerms(line.text);
+    const hits = terms.filter(term => text.includes(term)).length;
+    return terms.length ? Math.max(best, Math.min(3, 4 * hits / terms.length)) : best;
+  }, 0);
+  const relevance = band(priority?.relevance) && (priority.relevance === 0 || validJD) ? priority.relevance : overlap;
+  const cited = Array.isArray(priority?.factIds) && priority.factIds.length > 0 &&
+    priority.factIds.every(id => references?.has(id));
+  const hasWork = material.some(ref => ['responsibility', 'contribution', 'method'].includes(ref.kind)) || Boolean(fact.description);
+  const hasResult = material.some(ref => ref.kind === 'outcome') || Boolean(fact.evidence);
+  const fallbackEvidence = Number(Boolean(text.trim())) + Number(hasWork) + Number(hasResult);
+  const evidence = band(priority?.evidence) && (!references || cited || priority.evidence === 0) ? priority.evidence : fallbackEvidence;
+  return 0.65 * relevance + 0.35 * evidence;
+}
+
+function acceptDraft(result, remaining, items, issues, rankings, jd) {
+  if (!Array.isArray(result?.items)) {
+    issues.add('format');
+    return 0;
+  }
+  let omitted = 0;
+  const seen = new Set();
+  const reject = code => { issues.add(code); return null; };
   for (const entry of result.items) {
-    const fact = remaining.get(entry?.id);
-    if (!fact || !Array.isArray(entry.bullets) || !entry.bullets.length || entry.bullets.length > 4) continue;
+    const card = remaining.get(entry?.id);
+    if (!card) continue;
+    const { fact, references } = card;
+    seen.add(entry.id);
+    if (!Array.isArray(entry.bullets) || !entry.bullets.length) {
+      issues.add('format');
+      continue;
+    }
     const permitted = new Set(numeral([fact.title, fact.description, fact.evidence].join(' ')));
     const supported = line => numeral(line).every(number => permitted.has(number));
-    const bullets = entry.bullets.map(normalizePoint).filter(line => line && supported(line));
-    if (!bullets.length || bullets.length !== entry.bullets.length) continue;
-    const metadata = (value, max) => validText(value, max) && supported(value) ? value.trim() : '';
-    const role = metadata(entry.role, 50);
+    const citations = [];
+    const bullets = entry.bullets.slice(0, 4).map(point => {
+      const line = normalizePoint(point);
+      if (!line) return reject('format');
+      if (!references) return supported(line) ? line : reject('number');
+      if (!Array.isArray(point.factIds) || !point.factIds.length || point.factIds.length > 8 ||
+          !point.factIds.every(id => references.has(id))) return reject('reference');
+      const cited = [...new Set(point.factIds)].map(id => references.get(id));
+      const material = cited.map(item => [item.text, ...(item.metrics || []).map(metric =>
+        [metric.value + metric.unit, metric.denominator, metric.sample, metric.window].filter(Boolean).join(' '))].join(' ')).join(' ');
+      const numbers = new Set(numeral(material));
+      if (numeral(line).some(value => !numbers.has(value)) ||
+          countClaims(line).some(value => !normalizeUnits(material).includes(value))) return reject('number');
+      const ownership = line.match(/主导|牵头|独立|本人负责|个人负责|负责|领衔/g) || [];
+      if (ownership.some(verb => !cited.some(claim => claim.scope === 'individual' && claim.text.includes(verb)))) return reject('role');
+      citations.push(cited.map(({ id, revision, text, label }) => ({ id, revision, text, ...(label && { label }) })));
+      return line;
+    }).filter(Boolean);
+    if (!bullets.length) continue;
+    omitted += entry.bullets.length - bullets.length;
+    const metadata = (value, max, kind) => validText(value, max) &&
+      (references ? [...references.values()].some(item => item.kind === kind && item.text.includes(value.trim())) : supported(value))
+      ? value.trim() : '';
+    const role = metadata(entry.role, 50, 'responsibility');
     items.push({
-      id: fact.id, title: metadata(entry.title, 120) || fact.title,
+      id: fact.id, title: references ? fact.title : metadata(entry.title, 120) || fact.title,
       role: /^(参与|成员|参与者|项目参与者)$/.test(role) ? '' : role,
-      period: metadata(entry.period, 50), bullets: [...new Set(bullets)], category: fact.category,
-      thin: experienceCategories.has(fact.category) && fact.description.length + fact.evidence.length < 75,
+      period: metadata(entry.period, 50, 'period'), bullets: references ? bullets : [...new Set(bullets)], category: fact.category,
+      thin: experienceCategories.has(fact.category) && (references ? references.size < 2 : fact.description.length + fact.evidence.length < 75),
+      ...(references && { citations }),
     });
-    remaining.delete(fact.id);
+    if (rankedCategories.has(fact.category)) rankings.set(fact.id, experiencePriority(card, entry.priority, jd));
+    remaining.delete(entry.id);
   }
+  if ([...remaining.keys()].some(code => !seen.has(code))) issues.add('identity');
+  return omitted;
 }
 
 async function deepseekDraft(key, inputs) {
   const focus = await analyzeJob(key, inputs.job);
-  const remaining = new Map(inputs.facts.map(item => [item.id, item]));
+  const remaining = modelCards(inputs.facts);
   const items = [];
-  try {
-    const result = await callDeepSeek(key, writingPrompt, { ...inputs, jdPriorities: focus },
-      { maxTokens: 5200, timeout: 42_000 });
-    acceptDraft(result, remaining, items);
-  } catch (error) {
-    if (!(error instanceof DeepSeekFormatError)) throw error;
-  }
-  if (remaining.size) {
+  const rankings = new Map();
+  const jd = inputs.job.jd.filter(line => !['工作及投递条件', '资格说明'].includes(line.kind));
+  let omittedPoints = 0;
+  let issues = new Set();
+  for (const retry of [false, true]) {
+    if (!remaining.size) break;
+    const instructions = retry ? '上次未通过校验。每个项目可以先写一条确实有资料支持的要点。' +
+      [...issues].map(code => correction[code]).join('') : '';
+    const facts = [...remaining.values()].map(card => card.model);
+    issues = new Set();
     try {
-      const result = await callDeepSeek(key, writingPrompt + '本次只处理尚未有有效初稿的素材，逐条核对素材 ID、数字和关键词。',
-        { ...inputs, facts: [...remaining.values()], jdPriorities: focus }, { maxTokens: 4600, timeout: 30_000 });
-      acceptDraft(result, remaining, items);
+      const result = await callDeepSeek(key, writingPrompt + priorityPrompt + citationPrompt + instructions,
+        { ...inputs, facts, jdPriorities: focus }, retry ? { maxTokens: 5300, timeout: 30_000 } : { maxTokens: 6000, timeout: 42_000 });
+      omittedPoints += acceptDraft(result, remaining, items, issues, rankings, jd);
     } catch (error) {
-      if (!items.length && !(error instanceof DeepSeekFormatError)) throw error;
+      if (error instanceof DeepSeekFormatError) issues.add('format');
+      else if (!items.length) throw error;
     }
   }
-  if (!items.length) throw new BuilderError('DeepSeek 没有生成可核对的经历。请重试，或减少本次勾选的素材。', 502);
-  return { sections: groupResume(items), focus, missing: [...remaining.values()].map(fact => fact.title) };
+  if (!items.length) {
+    console.warn('No resume draft passed validation.', [...issues].join(','));
+    const message = issues.has('number') || issues.has('role')
+      ? '草稿中的数字或个人职责无法从所选资料核对。可在项目简介补充你的实际工作和交付，再生成。'
+      : issues.has('reference') || issues.has('identity')
+        ? 'DeepSeek 返回的要点没有正确对应项目原文。网站已重新请求一次，可以点击生成再试。'
+        : 'DeepSeek 返回的草稿为空或格式不完整。网站已重新请求一次，可以点击生成再试。';
+    throw new BuilderError(message, 502);
+  }
+  return { sections: groupResume(items, rankings), focus, omittedPoints, missing: [...remaining.values()].map(card => card.fact.title) };
 }
 
 function editedSections(items) {
-  if (!Array.isArray(items) || !items.length || items.length > maxMaterials ||
+  if (!Array.isArray(items) || !items.length || items.length > maxMaterials + 7 ||
       !items.every(item => validResumeItem(item) && allowedCategories.has(item.category))) {
     throw new BuilderError('请核对要导出的简历正文。');
   }
@@ -366,11 +502,59 @@ async function draft(env, resumePath, storageKey, data, findJob) {
       !tips.every(index => Number.isInteger(index) && index >= 0 && index < possible.length)) {
     throw new BuilderError('岗位建议已变更，请重新打开生成器。', 409);
   }
-  const key = data.key || await savedDeepSeekKey(env, deepSeekPath(resumePath)) || env.DEEPSEEK_API_KEY;
-  if (!validDeepSeekKey(key)) throw new BuilderError('请先在 DeepSeek 设置中保存 API Key。');
-  const inputs = modelInputs(job, selected, [...new Set(tips)].map(index => possible[index]));
+  const ready = confirmedMaterials(record, selected);
+  const excluded = ready.filter(item => !item.projectBrief && item.approvedFacts && !item.approvedFacts.length);
+  const eligible = ready.filter(item => !excluded.includes(item));
+  if (!eligible.length) throw new BuilderError('请先整理项目简介，或选择已有可用内容的经历。', 409);
+  const key = await deepSeekKeyFor(env, resumePath, data.key);
+  const inputs = modelInputs(job, eligible, [...new Set(tips)].map(index => possible[index]));
+  const query = [job.title, ...inputs.job.jd.map(line => line.text)].join('\n');
+  await Promise.all(eligible.map(async (item, index) => {
+    if (!item.projectBrief) return;
+    const references = await relevantProjectReferences(env.BUCKET, resumePath, item, query);
+    inputs.facts[index].projectReferences = references.map(({ id, text, kind, scope, label }) =>
+      ({ id, kind, scope, text: scrubContacts(text), label: scrubContacts(label) }));
+    delete inputs.facts[index].approvedFacts;
+  }));
   const fields = template.fields.includes('简历内容') ? template.fields : outlineNativeWord(template.source).fields;
-  return { ...await deepseekDraft(key, inputs), fields };
+  const result = await deepseekDraft(key, inputs);
+  const draftedItems = result.sections.flatMap(section => section.items);
+  const draftedCategories = new Set(draftedItems.map(item => item.category));
+  const defaults = defaultResumeBasics(record).filter(item => !draftedCategories.has(item.category));
+  if (defaults.length) result.sections = groupResume([...draftedItems, ...defaults]);
+  return { ...result, fields, missing: [...result.missing, ...excluded.map(item => item.title)],
+    ...(defaults.length && { basicsRevision: resumeBasics(record).revision }),
+    ...(record.careerProfile && { profileRevision: record.profileRevision }) };
+}
+
+async function checkExportFacts(bucket, resumePath, data) {
+  const { record } = await readResume(bucket, resumePath);
+  if (!record.careerProfile) return;
+  if (record.profileRevision !== data.profileRevision) throw new BuilderError('经历资料已更新，请重新生成投递草稿。', 409);
+  if (data.factReviewAccepted !== true || !Array.isArray(data.items)) throw new BuilderError('请先核对这份投递草稿。', 409);
+  const eligible = new Map(confirmedMaterials(record, record.materials).map(item => [item.id, item]));
+  const defaults = new Map(defaultResumeBasics(record).map(item => [item.id, item.category]));
+  for (const item of data.items) {
+    if (typeof item?.id === 'string' && /^resume-(?:education-\d+|campus|skills)$/.test(item.id)) {
+      if (!defaults.has(item.id) || item.category !== defaults.get(item.id) || data.basicsRevision !== resumeBasics(record).revision) {
+        throw new BuilderError('默认简历资料已更新，请重新生成草稿。', 409);
+      }
+      continue;
+    }
+    const material = eligible.get(item?.id);
+    const facts = new Map((material?.approvedFacts || []).map(fact => [fact.id, fact.revision]));
+    const brief = material?.projectBrief;
+    const briefIds = new Set(brief ? projectBriefReferences(brief).map(ref => ref.id) : []);
+    const allowsReference = ref => {
+      if (!brief) return facts.has(ref?.id) && facts.get(ref.id) === ref.revision;
+      const source = typeof ref?.id === 'string' && ref.id.match(/^source-([a-f0-9]{64})-\d+-\d+$/);
+      return briefIds.has(ref?.id) || Boolean(source && brief.sourceIds.includes(source[1]));
+    };
+    if (!Array.isArray(item?.citations) || !item.citations.length || item.citations.some(group =>
+      !Array.isArray(group) || !group.length || group.some(ref => !allowsReference(ref)))) {
+      throw new BuilderError('项目参考资料已变更，请重新生成草稿。', 409);
+    }
+  }
 }
 
 export async function resumeBuilderEndpoint(env, request, url, findJob) {
@@ -412,6 +596,7 @@ export async function resumeBuilderEndpoint(env, request, url, findJob) {
       if (!validText(data.name, 100) || !validText(data.contact, 300) || !validText(data.target, 220)) {
         throw new BuilderError('请检查姓名、联系方式和目标岗位。');
       }
+      await checkExportFacts(bucket, resumePath, data);
       const { source, fields } = await templateSource(bucket, storageKey, data.template);
       const sections = Object.hasOwn(data, 'items') ? editedSections(data.items) : null;
       const identity = { name: data.name.trim(), contact: data.contact.trim(), target: data.target.trim() };

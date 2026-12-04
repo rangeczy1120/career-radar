@@ -6,7 +6,7 @@ import { splitResumePoint } from './resume-point.mjs';
 const ns = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
 const xmlNs = 'http://www.w3.org/XML/1998/namespace';
 const mainPart = 'word/document.xml';
-const sections = /^(?:个人简历|求职简历|教育(?:背景|经历|情况|与课程)?|工作(?:经历|经验)|实习(?:经历|经验)|(?:科研|项目|培训|社会实践|实践|志愿服务|志愿者|校园|竞赛|活动|课外活动|研究|社团|任职)(?:经历|经验)?|(?:专业|个人|相关|技术|语言|职业|其他|核心)?技能(?:与证书)?|(?:荣誉|所获荣誉|荣誉奖项|奖项|获奖情况|证书|技能证书|资质|自我评价|个人总结|个人简介|职业概述|个人优势|其他(?:信息)?)|education|(?:internship|work|project|research) (?:experience|projects)|experience|projects|activities|skills|awards|certifications|summary|profile)[:：]?$/i;
+const sections = /^(?:个人简历|求职简历|教育(?:背景|经历|情况|与课程)?|工作(?:经历|经验)|实习(?:经历|经验)|学工[／/与及]校园活动|学生工作|(?:科研|项目|培训|社会实践|实践|志愿服务|志愿者|校园|比赛|竞赛|活动|课外活动|研究|社团|任职)(?:经历|经验)?|(?:专业|个人|相关|技术|语言|职业|其他|核心)?技能(?:(?:与|及)证书)?|(?:荣誉|所获荣誉|荣誉奖项|奖项|获奖情况|证书|技能证书|资质|自我评价|个人总结|个人简介|职业概述|个人优势|其他(?:信息)?)|education|(?:internship|work|project|research|competition) (?:experience|projects)|experience|projects|activities|skills|awards|certifications|summary|profile)[:：]?$/i;
 const checkedContent = text => text.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, '').replace(/\r\n?/g, '\n');
 const list = (element, name) => Array.from(element.getElementsByTagNameNS(ns, name));
 const contactLabel = /邮箱|电话|手机|联系方式|e-?mail|phone|contact|[\w.+-]+@[\w.-]+\./i;
@@ -230,8 +230,9 @@ export function fillNativeWord(bytes, entries, identity) {
 const sectionAliases = new Map([
   ['教育背景', /教育|education/i],
   ['实习经历', /实习|工作|internship|work/i],
-  ['项目与研究经历', /项目|科研|研究|竞赛|project|research/i],
-  ['校园与志愿经历', /校园|社团|志愿|活动|activities/i],
+  ['项目经历', /项目|科研|研究|project|research/i],
+  ['比赛经历', /比赛|竞赛|参赛|competition|contest/i],
+  ['学工／校园活动', /校园|学工|学生工作|社团|志愿|活动|activities/i],
   ['技能与证书', /技能|证书|其他信息|skills|certifications/i],
   ['其他信息', /其他|简介|总结|summary|profile/i],
 ]);
@@ -310,15 +311,18 @@ export function fillNativeResume(bytes, sections, identity) {
   }
 
   const retained = new Set();
-  const fallback = chapters.find(chapter => sectionAliases.get('项目与研究经历').test(chapter.heading.text)) || chapters[0];
+  const fallback = chapters.find(chapter => sectionAliases.get('项目经历').test(chapter.heading.text)) || chapters[0];
   const lastParagraph = content.at(-1).p;
   const appendBefore = lastParagraph.nextSibling;
+  const competition = assignments.find(assignment => assignment.section.title === '比赛经历')?.chapter;
   for (const { section, chapter } of assignments) {
-    const anchor = chapter?.lines[0].p;
+    const placeBeforeCompetition = section.title === '项目经历' && competition &&
+      (!chapter || main.indexOf(chapter.heading) > main.indexOf(competition.heading));
+    const anchor = placeBeforeCompetition ? competition.heading.p : chapter?.lines[0].p;
     const parent = anchor?.parentNode || lastParagraph.parentNode;
     const before = anchor || appendBefore;
     const layout = chapter || fallback;
-    if (chapter) {
+    if (chapter && !placeBeforeCompetition) {
       replaceSpans(chapter.heading, [section.title]);
       retained.add(chapter.heading.id);
     } else {

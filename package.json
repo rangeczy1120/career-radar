@@ -4,6 +4,11 @@
   "dependencies": {
     "@xmldom/xmldom": "0.9.12",
     "esbuild": "0.28.2",
-    "fflate": "0.8.3"
+    "fflate": "0.8.3",
+    "pdfjs-dist": "6.5.438"
+  },
+  "devDependencies": {
+    "ajv": "8.20.0",
+    "ajv-formats": "3.0.1"
   }
 }
