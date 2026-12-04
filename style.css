@@ -411,6 +411,23 @@ dialog li+li {margin-top:8px}
 .draft-edit summary {cursor:pointer;color:var(--accent);padding:2px 0}
 .draft-edit label {display:grid;gap:4px;margin-top:6px}
 .draft-edit textarea {display:block;resize:vertical}
+.profile-filters,.profile-edit-meta {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;align-items:end}
+.profile-tools {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0}
+#career-profile-panel details > summary {cursor:pointer;color:var(--accent)}
+#career-profile-panel details > label,#career-profile-editor label {display:grid;gap:4px;margin-top:8px}
+#career-profile-panel .profile-check,.profile-check {display:flex;gap:8px;align-items:center}
+.profile-check input[type="checkbox"] {width:auto;min-height:0;margin:0}
+#career-profile-panel[aria-busy="true"] {cursor:progress}
+.profile-experience h3,.profile-experience p {margin:0}
+.profile-fact-list {display:grid;gap:9px;margin:8px 0;padding-inline-start:20px}
+.profile-fact-list li {overflow-wrap:anywhere}
+#profile .profile-verification {width:auto;max-width:100%;min-height:34px;margin-top:3px;padding:4px 8px}
+.profile-edit-fact {padding:10px 0;border-top:1px solid var(--line)}
+#career-profile-editor {margin:12px 0}
+#career-profile-audit,#career-profile-interview {margin:12px 0}
+@media (max-width:580px) {
+  .profile-filters,.profile-edit-meta,.profile-tools {grid-template-columns:1fr}
+}
 #resume-builder :disabled {opacity:.65;cursor:not-allowed}
 .source-guide section {border-top:1px solid var(--line);padding-top:12px;margin-top:12px}
 .source-guide h3 {font-size:1rem;line-height:1.5rem}

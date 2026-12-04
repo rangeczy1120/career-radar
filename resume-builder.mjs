@@ -2,6 +2,7 @@ import { readResume, resumeHeaders, resumeKey } from './resume.mjs';
 import { defaultTemplate, fillTemplate, inspectTemplate, standardWord, TemplateError, templateLimit, wordType } from './word-template.mjs';
 import { fillNativeResume, fillNativeWord, outlineNativeWord } from './native-word.mjs';
 import { splitResumePoint } from './resume-point.mjs';
+import { confirmedMaterials } from './career-profile-core.mjs';
 
 const json = (data, status = 200) => Response.json(data, { status, headers: resumeHeaders });
 const validText = (text, limit) => typeof text === 'string' && text.length <= limit;
@@ -28,7 +29,7 @@ class BuilderError extends Error {
   }
 }
 
-class DeepSeekFormatError extends Error {}
+export class DeepSeekFormatError extends Error {}
 
 async function boundedBody(request, limit) {
   if (!request.body) throw new BuilderError('请求内容为空。');
@@ -71,6 +72,12 @@ const fromBase64 = text => Uint8Array.from(atob(text), char => char.charCodeAt(0
 const sanitizeName = value => [...value.replace(/[\x00-\x1f\x7f/\\]/g, '_').trim()].slice(0, 105).join('');
 
 const deepSeekPath = resumePath => 'deepseek-settings/' + resumePath.split('/').at(-1);
+
+export async function deepSeekKeyFor(env, resumePath, temporary) {
+  const key = temporary || await savedDeepSeekKey(env, deepSeekPath(resumePath)) || env.DEEPSEEK_API_KEY;
+  if (!validDeepSeekKey(key)) throw new BuilderError('请先在 DeepSeek 设置中保存 API Key。');
+  return key;
+}
 
 async function deepSeekSettings(env, path) {
   const canSave = Boolean(env.RESUME_CREDENTIALS_KEY && env.BUCKET);
@@ -158,13 +165,16 @@ async function templateSource(bucket, key, id) {
 const suggestionsFor = job => job.detail?.rewrite?.length ? job.detail.rewrite : [job.resume];
 
 const numeral = text => text.normalize('NFKC').match(/\d+(?:[,.]\d+)*%?/g) || [];
-const scrubContacts = text => text.replace(/[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}/g, '（邮箱已略）')
+export const scrubContacts = text => text.replace(/[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}/g, '（邮箱已略）')
   .replace(/(?<!\d)(?:\+?86[- ]?)?1[3-9]\d{9}(?!\d)/g, '（手机号已略）');
 
 function modelInputs(job, selected, tips) {
-  const facts = selected.map(({ id, category, title, tags, text, result }) => ({
+  const facts = selected.map(({ id, category, title, tags, text, result, approvedFacts }) => ({
     id, category, title: scrubContacts(title), tags: scrubContacts(tags),
-    description: scrubContacts(text), evidence: scrubContacts(result),
+    description: approvedFacts ? '' : scrubContacts(text), evidence: approvedFacts ? '' : scrubContacts(result),
+    ...(approvedFacts && { approvedFacts: approvedFacts.map(({ text: statement, ...fact }) => ({
+      ...fact, text: scrubContacts(statement),
+    })) }),
   }));
   const jdGroups = [
     ['岗位职责', job.detail?.duties],
@@ -217,7 +227,7 @@ async function requestDeepSeek(path, key, options, timeoutMs) {
   return response;
 }
 
-async function callDeepSeek(key, system, payload, { maxTokens, timeout }) {
+export async function callDeepSeek(key, system, payload, { maxTokens, timeout }) {
   const response = await requestDeepSeek('/chat/completions', key, {
     method: 'POST', headers: { 'content-type': 'application/json' },
     body: JSON.stringify({
@@ -280,6 +290,11 @@ const writingPrompt =
   '如果日期或角色无据用空字符串。每条正文最多 180 字。按与 JD 的相关程度排序，每条事实的原始 ID 必须逐字匹配，只输出 json ' +
   '{"items":[{"id":"原始素材ID","title":"经历标题","role":"","period":"","bullets":[{"keyword":"证据链校验","text":"正文"}]}]}。每条输入素材恰好返回一次。';
 
+const citationPrompt = '条目含 approvedFacts 时只能用它们。每个 bullets 元素须带 factIds 数组，' +
+  '逐字引用当前条目的已确认事实 ID。只使用该条要点引用的证据、数字、单位和归属。有团队事实时保留团队主语。';
+const normalizeUnits = text => text.normalize('NFKC').replace(/\s+/g, '');
+const countClaims = text => normalizeUnits(text).match(/\d+(?:\.\d+)?(?:%|万元|亿元|元|条|份|人|次|天|周|个月|月|年|倍|个)/g) || [];
+
 function normalizePoint(point) {
   const { keyword, text } = typeof point === 'string' ? splitResumePoint(point) : point || {};
   if (!validText(keyword, 26) || !validText(text, 220) || !keyword.trim() || !text.trim() ||
@@ -294,15 +309,35 @@ function acceptDraft(result, remaining, items) {
     if (!fact || !Array.isArray(entry.bullets) || !entry.bullets.length || entry.bullets.length > 4) continue;
     const permitted = new Set(numeral([fact.title, fact.description, fact.evidence].join(' ')));
     const supported = line => numeral(line).every(number => permitted.has(number));
-    const bullets = entry.bullets.map(normalizePoint).filter(line => line && supported(line));
+    const approved = fact.approvedFacts && new Map(fact.approvedFacts.map(item => [item.id, item]));
+    const citations = [];
+    const bullets = entry.bullets.map(point => {
+      const line = normalizePoint(point);
+      if (!line || !approved) return line && supported(line) ? line : null;
+      if (!Array.isArray(point.factIds) || !point.factIds.length || point.factIds.length > 8 ||
+          !point.factIds.every(id => approved.has(id))) return null;
+      const cited = [...new Set(point.factIds)].map(id => approved.get(id));
+      const material = cited.map(item => [item.text, ...(item.metrics || []).map(metric =>
+        [metric.value + metric.unit, metric.denominator, metric.sample, metric.window].filter(Boolean).join(' '))].join(' ')).join(' ');
+      const numbers = new Set(numeral(material));
+      if (numeral(line).some(value => !numbers.has(value)) ||
+          countClaims(line).some(value => !normalizeUnits(material).includes(value))) return null;
+      const ownership = line.match(/主导|牵头|独立|本人负责|个人负责|负责|领衔/g) || [];
+      if (ownership.some(verb => !cited.some(claim => claim.scope === 'individual' && claim.text.includes(verb)))) return null;
+      citations.push(cited.map(({ id, revision, text }) => ({ id, revision, text })));
+      return line;
+    }).filter(Boolean);
     if (!bullets.length || bullets.length !== entry.bullets.length) continue;
-    const metadata = (value, max) => validText(value, max) && supported(value) ? value.trim() : '';
-    const role = metadata(entry.role, 50);
+    const metadata = (value, max, kind) => validText(value, max) &&
+      (approved ? fact.approvedFacts.some(item => item.kind === kind && item.text.includes(value.trim())) : supported(value))
+      ? value.trim() : '';
+    const role = metadata(entry.role, 50, 'responsibility');
     items.push({
-      id: fact.id, title: metadata(entry.title, 120) || fact.title,
+      id: fact.id, title: approved ? fact.title : metadata(entry.title, 120) || fact.title,
       role: /^(参与|成员|参与者|项目参与者)$/.test(role) ? '' : role,
-      period: metadata(entry.period, 50), bullets: [...new Set(bullets)], category: fact.category,
-      thin: experienceCategories.has(fact.category) && fact.description.length + fact.evidence.length < 75,
+      period: metadata(entry.period, 50, 'period'), bullets: approved ? bullets : [...new Set(bullets)], category: fact.category,
+      thin: experienceCategories.has(fact.category) && (approved ? approved.size < 2 : fact.description.length + fact.evidence.length < 75),
+      ...(approved && { citations }),
     });
     remaining.delete(fact.id);
   }
@@ -313,7 +348,7 @@ async function deepseekDraft(key, inputs) {
   const remaining = new Map(inputs.facts.map(item => [item.id, item]));
   const items = [];
   try {
-    const result = await callDeepSeek(key, writingPrompt, { ...inputs, jdPriorities: focus },
+    const result = await callDeepSeek(key, writingPrompt + citationPrompt, { ...inputs, jdPriorities: focus },
       { maxTokens: 5200, timeout: 42_000 });
     acceptDraft(result, remaining, items);
   } catch (error) {
@@ -321,7 +356,7 @@ async function deepseekDraft(key, inputs) {
   }
   if (remaining.size) {
     try {
-      const result = await callDeepSeek(key, writingPrompt + '本次只处理尚未有有效初稿的素材，逐条核对素材 ID、数字和关键词。',
+      const result = await callDeepSeek(key, writingPrompt + citationPrompt + '本次只处理尚未有有效初稿的素材，逐条核对素材 ID、数字和关键词。',
         { ...inputs, facts: [...remaining.values()], jdPriorities: focus }, { maxTokens: 4600, timeout: 30_000 });
       acceptDraft(result, remaining, items);
     } catch (error) {
@@ -366,11 +401,32 @@ async function draft(env, resumePath, storageKey, data, findJob) {
       !tips.every(index => Number.isInteger(index) && index >= 0 && index < possible.length)) {
     throw new BuilderError('岗位建议已变更，请重新打开生成器。', 409);
   }
-  const key = data.key || await savedDeepSeekKey(env, deepSeekPath(resumePath)) || env.DEEPSEEK_API_KEY;
-  if (!validDeepSeekKey(key)) throw new BuilderError('请先在 DeepSeek 设置中保存 API Key。');
-  const inputs = modelInputs(job, selected, [...new Set(tips)].map(index => possible[index]));
+  const ready = confirmedMaterials(record, selected);
+  const excluded = ready.filter(item => item.approvedFacts && !item.approvedFacts.length);
+  const eligible = ready.filter(item => !excluded.includes(item));
+  if (!eligible.length) throw new BuilderError('选中的经历还没有已确认事实，请先在经历事实库核验。', 409);
+  const key = await deepSeekKeyFor(env, resumePath, data.key);
+  const inputs = modelInputs(job, eligible, [...new Set(tips)].map(index => possible[index]));
   const fields = template.fields.includes('简历内容') ? template.fields : outlineNativeWord(template.source).fields;
-  return { ...await deepseekDraft(key, inputs), fields };
+  const result = await deepseekDraft(key, inputs);
+  return { ...result, fields, missing: [...result.missing, ...excluded.map(item => item.title)],
+    ...(record.careerProfile && { profileRevision: record.profileRevision }) };
+}
+
+async function checkExportFacts(bucket, resumePath, data) {
+  const { record } = await readResume(bucket, resumePath);
+  if (!record.careerProfile) return;
+  if (record.profileRevision !== data.profileRevision || data.factReviewAccepted !== true || !Array.isArray(data.items)) {
+    throw new BuilderError('请重新生成，或先确认已核对事实引用。', 409);
+  }
+  const eligible = new Map(confirmedMaterials(record, record.materials).map(item => [item.id, item.approvedFacts]));
+  for (const item of data.items) {
+    const facts = new Map((eligible.get(item?.id) || []).map(fact => [fact.id, fact.revision]));
+    if (!Array.isArray(item?.citations) || !item.citations.length || item.citations.some(group =>
+      !Array.isArray(group) || !group.length || group.some(ref => !facts.has(ref?.id) || facts.get(ref?.id) !== ref?.revision))) {
+      throw new BuilderError('经历事实已变更，请重新核对并生成。', 409);
+    }
+  }
 }
 
 export async function resumeBuilderEndpoint(env, request, url, findJob) {
@@ -412,6 +468,7 @@ export async function resumeBuilderEndpoint(env, request, url, findJob) {
       if (!validText(data.name, 100) || !validText(data.contact, 300) || !validText(data.target, 220)) {
         throw new BuilderError('请检查姓名、联系方式和目标岗位。');
       }
+      await checkExportFacts(bucket, resumePath, data);
       const { source, fields } = await templateSource(bucket, storageKey, data.template);
       const sections = Object.hasOwn(data, 'items') ? editedSections(data.items) : null;
       const identity = { name: data.name.trim(), contact: data.contact.trim(), target: data.target.trim() };

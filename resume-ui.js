@@ -19,7 +19,7 @@ function resumeStatus(message, error = false) {
 }
 
 function resumeTab(tab) {
-  for (const name of ['resume', 'materials']) {
+  for (const name of ['resume', 'materials', 'career-profile']) {
     $(name + '-tab').setAttribute('aria-pressed', String(tab === name));
     $(name + '-panel').hidden = tab !== name;
   }

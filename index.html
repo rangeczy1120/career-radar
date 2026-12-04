@@ -129,6 +129,7 @@
   <nav id="resume-nav" class="resume-nav" aria-label="简历功能">
     <button type="button" class="button-sm secondary" id="resume-tab" aria-pressed="true">当前简历</button>
     <button type="button" class="button-sm secondary" id="materials-tab" aria-pressed="false">素材库</button>
+    <button type="button" class="button-sm secondary" id="career-profile-tab" aria-pressed="false">经历事实库</button>
     <button type="button" class="button-sm secondary" id="profile-builder">简历生成器</button>
   </nav>
   <p id="resume-status" class="caption-2 resume-status" role="status"></p>
@@ -193,6 +194,73 @@
       <button type="button" id="material-copy" class="secondary button-sm">复制所选素材</button>
     </div>
     <ul id="material-list" class="material-list"></ul>
+  </section>
+  <section id="career-profile-panel" aria-label="经历事实库" hidden>
+    <p id="career-profile-status" class="caption-2 muted" role="status"></p>
+    <section id="career-profile-setup" class="builder-group" hidden>
+      <h3 class="title-3">建立经历事实库</h3>
+      <label class="profile-check"><input type="checkbox" id="career-profile-defaults">在预览中包含现有默认素材</label>
+      <button type="button" class="secondary button-sm" id="career-profile-migrate-preview">预览迁移</button>
+      <div id="career-profile-migration-notes"></div>
+      <button type="button" class="primary button-sm" id="career-profile-migrate" hidden>确认建立</button>
+    </section>
+    <div id="career-profile-library" hidden>
+      <div class="profile-filters">
+        <label class="sr-only" for="career-profile-search">搜索经历或事实</label>
+        <input id="career-profile-search" type="search" placeholder="搜索经历、单位或事实">
+        <label class="sr-only" for="career-profile-filter">经历类别</label>
+        <select id="career-profile-filter"></select>
+        <button type="button" class="primary button-sm" id="career-profile-add">新增经历</button>
+      </div>
+      <div class="profile-tools">
+        <details class="builder-group">
+          <summary class="title-4">从笔记提取事实</summary>
+          <label>资料名称<input id="career-profile-source" maxlength="120" placeholder="例如项目复盘"></label>
+          <label>文字资料<textarea id="career-profile-text" rows="4" maxlength="16000" placeholder="粘贴简历或项目笔记中的相关段落"></textarea></label>
+          <label>或读取本地笔记<input id="career-profile-input-note" type="file" accept=".txt,.md,text/plain,text/markdown"></label>
+          <label class="profile-check"><input type="checkbox" id="career-profile-consent">允许本次将上面的选中文字发送给 DeepSeek</label>
+          <button type="button" class="secondary button-sm" id="career-profile-suggest">提取候选经历</button>
+          <div id="career-profile-candidates"></div>
+        </details>
+        <details class="builder-group">
+          <summary class="title-4">导入与导出</summary>
+          <div class="resume-actions">
+            <a class="button-sm secondary" href="/api/career-profile/export?format=json">下载 JSON</a>
+            <a class="button-sm secondary" href="/api/career-profile/export?format=markdown">下载 Markdown</a>
+          </div>
+          <label>导入事实库文件<input id="career-profile-import-file" type="file" accept=".json,.md"></label>
+          <div class="resume-actions">
+            <button type="button" class="secondary button-sm" id="career-profile-import-preview">预览导入</button>
+            <button type="button" class="primary button-sm" id="career-profile-import" hidden>确认导入</button>
+          </div>
+          <div id="career-profile-import-notes"></div>
+        </details>
+      </div>
+      <details class="builder-group" id="career-profile-audit" hidden>
+        <summary class="title-4" id="career-profile-audit-title">待核对事项</summary>
+        <ul id="career-profile-audit-items"></ul>
+      </details>
+      <div id="career-profile-interview" hidden></div>
+      <form id="career-profile-editor" class="builder-group" hidden>
+        <h3 id="career-profile-editor-title" class="title-3">编辑经历</h3>
+        <div class="profile-edit-meta">
+          <label>类别<select id="career-profile-type"></select></label>
+          <label>经历名称<input id="career-profile-title" maxlength="120" required></label>
+          <label>单位或组织<input id="career-profile-organization" maxlength="160"></label>
+          <label>开始时间<input id="career-profile-start" placeholder="年、年月或年月日"></label>
+          <label>结束时间<input id="career-profile-end" placeholder="年、年月或年月日"></label>
+          <label class="profile-check"><input type="checkbox" id="career-profile-ongoing">至今</label>
+          <label>标签<input id="career-profile-tags" placeholder="用顿号分隔"></label>
+        </div>
+        <div id="career-profile-facts"></div>
+        <div class="resume-actions">
+          <button type="button" class="secondary button-sm" id="career-profile-add-fact">添加事实</button>
+          <button class="primary button-sm" type="submit">保存经历</button>
+          <button type="button" class="button-sm" id="career-profile-cancel-edit">取消</button>
+        </div>
+      </form>
+      <ul class="material-list" id="career-profile-experiences"></ul>
+    </div>
   </section>
 </dialog>
 <dialog id="resume-builder" aria-labelledby="builder-title">
@@ -260,6 +328,9 @@
     <fieldset id="builder-preview-fields">
       <h3 class="heading-6">核对和编辑初稿</h3>
       <p class="caption-2 muted" id="builder-draft-note"></p>
+      <label class="profile-check" id="builder-fact-review" hidden>
+        <input type="checkbox" id="builder-fact-reviewed">已核对当前要点中的个人职责及事实引用
+      </label>
       <details class="builder-upload draft-focus" id="builder-focus" hidden>
         <summary class="button-sm">查看 DeepSeek 提炼的岗位重点</summary>
         <ul id="builder-focus-items"></ul>
