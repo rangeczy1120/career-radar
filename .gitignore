@@ -7,6 +7,9 @@
 /private-data/
 /backups/
 /data/
+/profile-exports/
+/career-profile.json
+/career-profile.md
 /.env
 /.env.*
 !/.env.example

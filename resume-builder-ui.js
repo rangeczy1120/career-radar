@@ -12,6 +12,7 @@
   let deepseek = { canSave: false, source: null };
   let busy = false;
   let generatedItems = [];
+  let draftProfileRevision;
 
   function status(message, error = false) {
     const notice = $('builder-status');
@@ -67,6 +68,9 @@
     preview.hidden = true;
     layout.replaceChildren();
     generatedItems = [];
+    draftProfileRevision = undefined;
+    $('builder-fact-review').hidden = true;
+    $('builder-fact-reviewed').checked = false;
   }
 
   function showDeepSeek(settings) {
@@ -150,8 +154,9 @@
       const [data, record] = await Promise.all([api('').then(response => response.json()), resumeRequest()]);
       library = record;
       showDeepSeek(data.deepseek);
-      const jobs = state.feed.jobs;
-      jobInput.replaceChildren(...jobs.map(job => new Option(job.company + ' / ' + job.title, job.id)));
+      const jobs = state.feed.jobs.slice().sort((a, b) => score(b) - score(a));
+      jobInput.replaceChildren(...jobs.map(job =>
+        new Option('匹配 ' + score(job) + ' 分 · ' + job.company + ' / ' + job.title, job.id)));
       jobInput.value = jobs.some(job => job.id === jobId) ? jobId : jobs[0]?.id || '';
       renderTemplates(data.templates, data.templates.at(-1)?.id);
       showJob();
@@ -236,6 +241,9 @@
 
   function showDraft(result) {
     generatedItems = result.sections.flatMap(section => section.items);
+    draftProfileRevision = result.profileRevision;
+    $('builder-fact-review').hidden = draftProfileRevision === undefined;
+    $('builder-fact-reviewed').checked = false;
     const names = { name: '姓名', contact: '联系方式', target: '目标岗位' };
     previewFields(result.fields.map(field => names[field] || field));
     let index = 0;
@@ -247,6 +255,9 @@
           '<div class="draft-item-head"><h5 class="title-4" data-draft-title>' + escape(item.title) + '</h5>' +
           '<span class="caption-2 muted" data-draft-metadata>' + escape(metadata) + '</span></div>' +
           '<ul data-draft-points>' + item.bullets.map(pointHtml).join('') + '</ul>' +
+          (item.citations ? '<details><summary class="button-sm">查看要点引用的事实</summary><ol>' +
+            item.citations.map(group => '<li>' + group.map(ref => escape(ref.text)).join(' · ') + '</li>').join('') +
+            '</ol></details>' : '') +
           (item.thin ? '<p class="caption-2 muted">这条素材记录较简略，补充具体分工或产出后可重新生成。</p>' : '') +
           '<details class="draft-edit"><summary class="button-sm">编辑这段</summary>' +
           '<label>经历标题<input data-edit-title maxlength="120" value="' + escape(item.title) + '"></label>' +
@@ -274,6 +285,7 @@
     const row = event.target.closest('[data-item]');
     if (!row) return;
     const item = generatedItems[Number(row.dataset.item)];
+    $('builder-fact-reviewed').checked = false;
     item.title = row.querySelector('[data-edit-title]').value.trim();
     item.role = row.querySelector('[data-edit-role]')?.value.trim() || '';
     item.period = row.querySelector('[data-edit-period]')?.value.trim() || '';
@@ -307,10 +319,16 @@
   preview.addEventListener('submit', event => {
     event.preventDefault();
     if (!generatedItems.length) return;
+    if (draftProfileRevision !== undefined && !$('builder-fact-reviewed').checked) {
+      status('请先核对并确认要点的事实引用。', true);
+      $('builder-fact-reviewed').focus();
+      return;
+    }
     run('正在导出 Word 简历…', async () => {
       const response = await api('/export', {
         template: templateInput.value, name: $('builder-name').value,
         contact: $('builder-contact').value, target: $('builder-target').value, items: generatedItems,
+        ...(draftProfileRevision !== undefined && { profileRevision: draftProfileRevision, factReviewAccepted: true }),
       });
       const href = URL.createObjectURL(await response.blob());
       const encoded = response.headers.get('content-disposition')?.match(/filename\*=UTF-8''([^;]+)/i)?.[1];

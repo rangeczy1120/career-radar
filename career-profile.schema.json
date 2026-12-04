@@ -1,0 +1,714 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:career-radar:career-profile:1",
+  "title": "Career Profile V1.1 可移植交换格式 v1",
+  "description": "仅含事实图谱和证据引用。唯一 ID、跨引用、范围、权限和导入信任由应用层复核。",
+  "type": "object",
+  "required": [
+    "format",
+    "schemaVersion",
+    "exportMode",
+    "exportedAt",
+    "experiences",
+    "evidence"
+  ],
+  "properties": {
+    "format": {
+      "const": "career-profile"
+    },
+    "schemaVersion": {
+      "const": 1
+    },
+    "exportMode": {
+      "enum": [
+        "metadata_only",
+        "with_excerpts"
+      ]
+    },
+    "exportedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "experiences": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/experience"
+      },
+      "maxItems": 300
+    },
+    "evidence": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/evidence"
+      },
+      "maxItems": 600
+    }
+  },
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "exportMode": {
+            "const": "metadata_only"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "evidence": {
+            "items": {
+              "not": {
+                "anyOf": [
+                  {
+                    "required": [
+                      "excerpt"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "url"
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{0,79}$"
+    },
+    "period": {
+      "type": "object",
+      "required": [
+        "start",
+        "end",
+        "status"
+      ],
+      "properties": {
+        "start": {
+          "anyOf": [
+            {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "required": [
+                    "precision",
+                    "value"
+                  ],
+                  "properties": {
+                    "precision": {
+                      "const": "year"
+                    },
+                    "value": {
+                      "type": "string",
+                      "pattern": "^[1-9]\\d{3}$"
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "precision",
+                    "value"
+                  ],
+                  "properties": {
+                    "precision": {
+                      "const": "month"
+                    },
+                    "value": {
+                      "type": "string",
+                      "pattern": "^[1-9]\\d{3}-(?:0[1-9]|1[0-2])$"
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "precision",
+                    "value"
+                  ],
+                  "properties": {
+                    "precision": {
+                      "const": "day"
+                    },
+                    "value": {
+                      "type": "string",
+                      "format": "date",
+                      "pattern": "^[1-9]\\d{3}-\\d{2}-\\d{2}$"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "end": {
+          "anyOf": [
+            {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "required": [
+                    "precision",
+                    "value"
+                  ],
+                  "properties": {
+                    "precision": {
+                      "const": "year"
+                    },
+                    "value": {
+                      "type": "string",
+                      "pattern": "^[1-9]\\d{3}$"
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "precision",
+                    "value"
+                  ],
+                  "properties": {
+                    "precision": {
+                      "const": "month"
+                    },
+                    "value": {
+                      "type": "string",
+                      "pattern": "^[1-9]\\d{3}-(?:0[1-9]|1[0-2])$"
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "precision",
+                    "value"
+                  ],
+                  "properties": {
+                    "precision": {
+                      "const": "day"
+                    },
+                    "value": {
+                      "type": "string",
+                      "format": "date",
+                      "pattern": "^[1-9]\\d{3}-\\d{2}-\\d{2}$"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "status": {
+          "enum": [
+            "unknown",
+            "ongoing",
+            "ended"
+          ]
+        },
+        "factIds": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "maxItems": 16,
+          "uniqueItems": true
+        }
+      },
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "ongoing"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "end": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "metric": {
+      "type": "object",
+      "required": [
+        "name",
+        "value",
+        "unit"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "value": {
+          "type": "string",
+          "pattern": "^-?\\d{1,20}(?:\\.\\d{1,10})?$"
+        },
+        "unit": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24
+        },
+        "denominator": {
+          "type": "string",
+          "pattern": "^[1-9]\\d{0,19}$"
+        },
+        "sample": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "window": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "method": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 150
+        },
+        "baseline": {
+          "type": "object",
+          "required": [
+            "value",
+            "unit"
+          ],
+          "properties": {
+            "value": {
+              "type": "string",
+              "pattern": "^-?\\d{1,20}(?:\\.\\d{1,10})?$"
+            },
+            "unit": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 24
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "verification": {
+      "type": "object",
+      "required": [
+        "status"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "pending",
+            "user_confirmed",
+            "evidence_checked",
+            "disputed",
+            "rejected"
+          ]
+        },
+        "reviewedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "note": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 800
+        },
+        "evidenceIds": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "maxItems": 32,
+          "uniqueItems": true
+        }
+      },
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "enum": [
+                  "user_confirmed",
+                  "evidence_checked",
+                  "rejected"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "reviewedAt"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "evidence_checked"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "evidenceIds"
+            ],
+            "properties": {
+              "evidenceIds": {
+                "minItems": 1
+              }
+            }
+          }
+        }
+      ]
+    },
+    "fact": {
+      "type": "object",
+      "required": [
+        "id",
+        "revision",
+        "kind",
+        "text",
+        "scope",
+        "provenance",
+        "evidenceIds",
+        "verification"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "kind": {
+          "enum": [
+            "background",
+            "affiliation",
+            "period",
+            "responsibility",
+            "method",
+            "contribution",
+            "outcome",
+            "skill",
+            "credential",
+            "legacy_note"
+          ]
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "scope": {
+          "enum": [
+            "individual",
+            "team",
+            "organization",
+            "unknown"
+          ]
+        },
+        "provenance": {
+          "enum": [
+            "manual",
+            "legacy_record",
+            "document_extraction",
+            "interview",
+            "import"
+          ]
+        },
+        "evidenceIds": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "maxItems": 32,
+          "uniqueItems": true
+        },
+        "verification": {
+          "$ref": "#/$defs/verification"
+        },
+        "metrics": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/metric"
+          },
+          "maxItems": 12
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "additionalProperties": false
+    },
+    "legacy": {
+      "type": "object",
+      "required": [
+        "original",
+        "origin"
+      ],
+      "properties": {
+        "origin": {
+          "enum": [
+            "persisted",
+            "runtime_default"
+          ]
+        },
+        "original": {
+          "type": "object",
+          "required": [
+            "id",
+            "category",
+            "title",
+            "tags",
+            "text",
+            "result"
+          ],
+          "properties": {
+            "id": {
+              "$ref": "#/$defs/id"
+            },
+            "category": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "tags": {
+              "type": "string",
+              "minLength": 0,
+              "maxLength": 150
+            },
+            "text": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000
+            },
+            "result": {
+              "type": "string",
+              "minLength": 0,
+              "maxLength": 700
+            }
+          },
+          "additionalProperties": false
+        },
+        "effectiveText": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2400
+        },
+        "mappingNote": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 320
+        }
+      },
+      "additionalProperties": false
+    },
+    "experience": {
+      "type": "object",
+      "required": [
+        "id",
+        "type",
+        "title",
+        "state",
+        "facts"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "type": {
+          "enum": [
+            "education",
+            "project",
+            "internship",
+            "employment",
+            "research",
+            "competition",
+            "organization",
+            "skill",
+            "other"
+          ]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "state": {
+          "enum": [
+            "active",
+            "archived"
+          ]
+        },
+        "organization": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "organizationFactIds": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "maxItems": 16,
+          "uniqueItems": true
+        },
+        "period": {
+          "$ref": "#/$defs/period"
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "maxItems": 32,
+          "uniqueItems": true
+        },
+        "relatedExperienceIds": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "maxItems": 32,
+          "uniqueItems": true
+        },
+        "facts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/fact"
+          },
+          "maxItems": 64
+        },
+        "legacy": {
+          "$ref": "#/$defs/legacy"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "additionalProperties": false
+    },
+    "evidence": {
+      "type": "object",
+      "required": [
+        "id",
+        "kind",
+        "label",
+        "visibility"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "kind": {
+          "enum": [
+            "user_note",
+            "resume_excerpt",
+            "document_excerpt",
+            "external_reference",
+            "interview",
+            "legacy_material"
+          ]
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "visibility": {
+          "enum": [
+            "private",
+            "ai_excerpt_allowed"
+          ]
+        },
+        "capturedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "missing": {
+          "type": "boolean"
+        },
+        "location": {
+          "type": "object",
+          "required": [],
+          "properties": {
+            "page": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 99999
+            },
+            "section": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 300
+            },
+            "start": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "end": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "documentDigest": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            }
+          },
+          "additionalProperties": false
+        },
+        "excerpt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2400
+        },
+        "url": {
+          "type": "string",
+          "format": "uri",
+          "pattern": "^https://",
+          "maxLength": 2000
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}
