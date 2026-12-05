@@ -111,7 +111,9 @@ export function parseResumeText(text) {
   const phones = (header.match(mobilePattern) || []).map(phone => phone.replace(/[\s-]/g, ''));
   const mail = header.match(emailPattern) || [];
   return {
-    readable: lines.length > 0, basics: { name: /^\p{Script=Han}(?:\s*\p{Script=Han})+$/u.test(identity) ? identity.replace(/\s+/g, '') : identity,
+    readable: lines.length > 0,
+    rawText: lines.join('\n').slice(0, 7800),
+    basics: { name: /^\p{Script=Han}(?:\s*\p{Script=Han})+$/u.test(identity) ? identity.replace(/\s+/g, '') : identity,
       contact: [...new Set([...phones.slice(0, 1), ...mail.slice(0, 1)])].join(' · '), education: groupedEducation(blocks.education),
       campus: groupedBullets(blocks.campus), skills: groupedBullets(blocks.skills) },
     projects: [...groupedProjects(blocks.projects),

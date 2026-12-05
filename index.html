@@ -44,6 +44,7 @@
       <button type="button" id="saved-shortcut" class="button-sm">收藏 <span id="saved-count" aria-label="已收藏数量">0</span></button>
       <button type="button" id="sources-button" class="button-sm">招聘来源</button>
       <button type="button" id="profile-button" class="button-sm">我的简历</button>
+      <button type="button" id="discover-button" class="primary button-sm">AI 全网搜岗</button>
     </div>
   </nav>
 </header>
@@ -161,9 +162,13 @@
           <p id="resume-sync-status" class="caption-2 muted" role="status"></p>
         </div>
         <label for="resume-summary">用于岗位匹配的简历文字</label>
-        <textarea id="resume-summary" name="summary" rows="6" maxlength="8000" placeholder="粘贴或编辑教育、项目、技能和到岗信息" aria-describedby="resume-summary-help"></textarea>
-        <small id="resume-summary-help">可用最新版简历的文字更新匹配依据。PDF 单独保存，文字需要手动填写。已入库岗位会在复核后更新分析。</small>
-        <button type="submit" class="primary button-md">保存简历</button>
+        <textarea id="resume-summary" name="summary" rows="6" maxlength="8000" placeholder="上传 PDF 后会自动提取，也可以手动补充教育、项目、技能和到岗信息" aria-describedby="resume-summary-help"></textarea>
+        <small id="resume-summary-help">上传带文本层的 PDF 会自动提取文字并同步到项目资料库。已保存简历可直接用于全网搜岗与简历改写。</small>
+        <label class="profile-check"><input type="checkbox" id="resume-auto-discover" checked>保存后自动用 DeepSeek 整理项目资料库，并立即全网搜索匹配岗位</label>
+        <div class="resume-actions">
+          <button type="submit" class="primary button-md">保存简历并同步</button>
+          <button type="button" id="resume-discover-now" class="secondary button-md">立即全网搜岗</button>
+        </div>
       </fieldset>
     </form>
     <details class="resume-default" id="resume-default">
@@ -473,6 +478,43 @@
       <button class="primary button-md" type="submit">下载 .docx 投递简历</button>
     </fieldset>
   </form>
+</dialog>
+<dialog id="discover-dialog" aria-labelledby="discover-title">
+  <div class="profile-head">
+    <h2 id="discover-title" class="heading-6">AI 全网搜岗与匹配</h2>
+    <button type="button" class="button-sm" id="discover-close">关闭</button>
+  </div>
+  <p class="caption-2 muted">基于你的简历与项目资料库，自动生成搜索词全网检索真实岗位，并由 DeepSeek 完成匹配打分与改写建议。</p>
+  <form id="discover-form" class="discover-form">
+    <fieldset id="discover-fields">
+      <div class="discover-field">
+        <label class="title-4" for="discover-keywords">补充目标方向或关键词（可选，留空自动从简历推断）</label>
+        <input id="discover-keywords" type="text" maxlength="160" placeholder="例如：AI Agent 实习、后端开发、数据分析、量化研究">
+      </div>
+      <div class="discover-field">
+        <span class="title-4">意向城市（可选，不选则全国/五城自动匹配）</span>
+        <div class="discover-cities" id="discover-cities">
+          <label><input type="checkbox" value="北京">北京</label>
+          <label><input type="checkbox" value="上海">上海</label>
+          <label><input type="checkbox" value="深圳">深圳</label>
+          <label><input type="checkbox" value="广州">广州</label>
+          <label><input type="checkbox" value="武汉">武汉</label>
+          <label><input type="checkbox" value="杭州">杭州</label>
+          <label><input type="checkbox" value="成都">成都</label>
+          <label><input type="checkbox" value="南京">南京</label>
+          <label><input type="checkbox" value="远程">远程</label>
+        </div>
+      </div>
+      <label class="profile-check"><input type="checkbox" id="discover-replace-seed" checked>清理初始模拟岗位，仅保留真实检索到的岗位</label>
+      <div class="resume-actions">
+        <button type="submit" class="primary button-md" id="discover-run">立即全网搜索匹配岗位</button>
+        <button type="button" class="secondary button-md" id="discover-rematch">重算当前岗位匹配分</button>
+        <button type="button" class="secondary button-sm" id="discover-open-resume">上传/修改简历</button>
+      </div>
+    </fieldset>
+  </form>
+  <p id="discover-status" class="caption-2" role="status"></p>
+  <div id="discover-log" class="discover-log" hidden></div>
 </dialog>
 <script>/* payload */</script>
 <script>/* app */</script>

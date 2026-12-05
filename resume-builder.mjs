@@ -1,5 +1,5 @@
 import { readResume, resumeHeaders, resumeKey } from './resume.mjs';
-import { defaultTemplate, fillTemplate, inspectTemplate, standardWord, TemplateError, templateLimit, wordType } from './word-template.mjs';
+import { builtinTemplates, classicFinanceTemplate, classicFinanceWord, defaultTemplate, fillTemplate, inspectTemplate, standardWord, TemplateError, templateLimit, wordType } from './word-template.mjs';
 import { fillNativeResume, fillNativeWord, outlineNativeWord } from './native-word.mjs';
 import { splitResumePoint } from './resume-point.mjs';
 import { confirmedMaterials } from './career-profile-core.mjs';
@@ -139,7 +139,7 @@ async function readTemplates(bucket, key) {
   return { items: entry ? await entry.json() : [], etag: entry?.etag };
 }
 
-const templateHeaders = items => [defaultTemplate, ...items.map(({ id, name, fields }) => ({ id, name, fields }))];
+const templateHeaders = items => [...builtinTemplates, ...items.map(({ id, name, fields }) => ({ id, name, fields }))];
 
 async function writeTemplates(bucket, key, items, etag) {
   const updated = await bucket.put(key, JSON.stringify(items), {
@@ -160,6 +160,7 @@ function attachment(bytes, title) {
 async function templateSource(bucket, key, id) {
   if (!idValid(id)) throw new BuilderError('请选择一个 Word 模板。');
   if (id === defaultTemplate.id) return { source: standardWord(), fields: defaultTemplate.fields };
+  if (id === classicFinanceTemplate.id) return { source: classicFinanceWord(), fields: classicFinanceTemplate.fields };
   const { items } = await readTemplates(bucket, key);
   const item = items.find(item => item.id === id);
   if (!item) throw new BuilderError('所选模板已移除。', 404);
@@ -232,17 +233,22 @@ async function requestDeepSeek(path, key, options, timeoutMs) {
   return response;
 }
 
-export async function callDeepSeek(key, system, payload, { maxTokens, timeout }) {
+export async function callDeepSeek(key, system, payload, { maxTokens, timeout, model } = {}) {
+  const targetModel = (typeof model === 'string' && model.trim()) || 'deepseek-flash';
+  const bodyPayload = {
+    model: targetModel,
+    response_format: { type: 'json_object' },
+    max_tokens: maxTokens,
+    temperature: .2,
+    messages: [
+      { role: 'system', content: system },
+      { role: 'user', content: JSON.stringify(payload) },
+    ],
+  };
+  if (targetModel.includes('flash')) bodyPayload.thinking = { type: 'disabled' };
   const response = await requestDeepSeek('/chat/completions', key, {
     method: 'POST', headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({
-      model: 'deepseek-flash', thinking: { type: 'disabled' }, response_format: { type: 'json_object' },
-      max_tokens: maxTokens, temperature: .2,
-      messages: [
-        { role: 'system', content: system },
-        { role: 'user', content: JSON.stringify(payload) },
-      ],
-    }),
+    body: JSON.stringify(bodyPayload),
   }, timeout);
   try {
     const result = (await response.json()).choices?.[0];
@@ -565,7 +571,12 @@ export async function resumeBuilderEndpoint(env, request, url, findJob) {
   const storageKey = 'resume-templates/' + resumePath.split('/').at(-1);
   const bucket = env.BUCKET;
   try {
-    if (request.method === 'GET' && resource === '/sample') return attachment(standardWord(), '墨蓝单栏简历模板');
+    if (request.method === 'GET' && resource === '/sample') {
+      if (url.searchParams.get('template') === classicFinanceTemplate.id) {
+        return attachment(classicFinanceWord(), '金融商科经典单栏简历模板');
+      }
+      return attachment(standardWord(), '墨蓝单栏简历模板');
+    }
     if (request.method === 'GET' && resource === '') {
       const [{ items }, deepseek] = await Promise.all([readTemplates(bucket, storageKey), deepSeekSettings(env, deepSeekPath(resumePath))]);
       return json({ templates: templateHeaders(items), deepseek, deepseekReady: Boolean(deepseek.source) });

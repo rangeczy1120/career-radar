@@ -86,6 +86,11 @@ export function syncUploadedResume(record, snapshot, fileUpdated, revision, forc
   const previous = record.resumeSync || { links: [], pending: [] };
   if (!force && !needsResumeSync(record)) return false;
   syncBasics(record, snapshot.basics);
+  const extractedText = text(snapshot.rawText, 8000);
+  if (extractedText && (!record.summary || snapshot.updateSummary === true)) {
+    record.summary = extractedText;
+    record.summaryUpdated = new Date().toISOString();
+  }
   if (!record.careerProfile) migrateProfile(record, { materials: record.materials, stored: true, enriched: {} }, revision);
   const before = profileForRecord(record);
   const profile = { ...before };
