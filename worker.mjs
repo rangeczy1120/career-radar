@@ -4,10 +4,11 @@ import { resumeEndpoint, resumeForMatching } from './resume.mjs';
 import { resumeBuilderEndpoint } from './resume-builder.mjs';
 import { careerProfileEndpoint } from './career-profile.mjs';
 import { projectAsset } from './project-assets.mjs';
+import { jobDiscoveryEndpoint, supportedCities } from './job-discovery.mjs';
 
 const feedKey = 'career-feed.json';
 const datePattern = /^\d{4}-\d{2}-\d{2}$/;
-const cities = new Set(['广州', '深圳', '上海', '北京', '武汉']);
+const cities = supportedCities;
 const eligibility = new Set(['待确认', '届别待核', '门槛不符', '可考虑']);
 const statuses = new Set(['listed', 'closed', 'unknown']);
 const noCache = { 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff' };
@@ -167,6 +168,9 @@ export default {
     if (request.method === 'GET' && url.pathname === '/api/jobs') {
       try { return json(await readRevision(env.BUCKET)); }
       catch { return json({ error: '岗位存储暂不可用' }, 503); }
+    }
+    if (url.pathname === '/api/jobs/discover' || url.pathname === '/api/jobs/rematch' || url.pathname === '/api/jobs/remove') {
+      return jobDiscoveryEndpoint(env, request, url, { readFeed, feedKey, validateJob });
     }
     if (url.pathname === '/api/resume' || url.pathname === '/api/resume/file') {
       return resumeEndpoint(env.BUCKET, request, url);

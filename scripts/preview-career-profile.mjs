@@ -5,14 +5,36 @@ import { Readable } from 'node:stream';
 import worker from '../dist/server/index.js';
 import { createPreviewBucket } from './preview-storage.mjs';
 
+async function loadDotEnv() {
+  try {
+    const raw = await readFile(new URL('../.env', import.meta.url), 'utf8');
+    for (const line of raw.split(/\r?\n/)) {
+      const trimmed = line.trim();
+      if (!trimmed || trimmed.startsWith('#')) continue;
+      const eq = trimmed.indexOf('=');
+      if (eq <= 0) continue;
+      const key = trimmed.slice(0, eq).trim();
+      let value = trimmed.slice(eq + 1).trim();
+      if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) {
+        value = value.slice(1, -1);
+      }
+      if (key && !process.env[key] && value) process.env[key] = value;
+    }
+  } catch {}
+}
+
+await loadDotEnv();
+
 const port = Number(process.argv[2] || 18777);
 if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error('Provide a valid local preview port.');
 const origin = 'http://127.0.0.1:' + port;
 const rawDirectory = process.argv[3];
 const directory = rawDirectory ? resolve(rawDirectory) : null;
 const BUCKET = await createPreviewBucket(directory);
-const realAI = process.env.CAREER_RADAR_PREVIEW_LIVE_AI === '1';
+const allowRealAI = process.env.CAREER_RADAR_PREVIEW_LIVE_AI !== '0';
 const demoKey = 'synthetic-preview-key';
+const hasEnvDeepSeekKey = Boolean(process.env.DEEPSEEK_API_KEY && process.env.DEEPSEEK_API_KEY.trim());
+
 async function localCipherKey() {
   const generated = () => Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64');
   if (!directory) return generated();
@@ -26,46 +48,198 @@ async function localCipherKey() {
     return key;
   }
 }
+
 const env = {
-  BUCKET, DEEPSEEK_API_KEY: (realAI && process.env.DEEPSEEK_API_KEY) || demoKey,
+  BUCKET,
+  DEEPSEEK_API_KEY: (allowRealAI && hasEnvDeepSeekKey) ? process.env.DEEPSEEK_API_KEY.trim() : demoKey,
+  DEEPSEEK_MODEL: process.env.DEEPSEEK_MODEL || 'deepseek-flash',
+  BOCHA_API_KEY: process.env.BOCHA_API_KEY || '',
+  TAVILY_API_KEY: process.env.TAVILY_API_KEY || '',
+  SERPER_API_KEY: process.env.SERPER_API_KEY || '',
   RESUME_CREDENTIALS_KEY: process.env.RESUME_CREDENTIALS_KEY || await localCipherKey(),
 };
 
+function detectPlatform(url) {
+  const host = new URL(url).hostname.toLowerCase();
+  if (host.includes('shixiseng.com')) return '实习僧';
+  if (host.includes('zhipin.com')) return 'BOSS直聘';
+  if (host.includes('liepin.com')) return '猎聘';
+  if (host.includes('nowcoder.com')) return '牛客';
+  if (host.includes('lagou.com')) return '拉勾';
+  if (host.includes('zhaopin.com')) return '智联招聘';
+  if (host.includes('51job.com')) return '前程无忧';
+  if (host.includes('feishu.cn')) return '飞书招聘';
+  if (host.includes('mokahr.com')) return 'Moka 招聘';
+  return host.replace(/^www\./, '');
+}
+
+function detectCity(text, fallbackCities) {
+  const all = ['北京', '上海', '深圳', '广州', '武汉', '杭州', '成都', '南京', '苏州', '重庆', '西安', '天津', '厦门', '长沙', '合肥', '远程'];
+  const found = all.filter(city => text.includes(city));
+  return found.length ? found.slice(0, 3) : (fallbackCities.length ? [fallbackCities[0]] : ['全国']);
+}
+
+function extractKeywordFromCandidate(candidate, fallback) {
+  if (fallback) return fallback;
+  const text = [candidate?.skills, candidate?.summary, ...(candidate?.projects || []).map(p => p.title)].filter(Boolean).join(' ');
+  const terms = text.match(/(?:量化|算法|AI\s*Agent|大模型|LLM|数据分析|机器学习|前端|后端|全栈|Java|Python|产品经理|投研|金融|咨询|审计)/ig);
+  if (terms?.length) return [...new Set(terms.map(t => t.trim()))].slice(0, 2).join(' ');
+  return 'AI 研发';
+}
+
+function mockDeepSeekResponse(data) {
+  if (data.mode === 'job_search_plan') {
+    const city = (data.preferredCities || '北京 上海 深圳').split(/[、,\s（(]+/)[0] || '上海';
+    const kw = extractKeywordFromCandidate(data.candidate, data.keywords);
+    return {
+      profileSummary: '演示模式（未配置 DeepSeek Key）：已定向检索主流招聘平台，配置真实 Key 后将由 DeepSeek 深度分析简历与 JD。',
+      targetRoles: [kw + '实习生', kw + '工程师'],
+      queries: [
+        'site:shixiseng.com ' + kw + ' ' + city,
+        'site:zhipin.com ' + kw + ' ' + city + ' 招聘',
+        'site:liepin.com ' + kw + ' ' + city,
+        'site:nowcoder.com ' + kw + ' 招聘 岗位',
+      ],
+    };
+  }
+  if (data.mode === 'job_discovery_match') {
+    const results = Array.isArray(data.searchResults) ? data.searchResults.slice(0, 8) : [];
+    const fallbackCities = Array.isArray(data.preferredCities) && data.preferredCities.length ? data.preferredCities : ['上海', '北京'];
+    return {
+      jobs: results.map((item, idx) => {
+        const source = detectPlatform(item.url);
+        const cleanedTitle = item.title.replace(/[-_|｜—]\s*(?:实习僧|BOSS直聘|猎聘|牛客网?|智联招聘|前程无忧|拉勾网?).*$/i, '').trim();
+        const parts = cleanedTitle.split(/[-_|｜—]/).map(s => s.trim()).filter(Boolean);
+        const title = (parts[0] || cleanedTitle).slice(0, 60);
+        const company = (parts[1] || (source + '公开岗位')).slice(0, 40);
+        const combined = item.title + ' ' + (item.snippet || '') + ' ' + (item.excerpt || '');
+        const cities = detectCity(combined, fallbackCities);
+        const salaryMatch = combined.match(/(\d+(?:-\d+)?\s*(?:元\/天|\/天|K-\d+K|k-\d+k|万\/年|元\/月))/i);
+        return {
+          company,
+          title,
+          type: /实习/.test(combined) ? '实习岗位' : /校招|应届/.test(combined) ? '校招岗位' : '招聘岗位',
+          source,
+          cities,
+          tracks: [/实习/.test(combined) ? '实习' : '全网招聘', source],
+          jd: [item.snippet || cleanedTitle],
+          scores: [30 - (idx % 5), 24 - (idx % 4), 19 - (idx % 3)],
+          url: item.url,
+          apply: item.url,
+          deadline: null,
+          eligibility: '可考虑',
+          status: 'listed',
+          ...(salaryMatch && { salary: { label: salaryMatch[1].replace(/\s+/g, ''), note: source + '公开摘要标注' } }),
+          requirement: '当前为未配置 DeepSeek Key 的本地演示解析；点击原招聘页查看完整要求，或配置 DeepSeek API Key 启用深度 JD 解析。',
+          evidence: '已从 ' + source + ' 检索到该公开招聘页，标题与摘要命中检索方向。',
+          gaps: '配置真实 DeepSeek API Key 后，系统将逐条比对简历与 JD 给出精准差距分析。',
+          resume: '建议结合项目资料库，优先突出与「' + title + '」直接相关的项目经历与量化产出。',
+          study: '查看原始招聘页完整职责，针对核心技能准备项目复盘。',
+          detail: {
+            duties: [item.snippet || cleanedTitle],
+            requirements: ['请点击上方「查看发布方完整 JD 原文」核对完整任职要求'],
+            extras: [],
+            conditions: ['工作地点：' + cities.join(' / '), '招聘来源：' + source],
+            match: ['定向招聘源命中该公开职位'],
+            rewrite: ['围绕「' + title + '」核心关键词调整项目要点排序'],
+            plan: ['打开原招聘页核对技能清单并准备面试'],
+            deliverable: '准备一份与岗位匹配的项目介绍文档。',
+            interview: '围绕核心项目阐述个人职责、技术方案与量化结果。',
+          },
+        };
+      }),
+    };
+  }
+  if (data.mode === 'job_rematch') {
+    return {
+      updates: (data.jobs || []).map(job => ({
+        id: job.id,
+        scores: [31, 26, 20],
+        evidence: '已结合最新简历内容完成重新匹配评估。',
+        gaps: '配置真实 DeepSeek API Key 后可生成逐条差距分析。',
+        resume: '将与 ' + job.title + ' 最相关的项目放在简历前列。',
+        study: '结合 JD 核心词准备项目深挖问答。',
+        match: ['与最新简历技能方向匹配'],
+        rewrite: ['在项目经历中突出对应岗位的关键词与结果数据'],
+      })),
+    };
+  }
+  if (data.mode === 'organize_resume_projects') {
+    return {
+      items: (data.items || []).map(item => {
+        const lines = String(item.notes || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+        return {
+          id: item.id,
+          overview: (lines[0] || item.title).slice(0, 180),
+          contribution: (lines.slice(1, 3).join('；') || lines[0] || '').slice(0, 260),
+          methods: '详见简历原始描述（配置真实 DeepSeek Key 后将自动拆解技术栈与方法）。',
+          outcomes: (lines.at(-1) || '').slice(0, 220),
+        };
+      }),
+    };
+  }
+  if (data.jd) return { priorities: [{ jdId: data.jd[0].id, keyword: '资料核验', task: '检查来源和记录。' }] };
+  if (data.job) {
+    return {
+      items: data.facts.map(item => ({
+        id: item.id, title: item.title, role: '', period: '',
+        bullets: item.projectReferences ? item.projectReferences.filter(ref => ref.kind !== 'background').slice(0, 2).map(fact => ({
+          keyword: '项目交付', text: fact.text.replace(/\r?\n/g, ' ').slice(0, 180), factIds: [fact.id],
+        })) : item.approvedFacts ? item.approvedFacts.slice(0, 2).map(fact => ({
+          keyword: '经历证据', text: fact.text, factIds: [fact.id],
+        })) : [{ keyword: '素材核验', text: item.description }],
+      })),
+    };
+  }
+  if (data.mode === 'project_brief') {
+    return {
+      overview: data.passages[0].text.split(/\r?\n/).find(Boolean).slice(0, 160),
+      contribution: data.passages.map(part => part.text.match(/我负责[^。\n]+。?/u)?.[0]).find(Boolean) || '',
+      methods: '核对项目交付与资料来源。',
+      outcomes: '形成可回查的项目记录。',
+    };
+  }
+  if (data.passages) {
+    return {
+      facts: data.passages.map(part => {
+        const quote = part.text.split(/(?<=[。！？])|\n/).find(line => line.trim().length >= 6)?.trim().slice(0, 250);
+        return quote && { ref: part.ref, kind: 'contribution', scope: 'unknown', text: quote, quote };
+      }).filter(Boolean),
+    };
+  }
+  if (data.groups) {
+    return {
+      experiences: [{
+        title: '笔记演示', type: 'project',
+        facts: [{ kind: 'contribution', scope: 'unknown', text: data.text.slice(0, 320), quote: data.text.slice(0, 320) }],
+      }],
+    };
+  }
+  if (data.text) return { groups: [{ type: 'project', title: '笔记演示' }] };
+  return { questions: ['这项工作中，你亲自完成了哪一步？', '有没有可复核的交付物？'] };
+}
+
 const originalFetch = globalThis.fetch.bind(globalThis);
 globalThis.fetch = async (url, options) => {
-  if (typeof url === 'string' && url.startsWith('https://api.github.com/repos/')) return originalFetch(url, options);
-  if (typeof url === 'string' && url.startsWith('https://api.deepseek.com/') && options?.headers?.authorization !== 'Bearer ' + demoKey) {
-    return realAI ? originalFetch(url, options) : Response.json({ error: { message: '请在允许真实密钥的本机预览中配置。' } }, { status: 403 });
+  const target = typeof url === 'string' ? url : url?.url || '';
+  if (target.startsWith('https://api.deepseek.com/')) {
+    const auth = options?.headers?.authorization || options?.headers?.Authorization;
+    if (auth && auth !== 'Bearer ' + demoKey) {
+      if (!allowRealAI) {
+        return Response.json({ error: { message: '当前预览禁用了真实 AI 调用。' } }, { status: 403 });
+      }
+      return originalFetch(url, options);
+    }
+    if (target === 'https://api.deepseek.com/user/balance') return Response.json({ is_available: true });
+    if (target === 'https://api.deepseek.com/chat/completions') {
+      const data = JSON.parse(JSON.parse(options.body).messages[1].content);
+      return Response.json({ choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(mockDeepSeekResponse(data)) } }] });
+    }
   }
-  if (url === 'https://api.deepseek.com/user/balance') return Response.json({ is_available: true });
-  if (url !== 'https://api.deepseek.com/chat/completions') return Response.json({ error: 'Preview network disabled' }, { status: 403 });
-  const data = JSON.parse(JSON.parse(options.body).messages[1].content);
-  let generated;
-  if (data.jd) generated = { priorities: [{ jdId: data.jd[0].id, keyword: '资料核验', task: '检查来源和记录。' }] };
-  else if (data.job) generated = { items: data.facts.map(item => ({
-    id: item.id, title: item.title, role: '', period: '',
-    bullets: item.projectReferences ? item.projectReferences.filter(ref => ref.kind !== 'background').slice(0, 2).map(fact => ({
-      keyword: '项目交付', text: fact.text.replace(/\r?\n/g, ' ').slice(0, 180), factIds: [fact.id],
-    })) : item.approvedFacts ? item.approvedFacts.slice(0, 2).map(fact => ({
-      keyword: '经历证据', text: fact.text, factIds: [fact.id],
-    })) : [{ keyword: '素材核验', text: item.description }],
-  })) };
-  else if (data.mode === 'project_brief') generated = {
-    overview: data.passages[0].text.split(/\r?\n/).find(Boolean).slice(0, 160),
-    contribution: data.passages.map(part => part.text.match(/我负责[^。\n]+。?/u)?.[0]).find(Boolean) || '',
-    methods: '核对项目交付与资料来源。', outcomes: '形成可回查的项目记录。',
-  };
-  else if (data.passages) generated = { facts: data.passages.map(part => {
-    const quote = part.text.split(/(?<=[。！？])|\n/).find(line => line.trim().length >= 6)?.trim().slice(0, 250);
-    return quote && { ref: part.ref, kind: 'contribution', scope: 'unknown', text: quote, quote };
-  }).filter(Boolean) };
-  else if (data.groups) generated = { experiences: [{
-    title: '笔记演示', type: 'project',
-    facts: [{ kind: 'contribution', scope: 'unknown', text: data.text.slice(0, 320), quote: data.text.slice(0, 320) }],
-  }] };
-  else if (data.text) generated = { groups: [{ type: 'project', title: '笔记演示' }] };
-  else generated = { questions: ['这项工作中，你亲自完成了哪一步？', '有没有可复核的交付物？'] };
-  return Response.json({ choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(generated) } }] });
+  if (target.startsWith('https://')) {
+    return originalFetch(url, options);
+  }
+  return Response.json({ error: 'Only HTTPS outbound requests are allowed' }, { status: 403 });
 };
 
 async function serveReader(pathname, outgoing) {
@@ -99,12 +273,17 @@ const server = createServer(async (incoming, outgoing) => {
     if (incoming.method === 'HEAD' || !response.body) outgoing.end();
     else if (new URL(request.url).pathname === '/' && response.ok) {
       const text = await response.text();
-      outgoing.end(text.replace('<body>', '<body><div style="background:#f3e6cd;color:#352918;text-align:center;padding:6px">本机预览 · ' +
-        (realAI ? '未配置个人 Key 时使用模拟 DeepSeek' : '模拟 DeepSeek') + ' · ' + (rawDirectory ? '资料保存在本机磁盘' : '重启后清空') + '</div>'));
+      const aiBanner = hasEnvDeepSeekKey
+        ? '已接入 DeepSeek API（' + env.DEEPSEEK_MODEL + '）'
+        : '可在页面内配置个人 DeepSeek Key（未配置时使用演示模式）';
+      outgoing.end(text.replace('<body>', '<body><div style="background:#f3e6cd;color:#352918;text-align:center;padding:6px;font-size:13px">本地部署 · ' +
+        aiBanner + ' · ' + (rawDirectory ? '资料已持久化到本机磁盘' : '内存模式') + '</div>'));
     } else Readable.fromWeb(response.body).pipe(outgoing);
   } catch {
     if (!outgoing.headersSent) outgoing.writeHead(500);
     outgoing.end('Local preview request failed');
   }
 });
-server.listen(port, '127.0.0.1', () => console.log('Career Profile preview available at ' + origin + '/#workbench'));
+server.listen(port, '127.0.0.1', () => {
+  console.log('Career Radar local server available at ' + origin + '/#workbench');
+});

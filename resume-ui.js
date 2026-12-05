@@ -184,6 +184,7 @@ async function synchronizeSavedResume(selectedFile, force = false) {
       original = await response.blob();
     }
     const snapshot = await ProjectMaterials.readResumeSnapshot(original);
+    if (selectedFile || !resumeRecord.summary) snapshot.updateSummary = true;
     const form = new FormData();
     form.set('action', 'sync-resume');
     form.set('revision', resumeRecord.revision);
@@ -191,6 +192,7 @@ async function synchronizeSavedResume(selectedFile, force = false) {
     form.set('force', String(force));
     form.set('snapshot', JSON.stringify(snapshot));
     resumeRecord = await resumeRequest(form);
+    $('resume-summary').value = resumeRecord.summary || '';
     renderResumeBasics();
     renderMaterials();
     document.dispatchEvent(new Event('career:resume-synced'));
@@ -296,6 +298,44 @@ resumeForm.addEventListener('submit', async event => {
     renderResumeBasics();
   });
   if (saved && file) await synchronizeSavedResume(file);
+  if (saved && $('resume-auto-discover')?.checked && typeof window.runAiJobDiscovery === 'function') {
+    resumeSaving = true;
+    resumeControls();
+    try {
+      const result = await window.runAiJobDiscovery({
+        replaceSeed: true,
+        onProgress: msg => resumeStatus(msg),
+      });
+      resumeRecord = await resumeRequest();
+      $('resume-summary').value = resumeRecord.summary || '';
+      renderResumeBasics();
+      renderMaterials();
+      resumeStatus('同步完成！已整理项目资料库并全网匹配到 ' + result.discoveredCount + ' 个真实岗位。');
+    } catch (error) {
+      resumeStatus('简历与项目库已同步；全网搜岗提示：' + (error.message || '请稍后重试'), true);
+    } finally {
+      resumeSaving = false;
+      resumeControls();
+    }
+  }
+});
+
+$('resume-discover-now')?.addEventListener('click', async () => {
+  if (resumeSaving || !resumeRecord || typeof window.runAiJobDiscovery !== 'function') return;
+  resumeSaving = true;
+  resumeControls();
+  try {
+    const result = await window.runAiJobDiscovery({
+      replaceSeed: true,
+      onProgress: msg => resumeStatus(msg),
+    });
+    resumeStatus('已全网匹配到 ' + result.discoveredCount + ' 个真实岗位，工作台与简历生成器已更新。');
+  } catch (error) {
+    resumeStatus(error.message || '全网搜岗失败，请先上传简历或填写简历文字。', true);
+  } finally {
+    resumeSaving = false;
+    resumeControls();
+  }
 });
 
 $('material-query').addEventListener('input', renderMaterials);

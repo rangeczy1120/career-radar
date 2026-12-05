@@ -619,3 +619,12 @@ dialog li+li {margin-top:8px}
 .resume-project-review-item label {display:grid;gap:4px;margin-top:8px}
 .resume-project-review-item details p {white-space:pre-wrap;overflow-wrap:anywhere}
 @media(max-width:580px) {.resume-basics {grid-template-columns:1fr}}
+#discover-dialog {max-width:640px;width:min(94vw,640px)}
+.discover-form fieldset {border:0;margin:12px 0 0;padding:0;display:grid;gap:14px}
+.discover-field {display:grid;gap:6px}
+.discover-field input[type="text"] {width:100%;padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink)}
+.discover-cities {display:flex;flex-wrap:wrap;gap:8px 14px}
+.discover-cities label {display:inline-flex;align-items:center;gap:5px;font-size:13px;cursor:pointer}
+.discover-log {margin-top:10px;padding:12px 14px;border-radius:12px;background:var(--surface-soft,rgba(0,0,0,.04));font-size:13px;line-height:1.6}
+.discover-log ul {margin:6px 0 0;padding-left:18px}
+

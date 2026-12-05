@@ -92,7 +92,14 @@
 
   function templateChanged() {
     const picked = templates.find(template => template.id === templateInput.value);
-    $('builder-remove').hidden = !picked || picked.id === 'standard';
+    const isBuiltin = !picked || ['standard', 'finance-classic'].includes(picked.id);
+    $('builder-remove').hidden = isBuiltin;
+    const sampleLink = document.querySelector('a[href^="/api/resume-builder/sample"]');
+    if (sampleLink) {
+      sampleLink.href = picked?.id === 'finance-classic'
+        ? '/api/resume-builder/sample?template=finance-classic'
+        : '/api/resume-builder/sample';
+    }
     resetDraft();
   }
 
@@ -127,6 +134,9 @@
     const saved = new Set([...new Set([preferredProject, ...(library.selections[job.id] || [])])].filter(id => eligibleIds.has(id)).slice(0, 12));
     const records = usable.map(item => ({ item, relevant: alternatives(job, item) }));
     records.sort((a, b) => Number(saved.has(b.item.id)) - Number(saved.has(a.item.id)) || Number(b.relevant) - Number(a.relevant));
+    if (!saved.size && records.length) {
+      for (const entry of records.slice(0, 4)) saved.add(entry.item.id);
+    }
     const jdGroups = [
       ['岗位职责', job.detail?.duties],
       ['任职要求', job.detail?.requirements],

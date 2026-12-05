@@ -108,7 +108,8 @@ function renderWelcomeStatus() {
 }
 
 function render() {
-  $('cities').innerHTML = ['', ...cities].map(city =>
+  const activeCities = [...new Set([...cities, ...(state.feed?.jobs || []).flatMap(job => job.cities || [])])];
+  $('cities').innerHTML = ['', ...activeCities].map(city =>
     '<button class="city button-sm" type="button" data-city="' + city + '" aria-pressed="' + (city === state.city) + '">' + (city || '全部城市') + '</button>'
   ).join('');
   renderFilters();
@@ -225,6 +226,7 @@ function renderDetail(job) {
       <div class="detail-actions">
         <a class="apply primary button-md" href="${link(applicationHref)}" target="_blank" rel="noopener noreferrer">${applicationLabel}</a>
         <button class="save secondary button-md" type="button" aria-pressed="${saved.has(job.id)}">${saved.has(job.id) ? '取消收藏' : '收藏岗位'}</button>
+        ${state.offline ? '' : '<button class="remove-job secondary button-md" type="button" data-remove-job="' + escape(job.id) + '">移除岗位</button>'}
       </div>
     </div>
     <div class="detail-nav" role="tablist" aria-label="岗位详情">
@@ -360,6 +362,24 @@ $('detail').addEventListener('click', event => {
     render();
     $('detail').querySelector('.save')?.focus();
   }
+  const removeBtn = event.target.closest('[data-remove-job]');
+  if (removeBtn) {
+    const id = removeBtn.dataset.removeJob;
+    removeBtn.disabled = true;
+    fetch('/api/jobs/remove', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ id }),
+    }).then(r => r.json().then(d => ({ ok: r.ok, d }))).then(({ ok, d }) => {
+      if (!ok || !d?.feed) throw new Error(d?.error || '移除失败');
+      saved.delete(id);
+      try { localStorage.setItem('career-radar-saved', JSON.stringify([...saved])); } catch {}
+      document.dispatchEvent(new CustomEvent('career:jobs-updated', { detail: { feed: d.feed, message: '已移除该岗位' } }));
+    }).catch(err => {
+      removeBtn.disabled = false;
+      showJobNotice(err.message || '移除失败');
+    });
+  }
 });
 $('detail').addEventListener('keydown', event => {
   if (event.target.getAttribute('role') !== 'tab') return;
@@ -477,4 +497,144 @@ $('feed-retry').addEventListener('click', loadLiveFeed);
 loadTracks();
 if (state.offline) render();
 else loadLiveFeed();
+
+document.addEventListener('career:jobs-updated', event => {
+  const detail = event.detail;
+  if (!detail?.feed?.jobs) return;
+  state.feed = detail.feed;
+  state.feedUnavailable = false;
+  loadTracks();
+  if (controls.scope.value !== 'open' && controls.scope.value !== 'all') controls.scope.value = 'open';
+  render();
+  if (detail.message) showJobNotice(detail.message);
+});
+
+(() => {
+  const dialog = $('discover-dialog');
+  if (!dialog) return;
+  const form = $('discover-form');
+  const fields = $('discover-fields');
+  const statusEl = $('discover-status');
+  const logEl = $('discover-log');
+  let running = false;
+
+  const setStatus = (msg, isError = false) => {
+    statusEl.textContent = msg;
+    statusEl.classList.toggle('error', isError);
+  };
+
+  async function runAiJobDiscovery(options = {}) {
+    const { cities: targetCities = [], keywords = '', replaceSeed = true, onProgress } = options;
+    onProgress?.('正在用 DeepSeek 整理项目资料库…');
+    try {
+      const profileRes = await fetch('/api/career-profile', { cache: 'no-store' });
+      const profileData = await profileRes.json().catch(() => null);
+      if (profileRes.ok && profileData?.active && profileData.revision) {
+        await fetch('/api/career-profile/organize-from-resume', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ revision: profileData.revision }),
+        });
+        document.dispatchEvent(new Event('career:resume-synced'));
+      }
+    } catch {}
+
+    onProgress?.('正在基于简历全网检索招聘岗位并用 DeepSeek 匹配打分（约 10–30 秒）…');
+    const response = await fetch('/api/jobs/discover', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ cities: targetCities, keywords, replaceSeed }),
+    });
+    const data = await response.json().catch(() => null);
+    if (!response.ok || !data?.feed) {
+      throw new Error(data?.error || '全网搜岗暂时失败，请稍后重试。');
+    }
+    document.dispatchEvent(new CustomEvent('career:jobs-updated', {
+      detail: {
+        feed: data.feed,
+        message: '已全网匹配到 ' + data.discoveredCount + ' 个真实岗位，并同步更新工作台与简历生成器。',
+      },
+    }));
+    return data;
+  }
+
+  window.runAiJobDiscovery = runAiJobDiscovery;
+
+  const openDiscover = () => {
+    if (state.offline) {
+      showJobNotice('离线快照不支持全网搜岗，请在本地服务中打开。');
+      return;
+    }
+    logEl.hidden = true;
+    setStatus('');
+    dialog.showModal();
+  };
+
+  $('discover-button')?.addEventListener('click', openDiscover);
+  $('discover-close')?.addEventListener('click', () => { if (!running) dialog.close(); });
+  $('discover-open-resume')?.addEventListener('click', () => {
+    if (running) return;
+    dialog.close();
+    $('profile-button')?.click();
+  });
+  dialog.addEventListener('cancel', event => { if (running) event.preventDefault(); });
+
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (running) return;
+    running = true;
+    fields.disabled = true;
+    logEl.hidden = true;
+    const pickedCities = [...$('discover-cities').querySelectorAll('input:checked')].map(el => el.value);
+    const keywords = $('discover-keywords').value.trim();
+    const replaceSeed = $('discover-replace-seed').checked;
+    try {
+      const data = await runAiJobDiscovery({
+        cities: pickedCities,
+        keywords,
+        replaceSeed,
+        onProgress: msg => setStatus(msg),
+      });
+      setStatus('完成！共检索 ' + data.searchedCount + ' 条全网结果，匹配入库 ' + data.discoveredCount + ' 个岗位。');
+      logEl.hidden = false;
+      logEl.innerHTML =
+        '<div><strong>候选人画像：</strong>' + escape(data.profileSummary || '已基于简历分析') + '</div>' +
+        '<div><strong>检索词：</strong>' + escape((data.queries || []).join(' ｜ ')) + '</div>' +
+        '<div><strong>检索来源：</strong>' + escape((data.enginesUsed || ['公开搜索']).join(' / ')) + '</div>' +
+        '<div class="caption-2 muted" style="margin-top:6px">工作台岗位目录、项目资料库与简历生成器已同步更新，关闭本窗口即可查看或生成投递简历。</div>';
+    } catch (error) {
+      setStatus(error.message || '全网搜岗失败，请先确认已上传简历或填写简历文字。', true);
+    } finally {
+      running = false;
+      fields.disabled = false;
+    }
+  });
+
+  $('discover-rematch')?.addEventListener('click', async () => {
+    if (running) return;
+    running = true;
+    fields.disabled = true;
+    logEl.hidden = true;
+    setStatus('正在用 DeepSeek 按最新简历重算当前岗位匹配分…');
+    try {
+      const response = await fetch('/api/jobs/rematch', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({}),
+      });
+      const data = await response.json().catch(() => null);
+      if (!response.ok || !data?.feed) throw new Error(data?.error || '重算匹配分失败。');
+      document.dispatchEvent(new CustomEvent('career:jobs-updated', {
+        detail: { feed: data.feed, message: '已完成 ' + data.updatedCount + ' 个岗位的重新匹配打分。' },
+      }));
+      setStatus('已完成 ' + data.updatedCount + ' 个岗位的重新匹配打分与改写建议更新。');
+    } catch (error) {
+      setStatus(error.message || '重算匹配分失败。', true);
+    } finally {
+      running = false;
+      fields.disabled = false;
+    }
+  });
+})();
+
 
