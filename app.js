@@ -19,6 +19,7 @@ const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
 })[char]);
 const score = job => job.scores.reduce((sum, part) => sum + part, 0);
+const scoreTier = job => { const value = score(job); return value >= 82 ? 'high' : value < 65 ? 'low' : 'mid'; };
 const project = job => job.type === '招聘项目';
 const boss = job => job.source === 'BOSS直聘';
 const closed = job => job.status === 'closed' || Boolean(job.deadline && job.deadline < today);
@@ -56,9 +57,9 @@ function renderShortlist(jobs) {
   $('shortlist').innerHTML = ranked.length ? ranked.map((job, index) => `
     <li class="pick-item${index === 2 ? ' pick-third' : ''}">
       <button type="button" class="pick-row" data-pick="${escape(job.id)}">
-        <span class="pick-copy"><span class="title-4">${escape(job.title)}</span>
+        <span class="pick-copy"><span class="pick-rank">TOP ${index + 1} · ${escape(job.source)}</span><span class="title-4">${escape(job.title)}</span>
           <span class="caption-2 muted">${escape(job.company)} · ${escape(job.cities.join(' / '))}${salaryTag(job)}</span></span>
-        <strong class="heading-5 job-score" aria-label="匹配度 ${score(job)} 分">${score(job)}</strong>
+        <strong class="heading-5 job-score" data-tier="${scoreTier(job)}" aria-label="匹配度 ${score(job)} 分">${score(job)}</strong>
       </button>
     </li>`).join('') : '<li class="empty-picks">当前城市暂无符合默认投递条件的岗位。可浏览待核条目。</li>';
 }
@@ -164,9 +165,9 @@ function render() {
     <li><button class="job-row" type="button" data-job="${escape(job.id)}" aria-current="${job.id === state.selected}">
       <span class="job-name title-3">${escape(job.title)}</span>
       <span class="job-meta caption-2">${escape(job.company)} · ${escape(job.cities.join(' / '))}</span>
-      <span class="job-tags"><span>${escape(job.tracks[0])}</span>${job.salary ? '<span class="row-pay">' + escape(job.salary.label) + '</span>' : ''}
+      <span class="job-tags"><span class="row-source">${escape(job.source)}</span><span>${escape(job.tracks[0])}</span>${job.salary ? '<span class="row-pay">' + escape(job.salary.label) + '</span>' : ''}
         ${available(job) ? '' : '<span class="row-state">' + escape(status(job)) + '</span>'}</span>
-      <strong class="job-score heading-5" aria-label="匹配度 ${score(job)} 分">${score(job)}</strong>
+      <strong class="job-score heading-5" data-tier="${scoreTier(job)}" aria-label="匹配度 ${score(job)} 分">${score(job)}</strong>
     </button></li>`).join('') : `<li class="empty"><strong class="title-3">${scope === 'saved' ? '暂无收藏岗位' : '没有符合条件的岗位'}</strong>
       <p class="caption-2 muted">${scope === 'saved' ? '打开任一岗位详情，点击收藏岗位。' : '尝试更换城市、关键词、方向或岗位状态。'}</p>
       <button id="reset-search" class="secondary button-sm" type="button">${scope === 'saved' ? '浏览岗位' : '重置筛选'}</button></li>`;
@@ -524,7 +525,7 @@ document.addEventListener('career:jobs-updated', event => {
   };
 
   async function runAiJobDiscovery(options = {}) {
-    const { cities: targetCities = [], keywords = '', replaceSeed = true, onProgress } = options;
+    const { cities: targetCities = [], channels, keywords = '', replaceSeed = true, onProgress } = options;
     onProgress?.('正在用 DeepSeek 整理项目资料库…');
     try {
       const profileRes = await fetch('/api/career-profile', { cache: 'no-store' });
@@ -539,11 +540,11 @@ document.addEventListener('career:jobs-updated', event => {
       }
     } catch {}
 
-    onProgress?.('正在基于简历全网检索招聘岗位并用 DeepSeek 匹配打分（约 10–30 秒）…');
+    onProgress?.('正在并发检索多渠道招聘平台并用 DeepSeek 匹配打分（约 10–30 秒）…');
     const response = await fetch('/api/jobs/discover', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ cities: targetCities, keywords, replaceSeed }),
+      body: JSON.stringify({ cities: targetCities, ...(channels && { channels }), keywords, replaceSeed }),
     });
     const data = await response.json().catch(() => null);
     if (!response.ok || !data?.feed) {
@@ -586,22 +587,28 @@ document.addEventListener('career:jobs-updated', event => {
     fields.disabled = true;
     logEl.hidden = true;
     const pickedCities = [...$('discover-cities').querySelectorAll('input:checked')].map(el => el.value);
+    const pickedChannels = [...($('discover-channels')?.querySelectorAll('input:checked') || [])].map(el => el.value);
     const keywords = $('discover-keywords').value.trim();
     const replaceSeed = $('discover-replace-seed').checked;
     try {
       const data = await runAiJobDiscovery({
         cities: pickedCities,
+        channels: pickedChannels.length ? pickedChannels : undefined,
         keywords,
         replaceSeed,
         onProgress: msg => setStatus(msg),
       });
-      setStatus('完成！共检索 ' + data.searchedCount + ' 条全网结果，匹配入库 ' + data.discoveredCount + ' 个岗位。');
+      setStatus('完成！共检索 ' + data.searchedCount + ' 条多渠道候选职位，匹配入库 ' + data.discoveredCount + ' 个岗位。');
+      const channelChips = data.channelCounts
+        ? Object.entries(data.channelCounts).map(([name, count]) => '<span class="discover-chip accent">' + escape(name) + ' · ' + count + ' 条</span>').join('')
+        : '<span class="discover-chip accent">' + escape((data.enginesUsed || ['公开搜索']).join(' / ')) + '</span>';
+      const queryChips = (data.queries || []).map(q => '<span class="discover-chip">' + escape(q) + '</span>').join('');
       logEl.hidden = false;
       logEl.innerHTML =
-        '<div><strong>候选人画像：</strong>' + escape(data.profileSummary || '已基于简历分析') + '</div>' +
-        '<div><strong>检索词：</strong>' + escape((data.queries || []).join(' ｜ ')) + '</div>' +
-        '<div><strong>检索来源：</strong>' + escape((data.enginesUsed || ['公开搜索']).join(' / ')) + '</div>' +
-        '<div class="caption-2 muted" style="margin-top:6px">工作台岗位目录、项目资料库与简历生成器已同步更新，关闭本窗口即可查看或生成投递简历。</div>';
+        '<div><strong>候选人画像</strong><div class="muted" style="margin-top:2px">' + escape(data.profileSummary || '已基于简历分析') + '</div></div>' +
+        '<div><strong>检索关键词</strong><div class="discover-chips">' + queryChips + '</div></div>' +
+        '<div><strong>渠道命中分布</strong><div class="discover-chips">' + channelChips + '</div></div>' +
+        '<div class="caption-2 muted">工作台岗位目录、项目资料库与简历生成器已同步更新，关闭本窗口即可查看或生成投递简历。</div>';
     } catch (error) {
       setStatus(error.message || '全网搜岗失败，请先确认已上传简历或填写简历文字。', true);
     } finally {

@@ -44,7 +44,7 @@
       <button type="button" id="saved-shortcut" class="button-sm">收藏 <span id="saved-count" aria-label="已收藏数量">0</span></button>
       <button type="button" id="sources-button" class="button-sm">招聘来源</button>
       <button type="button" id="profile-button" class="button-sm">我的简历</button>
-      <button type="button" id="discover-button" class="primary button-sm">AI 全网搜岗</button>
+      <button type="button" id="discover-button" class="primary button-sm"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/><path d="M11 8v6M8 11h6"/></svg><span>AI 全网搜岗</span></button>
     </div>
   </nav>
 </header>
@@ -503,6 +503,16 @@
           <label><input type="checkbox" value="成都">成都</label>
           <label><input type="checkbox" value="南京">南京</label>
           <label><input type="checkbox" value="远程">远程</label>
+        </div>
+      </div>
+      <div class="discover-field">
+        <span class="title-4">招聘渠道（并发检索并均衡融合）</span>
+        <div class="discover-cities" id="discover-channels">
+          <label><input type="checkbox" value="nowcoder" checked>牛客网</label>
+          <label><input type="checkbox" value="tencent" checked>腾讯官网</label>
+          <label><input type="checkbox" value="meituan" checked>美团官网</label>
+          <label><input type="checkbox" value="greenhouse" checked>国际名企/量化官网</label>
+          <label><input type="checkbox" value="web" checked>BOSS/猎聘/实习僧（全网搜索）</label>
         </div>
       </div>
       <label class="profile-check"><input type="checkbox" id="discover-replace-seed" checked>清理初始模拟岗位，仅保留真实检索到的岗位</label>

@@ -63,6 +63,45 @@ globalThis.fetch = async (url, options) => {
       },
     });
   }
+  if (target.includes('careers.tencent.com/tencentcareer/api/post/Query')) {
+    return Response.json({
+      Code: 200,
+      Data: {
+        Posts: [{
+          PostId: 'tc_900001',
+          RecruitPostName: 'AI Agent 算法实习生',
+          LocationName: '上海',
+          BGName: 'TEG',
+          CategoryName: '技术',
+          Responsibility: '负责大模型 Agent 架构设计与评测体系建设。',
+          LastUpdateTime: '2026年12月01日',
+          PostURL: 'https://careers.tencent.com/jobdesc.html?postId=tc_900001',
+        }],
+      },
+    });
+  }
+  if (target.includes('zhaopin.meituan.com/api/official/job/getJobList')) {
+    return Response.json({
+      data: {
+        list: [{
+          jobUnionId: 'mt_900001',
+          name: '大模型应用研发实习生',
+          jobType: '2',
+          jobFamily: '技术类',
+          cityList: [{ name: '上海市' }],
+        }],
+      },
+    });
+  }
+  if (target.includes('boards-api.greenhouse.io/v1/boards/')) {
+    return Response.json({
+      jobs: [{
+        title: 'Quantitative Research Intern',
+        absolute_url: 'https://job-boards.greenhouse.io/worldquant/jobs/900001',
+        location: { name: 'Shanghai, China' },
+      }],
+    });
+  }
   if (target.includes('duckduckgo.com/html/')) {
     return new Response(
       '<a class="result__a" href="https://zhuanlan.zhihu.com/p/999999">一文说清量化交易全流程</a>' +
@@ -242,6 +281,7 @@ const discovered = await req('/api/jobs/discover', {
   body: JSON.stringify({ cities: ['上海', '杭州'], replaceSeed: true }),
 });
 assert.equal(discovered.status, 200);
+assert.ok(Object.keys(discovered.data.channelCounts || {}).length >= 3, 'Should aggregate jobs from at least 3 channels: ' + JSON.stringify(discovered.data.channelCounts));
 assert.equal(discovered.data.discoveredCount, 1, 'Hallucinated URL job must be filtered out, keeping 1 real job');
 assert.equal(discovered.data.feed.jobs.length, 1, 'Seed jobs should be replaced');
 assert.equal(discovered.data.feed.jobs[0].company, '星云智能科技');

@@ -231,6 +231,7 @@ globalThis.fetch = async (url, options) => {
       return originalFetch(url, options);
     }
     if (target === 'https://api.deepseek.com/user/balance') return Response.json({ is_available: true });
+    if (target === 'https://api.deepseek.com/v1/tools/search') return Response.json({ results: [] });
     if (target === 'https://api.deepseek.com/chat/completions') {
       const data = JSON.parse(JSON.parse(options.body).messages[1].content);
       return Response.json({ choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(mockDeepSeekResponse(data)) } }] });
@@ -276,7 +277,7 @@ const server = createServer(async (incoming, outgoing) => {
       const aiBanner = hasEnvDeepSeekKey
         ? '已接入 DeepSeek API（' + env.DEEPSEEK_MODEL + '）'
         : '可在页面内配置个人 DeepSeek Key（未配置时使用演示模式）';
-      outgoing.end(text.replace('<body>', '<body><div style="background:#f3e6cd;color:#352918;text-align:center;padding:6px;font-size:13px">本地部署 · ' +
+      outgoing.end(text.replace('<body>', '<body><div style="background:#f2eadc;color:#475d73;border-bottom:1px solid #e0d3bf;text-align:center;padding:6px 12px;font-size:12px;letter-spacing:.01em">本地部署 · ' +
         aiBanner + ' · ' + (rawDirectory ? '资料已持久化到本机磁盘' : '内存模式') + '</div>'));
     } else Readable.fromWeb(response.body).pipe(outgoing);
   } catch {
