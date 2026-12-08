@@ -1,0 +1,37 @@
+{
+  "mock": true,
+  "taskId": "demo-task-001",
+  "stage": "completed_with_errors",
+  "status": "partial",
+  "channels": [
+    {
+      "name": "合成渠道甲",
+      "status": "success",
+      "candidateCount": 2
+    },
+    {
+      "name": "合成渠道乙",
+      "status": "empty",
+      "candidateCount": 0
+    },
+    {
+      "name": "合成渠道丙",
+      "status": "failed",
+      "candidateCount": null,
+      "errorCode": "UPSTREAM_FAILED"
+    }
+  ],
+  "counts": {
+    "new": 1,
+    "updated": 0,
+    "duplicate": 1,
+    "pendingVerification": 1
+  },
+  "recoverableErrors": [
+    {
+      "channel": "合成渠道丙",
+      "retryable": true,
+      "message": "渠道超时，可单独重试"
+    }
+  ]
+}

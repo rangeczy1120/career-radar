@@ -1,0 +1,23 @@
+{
+  "mock": true,
+  "factId": "demo-fact-team-001",
+  "revision": 1,
+  "text": "团队完成了一项合成项目，本人分工待补充。",
+  "scope": "team",
+  "verification": {
+    "status": "pending"
+  },
+  "metrics": [],
+  "evidenceRefs": [
+    {
+      "evidenceId": "demo-evidence-001",
+      "sourceId": "demo-document-001",
+      "sourceRevision": "source-r1",
+      "filename": "合成说明.txt",
+      "excerpt": "团队完成了一项合成项目。",
+      "locator": null,
+      "readState": "text_extracted",
+      "checksum": null
+    }
+  ]
+}

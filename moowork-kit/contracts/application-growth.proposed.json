@@ -1,0 +1,27 @@
+{
+  "mock": true,
+  "contractStatus": "proposal",
+  "applicationId": "demo-application-001",
+  "resumeVersionId": "demo-resume-v1",
+  "events": [
+    {
+      "eventId": "demo-event-001",
+      "type": "submitted",
+      "occurredAt": "2026-12-08T09:00:00+08:00",
+      "confirmedByUser": true
+    },
+    {
+      "eventId": "demo-event-002",
+      "type": "interview",
+      "occurredAt": "2026-12-08T10:00:00+08:00",
+      "confirmedByUser": true
+    }
+  ],
+  "currentState": "interview",
+  "derivedVisual": {
+    "stage": "fruit_starting",
+    "showMatureOfferFruit": false,
+    "dormant": false
+  },
+  "note": "合成示例跳过筛选和笔试，不补造中间事件；内部key尚待B评审"
+}

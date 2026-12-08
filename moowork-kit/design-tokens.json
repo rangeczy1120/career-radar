@@ -1,0 +1,186 @@
+{
+  "schemaVersion": "1.0",
+  "kitVersion": "2.0",
+  "status": "confirmed_baseline_with_proposed_engineering_parameters",
+  "source": "DESIGN_BASELINE.md",
+  "language": {
+    "primary": "zh-CN",
+    "brandEnglishAllowed": true,
+    "englishUsage": "品牌、辅助标签、编号和点缀"
+  },
+  "brand": {
+    "name": "MOOWORK",
+    "chineseName": "哞工",
+    "taglineEnglish": "A LITTLE MOO. A BIG FUTURE.",
+    "taglineChinese": "小牛马，大未来。",
+    "logoPrimary": "原创牛马剪影",
+    "logoSecondary": "悬浮生态切片",
+    "finalVectorLogoDelivered": false,
+    "character3DModelDelivered": false
+  },
+  "colors": {
+    "status": "confirmed",
+    "primary": {
+      "cream": {
+        "label": "奶油白",
+        "hex": "#F2EFE6"
+      },
+      "leaf": {
+        "label": "嫩叶绿",
+        "hex": "#B7C99C"
+      },
+      "moss": {
+        "label": "深苔绿",
+        "hex": "#506B42"
+      },
+      "sky": {
+        "label": "天空蓝",
+        "hex": "#8CB6D0"
+      },
+      "fruit": {
+        "label": "果实橙",
+        "hex": "#E89B50"
+      }
+    },
+    "accent": {
+      "sunflower": {
+        "label": "向日葵黄",
+        "hex": "#F2C94C"
+      },
+      "coral": {
+        "label": "珊瑚粉",
+        "hex": "#E78978"
+      },
+      "cornflower": {
+        "label": "矢车菊蓝",
+        "hex": "#608CC8"
+      },
+      "dream": {
+        "label": "梦境紫",
+        "hex": "#C8ACC8"
+      },
+      "moonlight": {
+        "label": "月光蓝",
+        "hex": "#B0BDD5"
+      }
+    }
+  },
+  "typography": {
+    "status": "candidates_not_final_selection",
+    "displayCandidates": [
+      "Bricolage Grotesque",
+      "Space Grotesk"
+    ],
+    "bodyCandidates": [
+      "思源黑体",
+      "适配中文无衬线系统字体"
+    ],
+    "dataCandidate": "IBM Plex Mono",
+    "storyCandidate": "Instrument Serif",
+    "languages": [
+      "趣味巨型字体",
+      "瑞士主义网格",
+      "科学观测式排版",
+      "当代杂志式排版"
+    ],
+    "fallback": "system-ui, PingFang SC, Microsoft YaHei, sans-serif"
+  },
+  "materials": {
+    "status": "confirmed_direction",
+    "character": "平滑细腻磨砂陶瓷；高质量树脂可作角色材质方案",
+    "terrain": [
+      "岩石",
+      "土壤",
+      "苔藓",
+      "水系"
+    ],
+    "plants": "艺术化树脂雕塑",
+    "offerFruit": "适度光泽陶瓷",
+    "lighting": [
+      "柔和自然日光",
+      "环境遮蔽",
+      "自然接触阴影"
+    ]
+  },
+  "motion": {
+    "status": "performance_targets_not_measured",
+    "visibleClickFeedbackMaxMs": 100,
+    "hoverTransitionMs": [
+      100,
+      180
+    ],
+    "panelTransitionMs": [
+      150,
+      250
+    ],
+    "ordinaryPageTransitionMaxMs": 300,
+    "inputMustNotWaitForAnimation": true,
+    "functionsMustNotWaitFor3D": true,
+    "reducedMotion": true,
+    "webglFallback": true,
+    "autoPlaySound": false,
+    "scrollHijacking": false
+  },
+  "implementationSuggestions": {
+    "status": "proposed_not_confirmed",
+    "bodyPx": 16,
+    "secondaryPx": 14,
+    "captionMinPx": 12,
+    "lineHeight": [
+      1.5,
+      1.7
+    ],
+    "spacePx": [
+      4,
+      8,
+      12,
+      16,
+      24,
+      32
+    ],
+    "touchTargetMinPx": 44,
+    "radiiPx": {
+      "control": 8,
+      "panel": 16
+    },
+    "accessibilityTextCandidate": "#1F3029",
+    "surfaceCandidate": "#FFFFFF"
+  },
+  "worldMapping": {
+    "character": "用户化身",
+    "seed": "真实经历与能力素材",
+    "roots": "个人经历事实库",
+    "stem": "简历定位及内容结构",
+    "leaves": "选中的经历与技能",
+    "flower": "职业机会与目标岗位",
+    "resumePlant": "正在配置和培育的定制简历方案",
+    "resumeFruit": "已生成的简历版本",
+    "cityTerrain": "城市招聘环境",
+    "matureOfferFruit": "真实录用机会",
+    "dormantSeed": "已结束申请及历史经验",
+    "personalOrchard": "真实职业成长综合呈现"
+  },
+  "applicationGrowthMapping": {
+    "status": "confirmed_semantics_proposed_internal_keys",
+    "submitted": "播种",
+    "screening_passed": "萌芽",
+    "written_test": "生长与开花",
+    "interview": "开始结果",
+    "offer_received": "果实成熟",
+    "rejected_or_ended": "休眠归档"
+  },
+  "privacy": {
+    "publicJobContainsPrivateMatch": false,
+    "draftEditsWriteBackToFacts": false,
+    "historicalResumeSnapshotsImmutable": true
+  },
+  "prohibitions": [
+    "拟人直立穿衣角色",
+    "身体生长植物",
+    "虚构职业能力或成果",
+    "等级金币体力打卡",
+    "虚假进度",
+    "一键自动投递",
+    "未确认方案替换正式网站"
+  ]
+}

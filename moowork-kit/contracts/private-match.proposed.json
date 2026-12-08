@@ -1,0 +1,24 @@
+{
+  "mock": true,
+  "jobId": "demo-job-001",
+  "jobRevision": "job-r1",
+  "profileVersion": "demo-profile-r2",
+  "computedAt": null,
+  "status": "insufficient_data",
+  "score": null,
+  "dimensions": [],
+  "hardConditions": [
+    {
+      "condition": "每周到岗天数",
+      "result": "unknown",
+      "sourceEvidence": null,
+      "profileEvidence": null
+    }
+  ],
+  "evidenceFactRefs": [],
+  "gaps": [
+    "请补充到岗安排"
+  ],
+  "ruleVersion": "proposal-1",
+  "note": "用户归属由服务端会话确定，不信任客户端userId"
+}
