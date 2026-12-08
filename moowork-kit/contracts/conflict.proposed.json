@@ -1,0 +1,13 @@
+{
+  "mock": true,
+  "error": {
+    "code": "REVISION_CONFLICT",
+    "message": "资料已被更新，请先查看最新内容再合并。",
+    "stage": "save",
+    "retryable": false,
+    "latestRevision": "demo-r3"
+  },
+  "meta": {
+    "requestId": "demo-request-001"
+  }
+}

@@ -1,0 +1,45 @@
+{
+  "mock": true,
+  "resumeVersionId": "demo-resume-v1",
+  "immutable": true,
+  "derivedFrom": null,
+  "createdAt": "2026-12-08T00:00:00+08:00",
+  "profileVersion": "demo-profile-r1",
+  "jobSnapshot": {
+    "jobId": "demo-job-001",
+    "jobRevision": "job-r1",
+    "jd": "合成JD，不可投递"
+  },
+  "factsSnapshot": [
+    {
+      "factId": "demo-fact-confirmed-001",
+      "revision": 1,
+      "text": "本人负责合成项目中的资料整理。",
+      "scope": "individual",
+      "verification": {
+        "status": "user_confirmed"
+      },
+      "evidenceRefs": []
+    }
+  ],
+  "evidenceRefs": [],
+  "templateSnapshot": {
+    "templateId": "demo-template",
+    "version": "demo-template-r1"
+  },
+  "content": [
+    {
+      "text": "负责合成项目资料整理。",
+      "factRefs": [
+        {
+          "factId": "demo-fact-confirmed-001",
+          "revision": 1
+        }
+      ]
+    }
+  ],
+  "reviewRecord": {
+    "status": "pending_user_review"
+  },
+  "exportChecksums": []
+}

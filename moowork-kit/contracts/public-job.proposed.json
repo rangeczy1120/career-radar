@@ -1,0 +1,23 @@
+{
+  "mock": true,
+  "jobId": "demo-job-001",
+  "jobRevision": "job-r1",
+  "title": "合成示例岗位，不可投递",
+  "company": "示例机构",
+  "cities": null,
+  "jd": "仅供交互开发的合成JD。",
+  "status": "unknown",
+  "deadline": null,
+  "requirements": [],
+  "sourceCheckedAt": null,
+  "sources": [
+    {
+      "sourceId": "demo-source-001",
+      "url": "https://example.com/jobs/demo",
+      "publishedAt": null,
+      "fetchedAt": null,
+      "verificationLevel": "unverified",
+      "verificationEvidence": null
+    }
+  ]
+}
