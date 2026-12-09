@@ -29,7 +29,7 @@
     if (!openingTl || !openingST) return;
     const target = Math.max(0, Math.min(items.length - 1, currentIndustry + direction));
     if (target === currentIndustry) return;
-    const times = [1.6, 2.25, 2.9, 3.55, 3.95];
+    const times = [1.8, 2.5, 3.15, 3.8, 4.3];
     const time = times[target];
     const progress = Math.max(0, Math.min(1, time / openingTl.duration()));
     const y = openingST.start + (openingST.end - openingST.start) * progress;
@@ -94,8 +94,8 @@
       scrollTrigger: {
         trigger: '.opening',
         start: 'top 66px',
-        end: '+=330%',
-        scrub: 1,
+        end: '+=300%',
+        scrub: true,
         pin: true,
         anticipatePin: 1,
         invalidateOnRefresh: true,
@@ -105,33 +105,64 @@
     });
 
     openingTl
-      .to('.hero-wordmark', { scale: 4.4, yPercent: -6, ease: 'none', duration: 1 }, 0)
-      .to('.hero-collage', { scale: 1.07, y: -28, opacity: .55, ease: 'none', duration: 1 }, 0)
-      .to('.hero-bg', { scale: 1.05, ease: 'none', duration: 1 }, 0)
-      .to('.hero-statement, .hero-top, .hero-foot', { opacity: 0, y: -18, ease: 'none', duration: .35 }, 0)
-      .to(industryLayer, { clipPath: 'circle(150% at 50% 50%)', duration: .75, ease: 'power2.inOut' }, .7)
-      .to('.hero', { opacity: 0, duration: .25 }, 1.2)
-      .to('.ind-bg', { opacity: 0, duration: .45 }, 1.15)
-      .to(wheel, { rotation: -72, duration: .4, ease: 'power2.inOut' }, 1.55)
-      .to(wheel, { rotation: -144, duration: .4, ease: 'power2.inOut' }, 2.2)
-      .to(wheel, { rotation: -216, duration: .4, ease: 'power2.inOut' }, 2.85)
-      .to(wheel, { rotation: -288, duration: .4, ease: 'power2.inOut' }, 3.5)
-      .to({}, { duration: .7 }, 3.9);
+      .to('.hero-wordmark', { scale: 4.4, yPercent: -6, ease: 'none', duration: 1.4 }, 0)
+      .to('.hero-collage', { scale: 1.07, y: -28, opacity: .55, ease: 'none', duration: 1.4 }, 0)
+      .to('.hero-bg', { scale: 1.05, ease: 'none', duration: 1.4 }, 0)
+      .to('.hero-statement, .hero-top, .hero-foot', { opacity: 0, y: -18, ease: 'none', duration: .4 }, 0)
+      .to(industryLayer, { clipPath: 'circle(150% at 50% 50%)', duration: .95, ease: 'power2.inOut' }, .8)
+      .to('.hero', { opacity: 0, duration: .3 }, 1.35)
+      .to('.ind-bg', { opacity: 0, duration: .5 }, 1.35)
+      .to(wheel, { rotation: -72, duration: .4, ease: 'power2.inOut' }, 1.8)
+      .to(wheel, { rotation: -144, duration: .4, ease: 'power2.inOut' }, 2.45)
+      .to(wheel, { rotation: -216, duration: .4, ease: 'power2.inOut' }, 3.1)
+      .to(wheel, { rotation: -288, duration: .4, ease: 'power2.inOut' }, 3.75)
+      .to({}, { duration: .7 }, 4.15);
 
     openingTl.eventCallback('onUpdate', syncIndustry);
     openingST = openingTl.scrollTrigger;
     setIndustry(0);
     syncIndustry();
 
-    // Portfolio: each project image reveals normally in vertical flow.
-    gsap.utils.toArray('.project-media').forEach(el => {
-      gsap.from(el, {
-        clipPath: 'inset(0 0 100% 0)',
-        y: 34,
-        duration: .8,
-        ease: 'power3.out',
-        scrollTrigger: { trigger: el, start: 'top 82%', once: true }
-      });
+    // Project 01: document unfolding.
+    gsap.from('.project-a .project-media', {
+      clipPath: 'inset(0 0 100% 0)', y: 34, duration: .9, ease: 'power3.out',
+      scrollTrigger: { trigger: '.project-a', start: 'top 80%', once: true }
+    });
+    gsap.from('.project-a .frame-detail', {
+      y: 26, opacity: 0, delay: .18, duration: .55, ease: 'power2.out',
+      scrollTrigger: { trigger: '.project-a', start: 'top 72%', once: true }
+    });
+    gsap.from('.project-a .project-meta > *', {
+      y: 18, opacity: 0, stagger: .06, duration: .5, ease: 'power2.out',
+      scrollTrigger: { trigger: '.project-a', start: 'top 74%', once: true }
+    });
+
+    // Project 02: layered matching.
+    gsap.from('.project-b .project-media', {
+      x: 54, opacity: 0, scale: .97, duration: .85, ease: 'power3.out',
+      scrollTrigger: { trigger: '.project-b', start: 'top 80%', once: true }
+    });
+    gsap.from('.project-b .frame-detail', {
+      x: -30, opacity: 0, delay: .16, duration: .6, ease: 'power2.out',
+      scrollTrigger: { trigger: '.project-b', start: 'top 72%', once: true }
+    });
+    gsap.from('.project-b .project-meta > *', {
+      y: 20, opacity: 0, stagger: .07, duration: .55, ease: 'power2.out',
+      scrollTrigger: { trigger: '.project-b', start: 'top 76%', once: true }
+    });
+
+    // Project 03: resume assembly.
+    gsap.from('.project-c .project-media', {
+      clipPath: 'inset(0 0 100% 0)', y: 40, duration: .95, ease: 'power3.out',
+      scrollTrigger: { trigger: '.project-c', start: 'top 80%', once: true }
+    });
+    gsap.from('.project-c .frame-detail', {
+      scale: .94, opacity: 0, delay: .2, duration: .6, ease: 'power2.out',
+      scrollTrigger: { trigger: '.project-c', start: 'top 72%', once: true }
+    });
+    gsap.from('.project-c .project-meta-row > *, .project-c .project-compare > *', {
+      y: 18, opacity: 0, stagger: .07, duration: .55, ease: 'power2.out',
+      scrollTrigger: { trigger: '.project-compare', start: 'top 84%', once: true }
     });
 
     // Full-bleed photo bridge.
