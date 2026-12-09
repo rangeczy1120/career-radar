@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>岗位探索 · MOOWORK 视觉 MVP</title>
+<link rel="stylesheet" href="shared/site.css">
+</head>
+<body>
+<a class="skip" href="#main">跳到主要内容</a>
+<header class="site-header">
+  <div class="shell header-inner">
+    <a class="site-brand" href="index.html"><span class="mark" aria-hidden="true">M</span><span>MOOWORK <small>VISUAL MVP · 2D</small></span></a>
+    <nav class="site-nav" aria-label="站点导航">
+      <a href="index.html">我的果园</a>
+      <a href="experience.html">我的经历</a>
+      <a href="jobs.html">探索岗位</a>
+      <a href="resume.html">生成简历</a>
+      <a href="versions.html">简历版本</a>
+      <a href="applications.html">申请记录</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main" class="shell page">
+  <p class="eyebrow">02 / JOB EXPLORATION</p>
+  <h1 class="display">探索岗位</h1>
+  <p class="lede">城市决定土地，职业方向决定植物，具体岗位决定信息标注。公共招聘事实与个人匹配分析分区呈现。</p>
+
+  <div class="filter-bar" style="margin-top:22px" role="search">
+    <input class="input" type="search" placeholder="搜索公司、岗位或技能" aria-label="搜索岗位">
+    <select class="select" aria-label="城市"><option>全部城市</option><option>广州</option><option>深圳</option><option>上海</option><option>北京</option><option>武汉</option></select>
+    <select class="select" aria-label="方向"><option>全部方向</option><option>AI / 数据</option><option>金融 / 投研</option><option>产品 / 运营</option></select>
+    <select class="select" aria-label="排序"><option>匹配度排序</option><option>最近核验</option><option>截止日期</option></select>
+    <button class="btn sm" type="button" data-toast="视觉预览：筛选由正式前端接入。">筛选</button>
+  </div>
+
+  <div class="jobs-layout">
+    <aside class="city-slice reveal">
+      <div class="asset-slot" data-src="assets/cities/shenzhen.webp" data-alt="深圳生态切片" data-label="城市生态">
+        <span class="slot-label"><strong>城市生态切片</strong>4:3 · WebP<small>assets/cities/shenzhen.webp</small></span>
+      </div>
+      <div class="city-tabs" role="group" aria-label="城市">
+        <button type="button" aria-pressed="false">广州</button>
+        <button type="button" aria-pressed="true">深圳</button>
+        <button type="button" aria-pressed="false">上海</button>
+        <button type="button" aria-pressed="false">北京</button>
+        <button type="button" aria-pressed="false">武汉</button>
+      </div>
+      <div class="note" style="margin-top:10px">城市→土地；职业→植物；岗位→标注。示例数据，不代表真实机会数量。</div>
+    </aside>
+
+    <section class="job-list reveal" data-select-group aria-label="岗位列表">
+      <article class="job-card" data-title="AI 产品实习生" data-company="示例科技 · 深圳" aria-current="true">
+        <h4>AI 产品实习生</h4><p>示例科技 · 深圳 · 实习</p>
+        <div class="row"><span class="chip ok">匹配 72</span><span class="chip">来源已核验</span><span class="chip warn">截止待核</span></div>
+      </article>
+      <article class="job-card" data-title="数据分析实习生" data-company="示例金融 · 上海">
+        <h4>数据分析实习生</h4><p>示例金融 · 上海 · 实习</p>
+        <div class="row"><span class="chip ok">匹配 68</span><span class="chip info">仅摘要</span></div>
+      </article>
+      <article class="job-card" data-title="投研助理" data-company="示例资管 · 北京">
+        <h4>投研助理</h4><p>示例资管 · 北京 · 校招</p>
+        <div class="row"><span class="chip">暂无分析</span><span class="chip warn">资格待确认</span></div>
+      </article>
+      <article class="job-card" data-title="用户运营实习生" data-company="示例消费 · 广州">
+        <h4>用户运营实习生</h4><p>示例消费 · 广州 · 实习</p>
+        <div class="row"><span class="chip err">已截止</span><span class="chip">历史可见</span></div>
+      </article>
+      <p class="small muted" style="margin-top:4px">示例岗位均为合成占位；正式页面读取真实公共岗位与私人匹配。</p>
+    </section>
+
+    <aside class="job-detail reveal" aria-label="岗位详情">
+      <p class="mono" style="color:var(--moss);margin:0">公共岗位事实 · 合成示例</p>
+      <h2 data-selected-title>AI 产品实习生</h2>
+      <p class="muted" style="margin:0" data-selected-company>示例科技 · 深圳</p>
+      <div class="detail-meta">
+        <div><span>简历匹配</span><b>72 / 100</b></div>
+        <div><span>投递截止</span><b>待确认</b></div>
+        <div><span>来源核验</span><b>2026-12-09</b></div>
+      </div>
+      <div class="row"><span class="chip ok">可考虑</span><span class="chip">公共来源</span><span class="chip info">分析时间 12-09</span></div>
+      <div class="detail-section"><h4>岗位职责</h4><ul><li>整理 AI 产品需求与竞品信息。</li><li>协助设计 Agent 交互流程与验收用例。</li></ul></div>
+      <div class="detail-section"><h4>任职资格</h4><ul><li>本科及以上，能连续实习 3 个月。</li><li>具备数据分析与清晰表达能力。</li></ul></div>
+      <div class="detail-section"><h4>你的匹配依据</h4><p>项目经历与 AI Agent 方向相关；证据可追溯；缺少正式产品实习经历。</p></div>
+      <div class="detail-section"><h4>来源与核验</h4><p>示例来源 · 公开列表摘要 · 核验 2026-12-09。完整 JD 以发布方原文为准。</p></div>
+      <div class="row" style="margin-top:16px">
+        <a class="btn" href="resume.html">为此岗位生成简历</a>
+        <button class="btn secondary" type="button" data-toast="视觉预览：打开招聘来源。">查看招聘来源</button>
+        <button class="btn ghost" type="button" data-toast="视觉预览：记录申请需要用户明确操作。">记录申请</button>
+      </div>
+    </aside>
+  </div>
+</main>
+
+<footer class="footer"><div class="shell"><p><strong>MOOWORK Visual MVP</strong> · 岗位页框架预览；示例数据，不写入正式账号。</p><p><a href="index.html">返回果园</a> · <a href="resume.html">生成简历</a> · <a href="ASSET_REQUIREMENTS.md">插画资产清单</a></p></div></footer>
+<script src="shared/site.js"></script>
+</body>
+</html>

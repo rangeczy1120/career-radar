@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>MOOWORK · 全站视觉 MVP</title>
+<link rel="stylesheet" href="shared/site.css">
+</head>
+<body>
+<a class="skip" href="#main">跳到主要内容</a>
+<header class="site-header">
+  <div class="shell header-inner">
+    <a class="site-brand" href="index.html"><span class="mark" aria-hidden="true">M</span><span>MOOWORK <small>VISUAL MVP · 2D</small></span></a>
+    <nav class="site-nav" aria-label="站点导航">
+      <a href="index.html">我的果园</a>
+      <a href="experience.html">我的经历</a>
+      <a href="jobs.html">探索岗位</a>
+      <a href="resume.html">生成简历</a>
+      <a href="versions.html">简历版本</a>
+      <a href="applications.html">申请记录</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main" class="shell">
+  <section class="home-hero">
+    <div class="home-copy reveal">
+      <p class="eyebrow">MOOWORK · A LITTLE MOO. A BIG FUTURE.</p>
+      <h1>小牛马<br>大未来<span>2D VISUAL MVP · NOT FINAL ART</span></h1>
+      <p>把真实经历种成下一次机会。整理经历、匹配岗位、生成并优化定制简历；首页保留品牌插画与自然世界观，功能入口始终清楚直接。</p>
+      <div class="row" style="margin-top:20px">
+        <a class="btn" href="experience.html">开始整理经历</a>
+        <a class="btn secondary" href="jobs.html">探索岗位</a>
+        <button class="btn ghost" type="button" data-toast="视觉预览：演示模式，不写入正式账号。">进入演示</button>
+      </div>
+      <div class="row" style="margin-top:14px">
+        <span class="chip ok">2D illustration</span>
+        <span class="chip">no WebGL required</span>
+        <span class="chip">text navigation always</span>
+      </div>
+      <p class="scroll-hint">Scroll · 图片缩放 / 分层视差 / 轻转场</p>
+    </div>
+
+    <div class="home-visual reveal" aria-label="首页主视觉占位">
+      <div class="layer layer-back"><div class="asset-slot" data-src="assets/homepage/hero-background.webp" data-alt="首页远景自然场景" data-label="远景"></div></div>
+      <div class="layer layer-mid"><div class="asset-slot" data-src="assets/homepage/hero-midground.webp" data-alt="首页中景果园" data-label="中景"></div></div>
+      <div class="layer layer-front"><div class="asset-slot" data-src="assets/homepage/hero-foreground.webp" data-alt="首页前景草叶" data-label="前景"></div></div>
+      <div class="asset-slot ratio-4x5" data-src="assets/brand-character/hero-calf.webp" data-alt="MOOWORK 小牛主插画" data-label="角色主插画">
+        <span class="slot-label"><strong>角色主插画位</strong>4:5 · 透明底 WebP/PNG @2x<small>assets/brand-character/hero-calf.webp</small></span>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="section-head reveal">
+      <h2 class="display">核心能力</h2>
+      <p>真实经历 → 岗位匹配 → 定制简历。三块能力都可直接进入，不依赖滚动动画解锁。</p>
+    </div>
+    <div class="cap-grid">
+      <article class="cap-card reveal">
+        <div class="asset-slot" data-src="assets/plant-specimen/seed-cluster.webp" data-alt="经历种子标本插画" data-label="经历种子">
+          <span class="slot-label"><strong>经历种子</strong>4:3 · WebP<small>assets/plant-specimen/seed-cluster.webp</small></span>
+        </div>
+        <div><h3>真实经历</h3><p>上传资料、AI 提取候选事实、证据核验；未确认内容不进入正式匹配。</p><div class="row" style="margin-top:10px"><a class="btn sm secondary" href="experience.html">查看经历</a><span class="chip">证据可追</span></div></div>
+      </article>
+      <article class="cap-card reveal">
+        <div class="asset-slot" data-src="assets/cities/guangzhou.webp" data-alt="岗位生态切片插画" data-label="岗位切片">
+          <span class="slot-label"><strong>岗位生态</strong>4:3 · WebP<small>assets/cities/guangzhou.webp</small></span>
+        </div>
+        <div><h3>岗位匹配</h3><p>JD 解析、硬条件与匹配依据、来源核验；未知与过期明确呈现。</p><div class="row" style="margin-top:10px"><a class="btn sm secondary" href="jobs.html">探索岗位</a><span class="chip">来源已核验</span></div></div>
+      </article>
+      <article class="cap-card reveal">
+        <div class="asset-slot" data-src="assets/resume-fruit/resume-plant.webp" data-alt="简历植物插画" data-label="简历植物">
+          <span class="slot-label"><strong>简历植物</strong>4:3 · WebP<small>assets/resume-fruit/resume-plant.webp</small></span>
+        </div>
+        <div><h3>AI 简历生成</h3><p>基于真实事实生成、局部编辑、前后对比、版本快照与导出。</p><div class="row" style="margin-top:10px"><a class="btn sm secondary" href="resume.html">生成简历</a><span class="chip">人工核对</span></div></div>
+      </article>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="section-head reveal">
+      <h2 class="display">个人果园</h2>
+      <p>实际简历版本、机会与申请状态；没有数据时显示空位与行动入口，不画虚构成果。</p>
+    </div>
+    <div class="orchard-grid">
+      <div class="orchard-main reveal">
+        <div class="section-head" style="margin-bottom:10px"><h3>我的职业状态</h3><span class="chip">真实数据驱动</span></div>
+        <div class="asset-slot ratio-16x9" data-src="assets/homepage/orchard-overview.webp" data-alt="个人果园总览插画" data-label="果园总览">
+          <span class="slot-label"><strong>个人果园总览</strong>16:9 · WebP<small>assets/homepage/orchard-overview.webp</small></span>
+        </div>
+        <div class="orchard-status" style="margin-top:12px">
+          <div class="status-card"><b>3</b><span>简历版本</span></div>
+          <div class="status-card"><b>8</b><span>收藏岗位</span></div>
+          <div class="status-card"><b>4</b><span>进行中申请</span></div>
+          <div class="status-card"><b>0</b><span>真实 Offer</span></div>
+        </div>
+        <p class="small muted" style="margin-top:10px">示例数字仅用于视觉占位，正式页面读取账号真实数据；没有 Offer 时显示空位与下一步。</p>
+      </div>
+      <div class="orchard-side">
+        <a class="card reveal" href="versions.html" style="text-decoration:none;color:inherit">
+          <div class="asset-slot" data-src="assets/resume-fruit/version-product.webp" data-alt="简历版本缩略图" data-label="简历版本" style="min-height:150px;margin-bottom:10px">
+            <span class="slot-label"><strong>简历版本</strong>4:3 · WebP<small>assets/resume-fruit/version-product.webp</small></span>
+          </div>
+          <h3>简历版本</h3><p>独立快照、比较、复制与适配新岗位。</p>
+        </a>
+        <a class="card reveal" href="applications.html" style="text-decoration:none;color:inherit">
+          <div class="row" style="justify-content:space-between"><h3>申请状态</h3><span class="chip warn">进行中 4</span></div>
+          <p>播种、萌芽、开花、结果、休眠；只有真实 Offer 成熟。</p>
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="section-head reveal">
+      <h2 class="display">五城生态</h2>
+      <p>城市决定土地，职业方向决定植物，具体岗位决定标注。统一 2D 切片，不以地标建筑主导。</p>
+    </div>
+    <div class="city-strip">
+      <a class="city-tile reveal" href="jobs.html"><div class="asset-slot" data-src="assets/cities/guangzhou.webp" data-alt="广州生态切片" data-label="广州"><span class="slot-label"><strong>广州</strong>4:3<small>cities/guangzhou.webp</small></span></div><h4>广州</h4><p>红褐土 / 榕树 / 江河</p></a>
+      <a class="city-tile reveal" href="jobs.html"><div class="asset-slot" data-src="assets/cities/shenzhen.webp" data-alt="深圳生态切片" data-label="深圳"><span class="slot-label"><strong>深圳</strong>4:3<small>cities/shenzhen.webp</small></span></div><h4>深圳</h4><p>花岗岩 / 海岸 / 蓝绿海水</p></a>
+      <a class="city-tile reveal" href="jobs.html"><div class="asset-slot" data-src="assets/cities/shanghai.webp" data-alt="上海生态切片" data-label="上海"><span class="slot-label"><strong>上海</strong>4:3<small>cities/shanghai.webp</small></span></div><h4>上海</h4><p>冲积土 / 芦苇 / 湿地</p></a>
+      <a class="city-tile reveal" href="jobs.html"><div class="asset-slot" data-src="assets/cities/beijing.webp" data-alt="北京生态切片" data-label="北京"><span class="slot-label"><strong>北京</strong>4:3<small>cities/beijing.webp</small></span></div><h4>北京</h4><p>温带山原 / 松树 / 金草地</p></a>
+      <a class="city-tile reveal" href="jobs.html"><div class="asset-slot" data-src="assets/cities/wuhan.webp" data-alt="武汉生态切片" data-label="武汉"><span class="slot-label"><strong>武汉</strong>4:3<small>cities/wuhan.webp</small></span></div><h4>武汉</h4><p>江湖 / 荷叶 / 湿润丘陵</p></a>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="section-head reveal"><h2 class="display">从这里开始</h2><p>所有核心功能始终有文字导航与按钮直达，不要求先看完动画。</p></div>
+    <div class="grid g3">
+      <a class="card reveal" href="experience.html"><h3>整理经历</h3><p>事实库、证据、种子标本与 AI 提取。</p></a>
+      <a class="card reveal" href="resume.html"><h3>生成简历</h3><p>植物总览、逐项配置、AI 三栏工作台。</p></a>
+      <a class="card reveal" href="applications.html"><h3>记录申请</h3><p>看板、观测档案与个人果园状态。</p></a>
+    </div>
+  </section>
+</main>
+
+<footer class="footer"><div class="shell"><p><strong>MOOWORK Visual MVP</strong> · 2D 视觉框架预览；图片为可替换占位，不写入数据。</p><p><a href="../visual-preview.html">轻量视觉预览</a> · <a href="ASSET_REQUIREMENTS.md">插画资产清单</a> · <a href="../../moowork-kit/DESIGN_BASELINE.md">设计基线</a></p></div></footer>
+<script src="shared/site.js"></script>
+</body>
+</html>
