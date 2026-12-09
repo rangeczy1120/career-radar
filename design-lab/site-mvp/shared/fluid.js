@@ -254,8 +254,8 @@
     gl.uniform1f(uniforms.splat.uRadius, 0.0011);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, velocity.read.texture);
     blit(velocity.write); velocity.swap();
-    gl.uniform3f(uniforms.splat.uColor, 0.72, 0.76, 0.64);
-    gl.uniform1f(uniforms.splat.uRadius, 0.00085);
+    gl.uniform3f(uniforms.splat.uColor, 0.52, 0.55, 0.46);
+    gl.uniform1f(uniforms.splat.uRadius, 0.0005);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, dye.read.texture);
     blit(dye.write); dye.swap();
   }
@@ -288,7 +288,7 @@
   function display() {
     gl.useProgram(programs.display);
     gl.uniform1i(uniforms.display.uTexture, 0);
-    gl.uniform1f(uniforms.display.uOpacity, 0.34);
+    gl.uniform1f(uniforms.display.uOpacity, 0.22);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, dye.read.texture);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, canvas.width, canvas.height);
@@ -311,12 +311,12 @@
     gl.uniform2f(uniforms.advection.texelSize, 1 / simW, 1 / simH);
     advect(velocity.write, velocity.read, 1.25, dt); velocity.swap();
     gl.uniform2f(uniforms.advection.texelSize, 1 / dyeW, 1 / dyeH);
-    advect(dye.write, dye.read, 0.95, dt); dye.swap();
+    advect(dye.write, dye.read, 1.25, dt); dye.swap();
 
     if (pointer.moved) {
       pointer.moved = false;
-      const dx = pointer.dx * 8.0;
-      const dy = pointer.dy * 8.0;
+      const dx = pointer.dx * 6.0;
+      const dy = pointer.dy * 6.0;
       pointer.dx = pointer.dy = 0;
       if (Math.abs(dx) + Math.abs(dy) > 0.0008) {
         velocitySplat(pointer.x / innerWidth, 1 - pointer.y / innerHeight, dx, dy);
@@ -395,7 +395,7 @@
     pointer.dx += dx; pointer.dy += dy;
     pointer.moved = true;
     pointer.lastMove = now;
-    stopAt = now + 1800;
+    stopAt = now + 1400;
     start();
   }, { passive: true });
 
@@ -403,7 +403,7 @@
     if (e.pointerType !== 'mouse' || !enabled) return;
     pointer.moved = true;
     pointer.dx += 0.004; pointer.dy += 0.004;
-    stopAt = performance.now() + 1800;
+    stopAt = performance.now() + 1400;
     start();
   }, { passive: true });
 
