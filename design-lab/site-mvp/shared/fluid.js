@@ -361,7 +361,7 @@
   }
 
   // Keep the fluid out of the content/product workspace and value copy.
-  const fluidZones = [...document.querySelectorAll('.works, .value')];
+  const fluidZones = [...document.querySelectorAll('.works')];
   if ('IntersectionObserver' in window && fluidZones.length) {
     const covering = new Set();
     const io = new IntersectionObserver(entries => {
@@ -391,6 +391,8 @@
     const dy = (e.clientY - lastY) / innerHeight;
     lastX = e.clientX; lastY = e.clientY;
     if (!enabled) return;
+    const hit = document.elementFromPoint(e.clientX, e.clientY);
+    if (hit && hit.closest('.industry-left')) return;
     pointer.x = e.clientX; pointer.y = e.clientY;
     pointer.dx += dx; pointer.dy += dy;
     pointer.moved = true;

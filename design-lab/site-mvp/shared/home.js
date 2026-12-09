@@ -1,11 +1,52 @@
-/* MOOWORK 首页滚动与揭示
+/* MOOWORK 首页：连续开场、半圆行业转盘、摄影桥段与作品集
  * GSAP ScrollTrigger 只在桌面且未减少动态时启用。
- * 无 GSAP / 移动端 / reduced-motion：纵向或自然横滑 fallback，内容完整可用。
+ * 无 GSAP / 移动端 / reduced-motion：完整纵向内容。
  */
 (() => {
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
   const gsap = window.gsap;
   const ScrollTrigger = window.ScrollTrigger;
+
+  const industryLayer = document.querySelector('.industry-layer');
+  const wheel = document.querySelector('#industry-wheel');
+  const items = [...document.querySelectorAll('.industry-item')];
+  const cards = [...document.querySelectorAll('.wheel-card')];
+  const countEl = document.querySelector('.industry-count');
+  let currentIndustry = 0;
+  let openingST = null;
+  let openingTl = null;
+
+  const setIndustry = index => {
+    const i = Math.max(0, Math.min(items.length - 1, index));
+    if (i === currentIndustry && countEl.textContent.includes(String(i + 1).padStart(2, '0'))) return;
+    currentIndustry = i;
+    items.forEach((el, j) => el.classList.toggle('is-active', j === i));
+    cards.forEach((el, j) => el.classList.toggle('is-active', j === i));
+    if (countEl) countEl.textContent = String(i + 1).padStart(2, '0') + ' / ' + String(items.length).padStart(2, '0');
+  };
+
+  const jumpIndustry = direction => {
+    if (!openingTl || !openingST) return;
+    const target = Math.max(0, Math.min(items.length - 1, currentIndustry + direction));
+    if (target === currentIndustry) return;
+    const times = [1.6, 2.25, 2.9, 3.55, 3.95];
+    const time = times[target];
+    const progress = Math.max(0, Math.min(1, time / openingTl.duration()));
+    const y = openingST.start + (openingST.end - openingST.start) * progress;
+    window.scrollTo({ top: y, behavior: 'smooth' });
+  };
+
+  if (industryLayer) {
+    industryLayer.addEventListener('keydown', event => {
+      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+      event.preventDefault();
+      jumpIndustry(event.key === 'ArrowRight' ? 1 : -1);
+    });
+  }
+  const prev = document.querySelector('.industry-prev');
+  const next = document.querySelector('.industry-next');
+  if (prev) prev.addEventListener('click', () => jumpIndustry(-1));
+  if (next) next.addEventListener('click', () => jumpIndustry(1));
 
   // Baseline reveal that does not depend on GSAP.
   if (!reduce.matches && 'IntersectionObserver' in window) {
@@ -20,39 +61,6 @@
     document.querySelectorAll('.reveal').forEach(el => io.observe(el));
   }
 
-  // Industry keyboard access; desktop gets scroll-driven pin, mobile keeps native swipe.
-  const stripEl = document.querySelector('.industry-strip');
-  const panels = stripEl ? [...stripEl.querySelectorAll('.industry-panel')] : [];
-  let industryIndex = 0;
-  let industryST = null;
-  let industryDistance = 0;
-
-  const scrollNativeTo = index => {
-    if (!stripEl) return;
-    const panel = panels[Math.max(0, Math.min(panels.length - 1, index))];
-    if (!panel) return;
-    stripEl.scrollTo({
-      left: panel.offsetLeft + panel.offsetWidth / 2 - stripEl.clientWidth / 2,
-      behavior: 'smooth'
-    });
-  };
-
-  if (stripEl) {
-    stripEl.addEventListener('keydown', event => {
-      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
-      event.preventDefault();
-      const direction = event.key === 'ArrowRight' ? 1 : -1;
-      if (industryST) {
-        const total = industryST.end - industryST.start;
-        const target = Math.max(0, Math.min(panels.length - 1, industryIndex + direction));
-        const progress = (target / Math.max(1, panels.length - 1)) * 0.84;
-        window.scrollTo({ top: industryST.start + total * progress, behavior: 'smooth' });
-      } else {
-        scrollNativeTo(industryIndex + direction);
-      }
-    });
-  }
-
   if (!gsap || !ScrollTrigger || reduce.matches) return;
   gsap.registerPlugin(ScrollTrigger);
 
@@ -61,7 +69,6 @@
   mm.add('(min-width: 901px) and (prefers-reduced-motion: no-preference)', () => {
     document.body.classList.add('gsap-ready');
 
-    // Hero: staggered photo collage, then scroll-linked scale/translation.
     gsap.from('.shot', {
       autoAlpha: 0,
       y: 24,
@@ -72,122 +79,106 @@
       delay: .1
     });
 
-    // Camera push into the wordmark: the type stays the subject and keeps
-    // growing beyond the viewport; the collage only drifts underneath.
     gsap.set('.hero-wordmark', { transformOrigin: '42% 38%' });
-    const heroTl = gsap.timeline({
+    if (wheel) gsap.set(wheel, { rotation: 0, transformOrigin: '50% 50%' });
+    if (industryLayer) gsap.set(industryLayer, { clipPath: 'circle(0% at 64% 50%)' });
+
+    const syncIndustry = () => {
+      const rot = wheel ? Number(gsap.getProperty(wheel, 'rotation')) || 0 : 0;
+      if (wheel) wheel.style.setProperty('--wheel-rot', rot + 'deg');
+      setIndustry(Math.round(-rot / 72));
+    };
+
+    // One pinned timeline: wordmark push → circular reveal → wheel rotation.
+    openingTl = gsap.timeline({
       scrollTrigger: {
-        trigger: '.hero', start: 'top top', end: '+=100%', scrub: 1,
-        pin: true, anticipatePin: 1, invalidateOnRefresh: true
-      }
-    });
-    heroTl
-      .to('.hero-wordmark', { scale: 4.4, yPercent: -6, ease: 'none' }, 0)
-      .to('.hero-collage', { scale: 1.07, y: -28, opacity: .55, ease: 'none' }, 0)
-      .to('.hero-bg', { scale: 1.05, ease: 'none' }, 0)
-      .to('.hero-statement, .hero-top, .hero-foot', { opacity: 0, y: -18, ease: 'none', duration: .35 }, 0);
-
-    // Industry: vertical scroll drives horizontal art strip while pinned.
-    const pin = document.querySelector('#industry-pin');
-    const progressBar = document.querySelector('.industry-progress i');
-    const countEl = document.querySelector('.industry-count');
-    const travel = .84;
-    let industryRefreshInit = null;
-
-    if (pin && stripEl && panels.length) {
-      const setCount = index => {
-        if (countEl) countEl.textContent = String(index + 1).padStart(2, '0') + ' / ' + String(panels.length).padStart(2, '0');
-      };
-      const measure = () => {
-        gsap.set(stripEl, { x: 0 });
-        industryDistance = Math.max(0, stripEl.scrollWidth - innerWidth);
-      };
-      const onRefreshInit = () => measure();
-      industryRefreshInit = onRefreshInit;
-      measure();
-
-      industryST = ScrollTrigger.create({
-        trigger: pin,
-        start: 'top top',
-        end: () => '+=' + (industryDistance + innerHeight * .3),
+        trigger: '.opening',
+        start: 'top 66px',
+        end: '+=330%',
+        scrub: 1,
         pin: true,
         anticipatePin: 1,
         invalidateOnRefresh: true,
-        onRefresh: measure,
-        onUpdate: self => {
-          const p = Math.min(1, self.progress / travel);
-          gsap.set(stripEl, { x: -industryDistance * p, force3D: true });
-          if (progressBar) progressBar.style.transform = 'scaleX(' + p + ')';
-          const index = Math.min(panels.length - 1, Math.round(p * (panels.length - 1)));
-          if (index !== industryIndex) {
-            industryIndex = index;
-            setCount(index);
-          }
-        }
+        onUpdate: syncIndustry,
+        onRefresh: syncIndustry
+      }
+    });
+
+    openingTl
+      .to('.hero-wordmark', { scale: 4.4, yPercent: -6, ease: 'none', duration: 1 }, 0)
+      .to('.hero-collage', { scale: 1.07, y: -28, opacity: .55, ease: 'none', duration: 1 }, 0)
+      .to('.hero-bg', { scale: 1.05, ease: 'none', duration: 1 }, 0)
+      .to('.hero-statement, .hero-top, .hero-foot', { opacity: 0, y: -18, ease: 'none', duration: .35 }, 0)
+      .to(industryLayer, { clipPath: 'circle(150% at 50% 50%)', duration: .75, ease: 'power2.inOut' }, .7)
+      .to('.hero', { opacity: 0, duration: .25 }, 1.2)
+      .to('.ind-bg', { opacity: 0, duration: .45 }, 1.15)
+      .to(wheel, { rotation: -72, duration: .4, ease: 'power2.inOut' }, 1.55)
+      .to(wheel, { rotation: -144, duration: .4, ease: 'power2.inOut' }, 2.2)
+      .to(wheel, { rotation: -216, duration: .4, ease: 'power2.inOut' }, 2.85)
+      .to(wheel, { rotation: -288, duration: .4, ease: 'power2.inOut' }, 3.5)
+      .to({}, { duration: .7 }, 3.9);
+
+    openingTl.eventCallback('onUpdate', syncIndustry);
+    openingST = openingTl.scrollTrigger;
+    setIndustry(0);
+    syncIndustry();
+
+    // Portfolio: each project image reveals normally in vertical flow.
+    gsap.utils.toArray('.project-media').forEach(el => {
+      gsap.from(el, {
+        clipPath: 'inset(0 0 100% 0)',
+        y: 34,
+        duration: .8,
+        ease: 'power3.out',
+        scrollTrigger: { trigger: el, start: 'top 82%', once: true }
       });
-
-      ScrollTrigger.addEventListener('refreshInit', onRefreshInit);
-      setCount(0);
-    }
-
-    // Works: sticky product showcase with three stable stages.
-    const wrap = document.querySelector('.works-showcase-wrap');
-    const steps = [...document.querySelectorAll('.works-step')];
-    const frames = [...document.querySelectorAll('.works-frame')];
-    const dots = [...document.querySelectorAll('.works-dots i')];
-    let active = 0;
-
-    const setActive = index => {
-      const i = Math.max(0, Math.min(2, index));
-      if (i === active) return;
-      active = i;
-      steps.forEach((el, j) => el.classList.toggle('is-active', j === i));
-      frames.forEach((el, j) => el.classList.toggle('is-active', j === i));
-      dots.forEach((el, j) => el.classList.toggle('is-active', j === i));
-    };
-
-    if (wrap && steps.length === 3 && frames.length === 3) {
-      ScrollTrigger.create({
-        trigger: wrap,
-        start: 'top 66px',
-        end: 'bottom bottom',
-        onUpdate: self => {
-          const index = Math.min(2, Math.floor(self.progress * 3 * .9999));
-          setActive(index);
-        }
-      });
-    }
-
-    // Value: stepped text and document comparison reveal.
-    gsap.from('.value-head h2', {
-      y: 30, opacity: 0, duration: .7, ease: 'power3.out',
-      scrollTrigger: { trigger: '.value', start: 'top 74%', once: true }
-    });
-    gsap.from('.value-item', {
-      y: 22, opacity: 0, duration: .55, stagger: .08, ease: 'power2.out',
-      scrollTrigger: { trigger: '.value-grid', start: 'top 84%', once: true }
-    });
-    gsap.from('.compare-card', {
-      y: 26, opacity: 0, duration: .6, stagger: .12, ease: 'power2.out',
-      scrollTrigger: { trigger: '.value-compare', start: 'top 84%', once: true }
     });
 
-    // Final: gentle background scale and line-by-line title reveal.
+    // Full-bleed photo bridge.
+    gsap.to('.bridge-bg img', {
+      yPercent: 8,
+      scale: 1.04,
+      ease: 'none',
+      scrollTrigger: { trigger: '.photo-bridge', start: 'top bottom', end: 'bottom top', scrub: true }
+    });
+    gsap.to('.bridge-inner', {
+      y: -90,
+      ease: 'none',
+      scrollTrigger: { trigger: '.photo-bridge', start: 'top bottom', end: 'bottom top', scrub: true }
+    });
+    gsap.from('.bridge-inner h2', {
+      y: 40,
+      opacity: 0,
+      duration: .8,
+      ease: 'power3.out',
+      scrollTrigger: { trigger: '.photo-bridge', start: 'top 70%', once: true }
+    });
+
+    // Final.
     gsap.to('.final-bg img', {
-      scale: 1.08, yPercent: 4, ease: 'none',
+      scale: 1.08,
+      yPercent: 4,
+      ease: 'none',
       scrollTrigger: { trigger: '.final-cta', start: 'top bottom', end: 'bottom top', scrub: true }
     });
     gsap.from('.final-title .line > span', {
-      yPercent: 105, duration: .8, stagger: .1, ease: 'power3.out',
+      yPercent: 105,
+      duration: .8,
+      stagger: .1,
+      ease: 'power3.out',
       scrollTrigger: { trigger: '.final-cta', start: 'top 72%', once: true }
     });
     gsap.from('.final-actions', {
-      y: 16, opacity: 0, duration: .5, ease: 'power2.out',
+      y: 16,
+      opacity: 0,
+      duration: .5,
+      ease: 'power2.out',
       scrollTrigger: { trigger: '.final-cta', start: 'top 58%', once: true }
     });
 
     return () => {
-      if (industryRefreshInit) ScrollTrigger.removeEventListener('refreshInit', industryRefreshInit);
+      openingST = null;
+      openingTl = null;
       document.body.classList.remove('gsap-ready');
     };
   });
