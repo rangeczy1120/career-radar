@@ -41,42 +41,6 @@
     });
   });
 
-  // Image asset loader.
-  // assets/asset-manifest.json is the switchboard: set an entry's status to
-  // "ready" after the real file is placed, and the placeholder is replaced.
-  // Keeping placeholder entries unloaded avoids broken-image/404 noise.
-  (async () => {
-    let ready = new Set();
-    try {
-      const response = await fetch('assets/asset-manifest.json', { cache: 'no-store' });
-      if (response.ok) {
-        const data = await response.json();
-        ready = new Set((data.assets || []).filter(a => a.status === 'ready').map(a => a.path));
-      }
-    } catch {}
-    document.querySelectorAll('[data-src]').forEach(slot => {
-      const src = slot.getAttribute('data-src');
-      if (!src) return;
-      const relative = src.replace(/^assets\//, '');
-      if (!ready.has(relative)) return;
-      const img = document.createElement('img');
-      img.alt = slot.getAttribute('data-alt') || slot.getAttribute('data-label') || 'MOOWORK 图片资产';
-      img.loading = 'lazy';
-      img.decoding = 'async';
-      img.addEventListener('load', () => {
-        slot.classList.add('loaded');
-        img.hidden = false;
-      });
-      img.addEventListener('error', () => {
-        img.remove();
-        slot.classList.remove('loaded');
-      });
-      img.hidden = true;
-      img.src = src;
-      slot.append(img);
-    });
-  })();
-
   // Hotspot toast
   const toast = document.createElement('div');
   toast.setAttribute('role', 'status');
@@ -120,16 +84,7 @@
     document.querySelectorAll('.reveal').forEach(el => el.classList.add('in'));
   }
 
-  // Subtle home parallax (CSS consumes --scroll). No scroll hijacking.
-  if (!reduce.matches) {
-    let ticking = false;
-    const update = () => {
-      document.documentElement.style.setProperty('--scroll', String(Math.min(window.scrollY, 1200)));
-      ticking = false;
-    };
-    window.addEventListener('scroll', () => {
-      if (!ticking) { requestAnimationFrame(update); ticking = true; }
-    }, { passive: true });
-    update();
-  }
+  // Removed the old `--scroll` parallax: its only consumers were the retired
+  // .home-visual layers, while it added a second scroll listener and a style
+  // recalc on every frame.
 })();
