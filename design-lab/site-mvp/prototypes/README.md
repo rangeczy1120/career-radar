@@ -35,6 +35,18 @@ http://127.0.0.1:4173/design-lab/site-mvp/prototypes/
 - 截图：`prototypes-evidence/b-drag-0/1/2.png`
 - 录屏：`recordings/prototype-b.webm`
 
+## 原型 C：Career Island（静帧 + 图层版）
+
+`c-career-island.html`
+
+- 360vh 滚动故事：浮空植物岛 + 标题 → 图层推镜进入苔藓内部 → 五项能力热点 → 白色能力概览面板。
+- 使用真实摄影静帧（苔藓岩石、蕨类、雾林）与前景图层，不冒充实时三维或连续飞入视频。
+- 五个热点（经历库 / 岗位探索 / AI 简历 / 简历管理 / 申请记录）可点击打开玻璃卡片，含真实产品预览与功能入口；支持 Esc 关闭。
+- 面板列出全部五项能力，保证任意功能都有直接访问路径。
+- 素材：`assets/career-island/island.jpg`、`moss.jpg`、`fern.jpg`、`small-rock.jpg`（Unsplash，Robert Mertl / Divyanshu Thapa）；`preview-versions.jpg` / `preview-applications.jpg` 为本项目演示页截图。许可见 `assets/asset-manifest.json`。
+- **素材缺口**：连续飞入视频、透明前景蕨类、完整岛屿底片尚未生成；需要通过高质量图像/视频生成补充后，才能达到原参考的连续镜头质感。本原型不替换原型 B，待用户视觉验收。
+- 验证：1440×900 与 390×844 无横向溢出；热点、弹窗、面板可用；`prefers-reduced-motion` 下隐藏内部图层、保留标题与面板。
+
 ## 2026-12-10 实机复验
 
 - 预览 `http://127.0.0.1:4173/design-lab/site-mvp/prototypes/`（`python3 -m http.server 4173`），1440×900，0 console 错误。

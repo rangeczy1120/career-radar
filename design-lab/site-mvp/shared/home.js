@@ -7,6 +7,11 @@
   const ScrollTrigger = window.ScrollTrigger;
 
   const industryLayer = document.querySelector('.industry-section');
+  const industryEnv = document.querySelector('.ind-env');
+  const industryCarry = document.querySelector('.ind-carry');
+  const industryPrelude = document.querySelector('.ind-prelude');
+  const industryLeft = document.querySelector('.industry-left');
+  const industryWheelStage = document.querySelector('.industry-wheel-stage');
   const wheel = document.querySelector('#industry-wheel');
   const items = [...document.querySelectorAll('.industry-item')];
   const cards = [...document.querySelectorAll('.wheel-card')];
@@ -27,7 +32,7 @@
     if (!industryST) return;
     const target = Math.max(0, Math.min(items.length - 1, currentIndustry + direction));
     if (target === currentIndustry) return;
-    const progress = target / Math.max(1, items.length - 1);
+    const progress = .12 + .73 * (target / Math.max(1, items.length - 1));
     const y = industryST.start + (industryST.end - industryST.start) * progress;
     window.scrollTo({ top: y, behavior: 'smooth' });
   };
@@ -238,7 +243,17 @@
     // Industry: independent short sticky, continuous direct rotation.
     function syncWheel(progress) {
       if (!wheel) return;
-      const rotation = -288 * Math.min(1, progress / .85);
+      const env = Math.min(1, progress / .12);
+      const content = Math.max(0, Math.min(1, (progress - .02) / .10));
+      if (industryEnv) industryEnv.style.opacity = String(1 - env);
+      const preludeOut = Math.min(1, progress / .03);
+      const carryOut = Math.min(1, progress / .06);
+      if (industryCarry) industryCarry.style.opacity = String(1 - carryOut);
+      if (industryPrelude) industryPrelude.style.opacity = String(1 - preludeOut);
+      if (industryLeft) industryLeft.style.opacity = String(content);
+      if (industryWheelStage) industryWheelStage.style.opacity = String(content);
+      const rotP = Math.max(0, Math.min(1, (progress - .12) / .73));
+      const rotation = -288 * rotP;
       gsap.set(wheel, { rotation });
       wheel.style.setProperty('--wheel-rot', rotation + 'deg');
       setIndustry(Math.round(-rotation / 72));
@@ -273,6 +288,18 @@
       .to('.bridge-eyebrow', { y: 0, opacity: 1, duration: .5, ease: 'power2.out' }, 0)
       .to('.bridge-inner .line > span', { yPercent: 0, duration: .95, stagger: .15, ease: 'power3.out' }, .1)
       .to('.bridge-caption', { y: 0, opacity: 1, duration: .5, ease: 'power2.out' }, .7);
+    const bridgeExit = document.querySelector('.bridge-exit');
+    const bridgeInner = document.querySelector('.bridge-inner');
+    ScrollTrigger.create({
+      trigger: '.photo-bridge',
+      start: 'top bottom',
+      end: 'bottom top',
+      onUpdate: self => {
+        const p = self.progress;
+        if (bridgeExit) bridgeExit.style.opacity = String(Math.max(0, Math.min(1, (p - .60) / .12)));
+        if (bridgeInner) bridgeInner.style.opacity = String(1 - Math.max(0, Math.min(1, (p - .64) / .06)));
+      }
+    });
 
     // Works gallery is drag-driven (see below); no scroll-triggered clip reveals.
 

@@ -1,0 +1,403 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Career Island · MOOWORK Prototype C</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../shared/site.css">
+<style>
+  :root{
+    --ci-ink:#10291a; --ci-ink2:#2c4434; --ci-paper:#f6f7f4; --ci-mist:#dfe3e0;
+    --ci-deep:#0b1a12; --ci-lime:#c6f35c; --ci-lime2:#a9dd3a;
+    --ci-glass:rgba(246,248,245,.72);
+    --ci-serif:var(--serif);
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:auto;background:var(--ci-mist)}
+  body{margin:0;background:var(--ci-mist);color:var(--ci-ink);font-family:var(--body);-webkit-font-smoothing:antialiased;overflow-x:hidden}
+  a{color:inherit;text-decoration:none}
+  img{display:block;max-width:100%}
+  button{font:inherit;color:inherit}
+
+  .ci-nav{position:fixed;top:0;left:0;right:0;z-index:50;display:flex;align-items:center;justify-content:space-between;gap:20px;padding:14px 26px;background:rgb(246 247 244 / 88%);backdrop-filter:blur(14px);border-bottom:1px solid rgb(16 41 26 / 12%);font-family:var(--mono);font-size:10.5px;letter-spacing:.1em}
+  .ci-brand{font-family:var(--display);font-weight:850;font-size:19px;letter-spacing:-.04em}
+  .ci-nav span{text-transform:uppercase;color:var(--ci-ink2)}
+  .ci-nav div{display:flex;gap:18px}
+  .ci-nav div a{border-bottom:1px solid rgb(16 41 26 / 24%);padding-bottom:2px}
+
+  .ci-story{position:relative;height:360vh;background:var(--ci-mist)}
+  .ci-stage{position:sticky;top:0;height:100vh;overflow:hidden;background:
+    radial-gradient(1200px 800px at 50% 22%,rgb(255 255 255 / 55%),transparent 65%),
+    linear-gradient(180deg,#e8ece9 0%,#dfe3e0 48%,#d3d9d4 100%)}
+  .ci-sky{position:absolute;inset:0;z-index:0;background:
+    radial-gradient(900px 540px at 72% 18%,rgb(255 255 255 / 55%),transparent 66%),
+    radial-gradient(700px 500px at 20% 80%,rgb(198 243 92 / 8%),transparent 70%)}
+  .ci-fog{position:absolute;z-index:1;inset:-20%;pointer-events:none;background:
+    radial-gradient(40% 30% at 20% 80%,rgb(255 255 255 / 55%),transparent 70%),
+    radial-gradient(35% 25% at 85% 30%,rgb(255 255 255 / 40%),transparent 70%)}
+  .ci-fog-a{animation:ci-drift 18s ease-in-out infinite alternate}
+  .ci-fog-b{opacity:.6;animation:ci-drift2 26s ease-in-out infinite alternate}
+  @keyframes ci-drift{from{transform:translate3d(0,0,0)}to{transform:translate3d(4%,-2%,0)}}
+  @keyframes ci-drift2{from{transform:translate3d(0,0,0)}to{transform:translate3d(-5%,3%,0)}}
+
+  .ci-island{position:absolute;left:50%;top:50%;width:min(64vw,900px);height:min(52vh,540px);z-index:2;transform:translate(-50%,-50%);transform-origin:50% 58%;will-change:transform,opacity}
+  .ci-island-img{position:absolute;inset:0;background:url("../assets/career-island/island.jpg") center 44%/cover;filter:saturate(.9) contrast(1.02) brightness(.95);-webkit-mask-image:radial-gradient(ellipse 66% 64% at 50% 46%,#000 48%,rgb(0 0 0 / .92) 64%,transparent 96%);mask-image:radial-gradient(ellipse 66% 64% at 50% 46%,#000 48%,rgb(0 0 0 / .92) 64%,transparent 96%)}
+  .ci-island::after{content:"";position:absolute;left:8%;right:8%;bottom:-2%;height:30%;z-index:2;background:radial-gradient(ellipse 60% 65% at 50% 30%,rgb(11 26 18 / 38%),transparent 72%);filter:blur(18px);pointer-events:none}
+  .ci-underside{position:absolute;left:20%;right:20%;bottom:-4%;height:20%;z-index:0;background:radial-gradient(ellipse 50% 60% at 50% 0%,rgb(47 58 52 / 55%),rgb(11 26 18 / 0%) 74%);filter:blur(16px)}
+
+  .ci-rock{position:absolute;z-index:3;overflow:hidden;background:url("../assets/career-island/small-rock.jpg") center/cover;border-radius:50%;-webkit-mask-image:radial-gradient(circle at 50% 45%,#000 54%,transparent 76%);mask-image:radial-gradient(circle at 50% 45%,#000 54%,transparent 76%);will-change:transform,opacity}
+  .ci-rock-1{left:9%;top:30%;width:12vw;aspect-ratio:1.18}
+  .ci-rock-2{right:8%;top:40%;width:9vw;aspect-ratio:1.05}
+  .ci-rock .bob{position:absolute;inset:0;background:inherit;border-radius:50%;animation:ci-bob 7s ease-in-out infinite alternate}
+  .ci-rock-1 .bob{animation-duration:6s}
+  .ci-rock-2 .bob{animation-duration:8.5s;animation-delay:-3s}
+  @keyframes ci-bob{from{transform:translateY(-1.2%) rotate(-1.2deg)}to{transform:translateY(1.6%) rotate(1.4deg)}}
+
+  .ci-hero{position:absolute;left:0;right:0;top:23%;z-index:5;display:flex;flex-direction:column;align-items:center;text-align:center;padding:0 24px;pointer-events:none}
+  .ci-chip{display:inline-flex;align-items:center;height:22px;padding:0 9px;border-radius:3px;background:var(--ci-lime);color:var(--ci-ink);font-family:var(--mono);font-size:10.5px;letter-spacing:.16em;text-transform:uppercase}
+  .ci-hero{text-shadow:0 2px 26px rgb(255 255 255 / .5)}
+  .ci-hero h1{max-width:1120px;margin:18px 0 0;font-family:var(--ci-serif);font-weight:600;font-size:clamp(46px,6.4vw,100px);line-height:.96;letter-spacing:-.035em;color:var(--ci-ink);text-shadow:0 2px 34px rgb(255 255 255 / .5),0 1px 2px rgb(255 255 255 / .45)}
+  .ci-line{display:block;overflow:hidden;padding-bottom:.06em;white-space:nowrap}
+  .ci-line > span{display:block;transform:translateY(105%)}
+  .is-ready .ci-line > span{animation:ci-rise 1.1s cubic-bezier(.2,.8,.2,1) forwards}
+  .ci-line:nth-child(2) > span{animation-delay:.12s}
+  @keyframes ci-rise{to{transform:translateY(0)}}
+  .ci-hero .ci-lede{max-width:560px;margin:20px 0 0;color:var(--ci-ink2);font-size:15px;line-height:1.75}
+
+  .ci-fern{position:absolute;z-index:6;bottom:-12%;width:30vw;height:50vh;background:url("../assets/career-island/fern.jpg") center bottom/cover;pointer-events:none;opacity:.78;filter:saturate(.9) brightness(.9);-webkit-mask-image:radial-gradient(ellipse 68% 62% at 50% 58%,#000 26%,rgb(0 0 0 / .8) 52%,transparent 82%);mask-image:radial-gradient(ellipse 68% 62% at 50% 58%,#000 26%,rgb(0 0 0 / .8) 52%,transparent 82%)}
+  .ci-fern-l{left:-11%;transform:rotate(-7deg)}
+  .ci-fern-r{right:-12%;transform:scaleX(-1) rotate(-6deg)}
+
+  .ci-inner{position:absolute;inset:0;z-index:4;opacity:0;visibility:hidden;overflow:hidden;background:#0b1a12}
+  .ci-inner-bg{position:absolute;inset:-4%;background:url("../assets/career-island/moss.jpg") center 58%/cover;filter:brightness(.72) saturate(.9) contrast(1.02);will-change:transform}
+  .ci-inner::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgb(11 26 18 / 45%) 0%,rgb(11 26 18 / 6%) 40%,rgb(11 26 18 / 62%) 100%);pointer-events:none}
+  .ci-inner-copy{position:absolute;left:max(24px,6vw);top:15vh;z-index:2;max-width:560px;color:var(--ci-paper)}
+  .ci-eyebrow{margin:0;font-family:var(--mono);font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--ci-lime2)}
+  .ci-inner-copy h2{margin:16px 0 0;font-family:var(--ci-serif);font-weight:600;font-size:clamp(36px,4.4vw,68px);line-height:1.02;letter-spacing:-.03em;text-shadow:0 2px 30px rgb(10 25 15 / .55)}
+  .ci-inner-copy p:last-child{max-width:400px;margin:18px 0 0;color:rgb(246 247 244 / .8);font-size:15px;line-height:1.7;text-shadow:0 1px 12px rgb(10 25 15 / .6)}
+
+  .ci-hotspots{position:absolute;inset:0;z-index:3}
+  .ci-spot{position:absolute;left:var(--x);top:var(--y);display:flex;align-items:center;gap:9px;padding:0;border:0;background:transparent;cursor:pointer;transform:translate(-50%,-50%);opacity:0;will-change:transform,opacity}
+  .ci-dot{position:relative;width:24px;height:24px;border-radius:50%;background:var(--ci-lime);box-shadow:0 0 0 0 rgb(198 243 92 / 0);display:grid;place-items:center;transition:transform .25s var(--ease)}
+  .ci-dot::before,.ci-dot::after{content:"";position:absolute;background:var(--ci-ink);border-radius:1px}
+  .ci-dot::before{width:10px;height:1.4px}
+  .ci-dot::after{height:10px;width:1.4px}
+  .ci-spot:hover .ci-dot{transform:scale(1.15)}
+  .ci-spot:focus-visible{outline:3px solid #fff;outline-offset:4px;border-radius:6px}
+  .ci-label{padding:6px 9px;border-radius:4px;background:var(--ci-glass);backdrop-filter:blur(8px);font-family:var(--mono);font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--ci-ink);white-space:nowrap}
+  .ci-spot .ci-arrow{font-family:var(--mono);font-size:10px;color:var(--ci-ink);opacity:.6}
+  @keyframes ci-ping{0%{box-shadow:0 0 0 0 rgb(198 243 92 / .45)}70%{box-shadow:0 0 0 14px rgb(198 243 92 / 0)}100%{box-shadow:0 0 0 14px rgb(198 243 92 / 0)}}
+  .ci-spot .ci-dot{animation:ci-ping 2.4s ease-out infinite}
+  .ci-spot:nth-child(2) .ci-dot{animation-delay:.4s}.ci-spot:nth-child(3) .ci-dot{animation-delay:.8s}.ci-spot:nth-child(4) .ci-dot{animation-delay:1.2s}.ci-spot:nth-child(5) .ci-dot{animation-delay:1.6s}
+
+  .ci-hint{position:absolute;right:30px;bottom:32px;z-index:7;font-family:var(--mono);font-size:10.5px;letter-spacing:.16em;color:var(--ci-ink2);transition:opacity .4s}
+  .ci-hint::after{content:"";display:block;width:18px;height:18px;margin:10px 0 0 auto;border:1.3px solid currentColor;border-radius:50%;background:
+    linear-gradient(45deg,transparent 48%,currentColor 48%,currentColor 52%,transparent 52%) center/6px 6px no-repeat}
+  .ci-progress{position:absolute;left:50%;bottom:24px;z-index:7;width:120px;height:2px;transform:translateX(-50%);background:rgb(16 41 26 / .18);border-radius:2px;overflow:hidden}
+  .ci-progress i{display:block;height:100%;background:var(--ci-lime2);transform-origin:left;transform:scaleX(0)}
+
+  .ci-panel{position:relative;z-index:8;margin-top:-24vh;background:var(--ci-paper);border-radius:22px 22px 0 0;padding:72px 34px 84px;box-shadow:0 -30px 60px rgb(16 41 26 / .14)}
+  .ci-panel-head{display:flex;align-items:flex-end;justify-content:space-between;gap:40px;flex-wrap:wrap;max-width:1240px;margin:0 auto}
+  .ci-panel-head h2{max-width:660px;margin:18px 0 0;font-family:var(--ci-serif);font-weight:600;font-size:clamp(34px,3.9vw,58px);line-height:1;letter-spacing:-.04em}
+  .ci-panel-head > p{max-width:380px;margin:0;color:#4a5a4f;font-size:15px;line-height:1.75}
+  .ci-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px;max-width:1240px;margin:48px auto 0}
+  .ci-card{position:relative;display:flex;flex-direction:column;min-height:310px;padding:18px;border-radius:12px;background:#fff;border:1px solid rgb(16 41 26 / 12%);overflow:hidden;transition:transform .5s var(--ease),box-shadow .5s var(--ease)}
+  .ci-card:hover{transform:translateY(-4px);box-shadow:0 24px 44px rgb(16 41 26 / 12%)}
+  .ci-card .ci-card-media{height:120px;margin:-18px -18px 16px;background-size:cover;background-position:left top;border-bottom:1px solid rgb(16 41 26 / 10%)}
+  .ci-card .ci-card-num{font-family:var(--mono);font-size:10px;letter-spacing:.12em;color:#4f6b4a}
+  .ci-card h3{margin:10px 0 0;font-family:var(--display);font-size:21px;letter-spacing:-.03em}
+  .ci-card p{margin:10px 0 0;color:#5d6b60;font-size:12.5px;line-height:1.65}
+  .ci-card .ci-card-link{margin-top:auto;padding-top:16px;font-family:var(--mono);font-size:10px;letter-spacing:.1em;color:#3f5834}
+  .ci-asset-note{max-width:1240px;margin:38px auto 0;padding-top:18px;border-top:1px solid rgb(16 41 26 / 14%);font-family:var(--mono);font-size:10px;line-height:1.7;letter-spacing:.04em;color:#8b978d}
+  .ci-panel-foot{display:flex;justify-content:space-between;gap:20px;max-width:1240px;margin:34px auto 0;font-family:var(--mono);font-size:10px;letter-spacing:.1em;color:#8b978d}
+  .ci-panel-foot a{border-bottom:1px solid rgb(16 41 26 / 30%);padding-bottom:2px;color:#3f5834}
+
+  .ci-modal[hidden]{display:none}
+  .ci-modal{position:fixed;inset:0;z-index:80;display:grid;place-items:center;padding:24px}
+  .ci-modal-backdrop{position:absolute;inset:0;background:rgb(10 25 15 / 46%);backdrop-filter:blur(4px)}
+  .ci-modal-card{position:relative;width:min(560px,100%);max-height:88vh;overflow:auto;background:var(--ci-paper);border-radius:14px;padding:22px;box-shadow:0 40px 80px rgb(10 25 15 / 30%)}
+  .ci-modal-media{aspect-ratio:16/10;border-radius:8px;overflow:hidden;background:#e8ece7;border:1px solid rgb(16 41 26 / 12%)}
+  .ci-modal-media img{width:100%;height:100%;object-fit:cover;object-position:left top}
+  .ci-modal-index{margin:18px 0 0;font-family:var(--mono);font-size:10px;letter-spacing:.12em;color:#4f6b4a}
+  .ci-modal-card h3{margin:8px 0 0;font-family:var(--display);font-size:30px;letter-spacing:-.04em}
+  .ci-modal-card > p:not(.ci-modal-index){margin:12px 0 0;color:#5d6b60;font-size:14px;line-height:1.7}
+  .ci-modal-link{display:inline-block;margin-top:20px;padding-bottom:3px;border-bottom:1px solid #3f5834;font-family:var(--mono);font-size:11px;letter-spacing:.08em;color:#3f5834}
+  .ci-modal-close{position:absolute;right:14px;top:12px;z-index:2;width:32px;height:32px;border:1px solid rgb(16 41 26 / 20%);border-radius:50%;background:rgb(246 247 244 / 90%);cursor:pointer;font-size:18px;line-height:1}
+
+  @media (max-width:900px){
+    .ci-nav{padding:12px 16px}
+    .ci-nav span{display:none}
+    .ci-hero{top:14%}
+    .ci-line{white-space:normal}
+    .ci-hero h1{font-size:clamp(38px,10.5vw,54px);line-height:.98}
+    .ci-hero .ci-lede{max-width:82vw;margin-top:14px;font-size:13px}
+    .ci-island{width:94vw;height:33vh;top:58%}
+    .ci-island-img{background-position:center 48%}
+    .ci-fern{width:40vw;height:32vh;bottom:-8%}
+    .ci-fern-l{left:-16%}.ci-fern-r{right:-16%}
+    .ci-rock-1{width:16vw;top:38%}.ci-rock-2{width:14vw;top:44%}
+    .ci-inner-copy{top:12vh;max-width:82vw}
+    .ci-inner-copy h2{font-size:clamp(32px,9vw,48px)}
+    .ci-spot .ci-label{font-size:9.5px}
+    .ci-panel{margin-top:-14vh;padding:52px 18px 64px;border-radius:18px 18px 0 0}
+    .ci-grid{grid-template-columns:1fr;gap:12px;margin-top:32px}
+    .ci-card{min-height:0}
+    .ci-asset-note{font-size:9px}
+  }
+  @media (prefers-reduced-motion: reduce){
+    .ci-story{height:auto}
+    .ci-stage{position:relative;height:100vh}
+    .ci-hero{opacity:1!important;transform:none!important}
+    .ci-line > span{transform:none!important;animation:none!important}
+    .ci-fog,.ci-rock,.ci-fern{animation:none!important}
+    .ci-inner{display:none}
+    .ci-hint{display:none}
+    .ci-panel{margin-top:-6vh}
+  }
+</style>
+</head>
+<body>
+<nav class="ci-nav">
+  <a class="ci-brand" href="../index.html">MOOWORK</a>
+  <span>Career Island · Prototype C</span>
+  <div><a href="index.html">← 原型索引</a><a href="../index.html">首页 ↗</a></div>
+</nav>
+
+<main>
+  <section class="ci-story" id="ci-story">
+    <div class="ci-stage">
+      <div class="ci-sky" aria-hidden="true"></div>
+      <div class="ci-fog ci-fog-a" aria-hidden="true"></div>
+      <div class="ci-fog ci-fog-b" aria-hidden="true"></div>
+
+      <div class="ci-island" id="ci-island" aria-hidden="true">
+        <div class="ci-underside"></div>
+        <div class="ci-island-img"></div>
+      </div>
+
+      <div class="ci-rock ci-rock-1" aria-hidden="true"><div class="bob"></div></div>
+      <div class="ci-rock ci-rock-2" aria-hidden="true"><div class="bob"></div></div>
+
+      <div class="ci-hero" id="ci-hero">
+        <span class="ci-chip">Career Island</span>
+        <h1><span class="ci-line"><span>让每一段经历，</span></span><span class="ci-line"><span>生长出新的可能。</span></span></h1>
+        <p class="ci-lede">岛屿承载你的职业资产：经历、岗位、简历、版本与申请，一起生长。</p>
+      </div>
+
+      <div class="ci-inner" id="ci-inner">
+        <div class="ci-inner-bg" id="ci-inner-bg"></div>
+        <div class="ci-inner-copy">
+          <p class="ci-eyebrow">INSIDE CAREER ISLAND</p>
+          <h2>每一种能力，<br>都在这里生长。</h2>
+          <p>从真实经历到岗位、简历与申请，五个节点连成一条可回看的成长路径。点击热点查看。</p>
+        </div>
+        <div class="ci-hotspots">
+          <button class="ci-spot" data-feature="experience" style="--x:18%;--y:62%"><span class="ci-dot"></span><span class="ci-label">经历库</span><span class="ci-arrow">↗</span></button>
+          <button class="ci-spot" data-feature="jobs" style="--x:35%;--y:44%"><span class="ci-dot"></span><span class="ci-label">岗位探索</span><span class="ci-arrow">↗</span></button>
+          <button class="ci-spot" data-feature="resume" style="--x:52%;--y:66%"><span class="ci-dot"></span><span class="ci-label">AI 简历</span><span class="ci-arrow">↗</span></button>
+          <button class="ci-spot" data-feature="versions" style="--x:69%;--y:47%"><span class="ci-dot"></span><span class="ci-label">简历管理</span><span class="ci-arrow">↗</span></button>
+          <button class="ci-spot" data-feature="applications" style="--x:83%;--y:64%"><span class="ci-dot"></span><span class="ci-label">申请记录</span><span class="ci-arrow">↗</span></button>
+        </div>
+      </div>
+
+      <div class="ci-fern ci-fern-l" aria-hidden="true"></div>
+      <div class="ci-fern ci-fern-r" aria-hidden="true"></div>
+
+      <div class="ci-hint" id="ci-hint">SCROLL TO ENTER</div>
+      <div class="ci-progress" aria-hidden="true"><i id="ci-bar"></i></div>
+    </div>
+  </section>
+
+  <section class="ci-panel" id="ci-panel">
+    <div class="ci-panel-head">
+      <div>
+        <p class="ci-eyebrow" style="color:#4f6b4a">MOOWORK CAPABILITIES</p>
+        <h2>五类能力，一条成长路径。</h2>
+      </div>
+      <p>不必走完岛上的每一站；你也可以从这里直接进入任一能力。</p>
+    </div>
+    <div class="ci-grid">
+      <a class="ci-card" href="../experience.html">
+        <div class="ci-card-media" style="background-image:url('../assets/work/experience.webp')"></div>
+        <span class="ci-card-num">01 / 05 · 经历库</span>
+        <h3>个人经历库</h3>
+        <p>原始资料、结构化事实与证据关系；确认过的内容才进入匹配与简历。</p>
+        <span class="ci-card-link">打开经历库 ↗</span>
+      </a>
+      <a class="ci-card" href="../jobs.html">
+        <div class="ci-card-media" style="background-image:url('../assets/work/jobs.webp')"></div>
+        <span class="ci-card-num">02 / 05 · 岗位探索</span>
+        <h3>岗位探索</h3>
+        <p>按行业、城市与来源浏览岗位，公共事实与个人匹配分开呈现。</p>
+        <span class="ci-card-link">查看岗位 ↗</span>
+      </a>
+      <a class="ci-card" href="../resume.html">
+        <div class="ci-card-media" style="background-image:url('../assets/work/resume.webp')"></div>
+        <span class="ci-card-num">03 / 05 · AI 简历</span>
+        <h3>AI 简历生成</h3>
+        <p>基于目标岗位与已核验经历生成、编辑、保存独立版本。</p>
+        <span class="ci-card-link">打开 AI 简历 ↗</span>
+      </a>
+      <a class="ci-card" href="../versions.html">
+        <div class="ci-card-media" style="background-image:url('../assets/career-island/preview-versions.jpg')"></div>
+        <span class="ci-card-num">04 / 05 · 简历管理</span>
+        <h3>简历管理</h3>
+        <p>版本快照、对比、复制与导出；历史版本不可变。</p>
+        <span class="ci-card-link">管理版本 ↗</span>
+      </a>
+      <a class="ci-card" href="../applications.html">
+        <div class="ci-card-media" style="background-image:url('../assets/career-island/preview-applications.jpg')"></div>
+        <span class="ci-card-num">05 / 05 · 申请记录</span>
+        <h3>申请记录</h3>
+        <p>申请看板、详情与下一步；真实 Offer 才显示录用。</p>
+        <span class="ci-card-link">查看申请 ↗</span>
+      </a>
+    </div>
+    <p class="ci-asset-note">Prototype C · 当前版本使用真实摄影静帧、前景蕨类与图层推镜。连续飞入视频、透明前景与完整岛屿底片需补充原创素材后再接入首页；此页不替换原型 B。</p>
+    <div class="ci-panel-foot"><a href="index.html">返回原型索引</a><span>Prototype C · 2026-12-10</span></div>
+  </section>
+</main>
+
+<div class="ci-modal" id="ci-modal" hidden>
+  <div class="ci-modal-backdrop" data-close></div>
+  <div class="ci-modal-card" role="dialog" aria-modal="true" aria-labelledby="ci-modal-title">
+    <button class="ci-modal-close" data-close aria-label="关闭">×</button>
+    <div class="ci-modal-media"><img id="ci-modal-img" alt=""></div>
+    <p class="ci-modal-index" id="ci-modal-index"></p>
+    <h3 id="ci-modal-title"></h3>
+    <p id="ci-modal-desc"></p>
+    <a class="ci-modal-link" id="ci-modal-link">打开功能 ↗</a>
+  </div>
+</div>
+
+<script>
+(() => {
+  const features = {
+    experience: { name: '个人经历库', num: '01 / 05', desc: '原始资料、结构化事实与证据关系；确认过的内容才进入匹配与简历。', img: '../assets/work/experience.webp', link: '../experience.html', cta: '打开经历库 ↗' },
+    jobs: { name: '岗位探索', num: '02 / 05', desc: '按行业、城市与来源浏览岗位，公共事实与个人匹配分开呈现。', img: '../assets/work/jobs.webp', link: '../jobs.html', cta: '查看岗位 ↗' },
+    resume: { name: 'AI 简历生成', num: '03 / 05', desc: '基于目标岗位与已核验经历生成、编辑、保存独立版本。', img: '../assets/work/resume.webp', link: '../resume.html', cta: '打开 AI 简历 ↗' },
+    versions: { name: '简历管理', num: '04 / 05', desc: '版本快照、对比、复制与导出；历史版本不可变。', img: '../assets/career-island/preview-versions.jpg', link: '../versions.html', cta: '管理版本 ↗' },
+    applications: { name: '申请记录', num: '05 / 05', desc: '申请看板、详情与下一步；真实 Offer 才显示录用。', img: '../assets/career-island/preview-applications.jpg', link: '../applications.html', cta: '查看申请 ↗' }
+  };
+
+  const story = document.getElementById('ci-story');
+  const island = document.getElementById('ci-island');
+  const hero = document.getElementById('ci-hero');
+  const inner = document.getElementById('ci-inner');
+  const innerBg = document.getElementById('ci-inner-bg');
+  const hint = document.getElementById('ci-hint');
+  const bar = document.getElementById('ci-bar');
+  const spots = [...document.querySelectorAll('.ci-spot')];
+  const rocks = [...document.querySelectorAll('.ci-rock')];
+  const ferns = [...document.querySelectorAll('.ci-fern')];
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+
+  const clamp = v => Math.max(0, Math.min(1, v));
+  const seg = (p, a, b) => clamp((p - a) / (b - a));
+  const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+
+  document.body.classList.add('is-ready');
+
+  let p = 0, sp = 0, last = performance.now(), visible = true;
+  const measure = () => {
+    const rect = story.getBoundingClientRect();
+    p = clamp(-rect.top / Math.max(1, story.offsetHeight - innerHeight));
+  };
+
+  function render() {
+    const intro = seg(sp, .02, .16);
+    hero.style.opacity = String(1 - intro);
+    hero.style.transform = `translate3d(0, ${-intro * 90}px, 0) scale(${1 + intro * .08})`;
+    hero.style.filter = `blur(${intro * 10}px)`;
+
+    const push = ease(seg(sp, .10, .44));
+    island.style.transform = `translate(-50%, calc(-50% - ${push * 9}vh)) scale(${1 + push * .9})`;
+    island.style.opacity = String(1 - seg(sp, .34, .46));
+    island.style.filter = `blur(${seg(sp, .30, .46) * 5}px)`;
+
+    ferns.forEach((f, i) => {
+      f.style.opacity = String(.92 * (1 - seg(sp, .30, .44)));
+      f.style.transform = `translate3d(0, ${-push * 40}px, 0) scale(${1 + push * .12}) ${i ? 'scaleX(-1) rotate(-6deg)' : 'rotate(-7deg)'}`;
+    });
+
+    rocks.forEach((r, i) => {
+      const fp = seg(sp, .04 + i * .02, .20 + i * .02);
+      const fe = fp * fp;
+      const dir = i ? 1 : -.3;
+      r.style.transform = `translate3d(${dir * fp * 70}px, ${(i ? .55 : -.6) * fp * 60}px, 0) scale(${1 + fe * 1.6})`;
+      r.style.filter = `blur(${fe * 5}px)`;
+      r.style.opacity = String(1 - seg(fp, .82, 1));
+    });
+
+    const inAmt = ease(seg(sp, .32, .48));
+    inner.style.opacity = String(inAmt);
+    inner.style.visibility = inAmt > .002 ? 'visible' : 'hidden';
+    innerBg.style.transform = `translate3d(0, ${(1 - inAmt) * 4 - seg(sp, .48, 1) * 3}%, 0) scale(${1.1 - inAmt * .06})`;
+
+    spots.forEach((spot, i) => {
+      const k = ease(seg(sp, .44 + i * .022, .52 + i * .022));
+      spot.style.opacity = String(k);
+      spot.style.transform = `translate(-50%,-50%) scale(${.7 + k * .3})`;
+    });
+
+    hint.style.opacity = String(1 - seg(sp, .03, .1));
+    bar.style.transform = `scaleX(${sp})`;
+  }
+
+  function tick(now) {
+    const dt = Math.min(64, now - last); last = now;
+    measure();
+    sp += (p - sp) * (1 - Math.pow(.86, dt / 16.7));
+    if (Math.abs(p - sp) < .0002) sp = p;
+    if (visible) render();
+    requestAnimationFrame(tick);
+  }
+
+  if ('IntersectionObserver' in window) {
+    new IntersectionObserver(entries => { visible = entries[0].isIntersecting; }, { rootMargin: '10% 0px' }).observe(story);
+  }
+  requestAnimationFrame(tick);
+
+  const modal = document.getElementById('ci-modal');
+  const mImg = document.getElementById('ci-modal-img');
+  const mIndex = document.getElementById('ci-modal-index');
+  const mTitle = document.getElementById('ci-modal-title');
+  const mDesc = document.getElementById('ci-modal-desc');
+  const mLink = document.getElementById('ci-modal-link');
+  let lastFocus = null;
+
+  function openFeature(key) {
+    const f = features[key]; if (!f) return;
+    lastFocus = document.activeElement;
+    mImg.src = f.img; mImg.alt = f.name + '预览';
+    mIndex.textContent = f.num;
+    mTitle.textContent = f.name;
+    mDesc.textContent = f.desc;
+    mLink.href = f.link; mLink.textContent = f.cta;
+    modal.hidden = false;
+    document.body.style.overflow = 'hidden';
+    modal.querySelector('.ci-modal-close').focus();
+  }
+  function closeFeature() {
+    modal.hidden = true;
+    document.body.style.overflow = '';
+    if (lastFocus) lastFocus.focus();
+  }
+  spots.forEach(spot => spot.addEventListener('click', () => openFeature(spot.dataset.feature)));
+  modal.querySelectorAll('[data-close]').forEach(el => el.addEventListener('click', closeFeature));
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && !modal.hidden) closeFeature();
+  });
+
+  if (reduce.matches) {
+    inner.style.display = 'none';
+    hint.style.display = 'none';
+    island.style.transform = 'translate(-50%,-50%)';
+    island.style.opacity = '1';
+  }
+})();
+</script>
+</body>
+</html>

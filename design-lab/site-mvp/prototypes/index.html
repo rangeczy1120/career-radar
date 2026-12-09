@@ -11,7 +11,7 @@ main{max-width:900px;margin:0 auto;padding:12vh 28px}
 p.label{margin:0 0 18px;font:10px/1.4 ui-monospace,Menlo,monospace;letter-spacing:.12em;color:#506B42}
 h1{margin:0;font-family:"Songti SC","Noto Serif SC",Georgia,serif;font-weight:600;font-size:clamp(44px,7vw,82px);line-height:1.04}
 p.lede{max-width:560px;margin:20px 0 0;color:#5D6B60;font-size:15px;line-height:1.8}
-.cards{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:46px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:18px;margin-top:46px}
 a.card{display:block;padding:24px;border:1px solid rgb(80 107 66 / 28%);text-decoration:none;color:#14352A;background:rgb(255 255 255 / 34%)}
 a.card span{display:block;font:10px/1.4 ui-monospace,Menlo,monospace;letter-spacing:.08em;color:#506B42;margin-bottom:12px}
 a.card h2{margin:0;font-family:"Bricolage Grotesque","PingFang SC",sans-serif;font-size:26px;letter-spacing:-.03em}
@@ -22,11 +22,12 @@ a.card p{margin:10px 0 0;color:#5D6B60;font-size:13px;line-height:1.7}
 <body>
 <main>
 <p class="label">MOOWORK / MOTION PROTOTYPES · 2026-12-10</p>
-<h1>两个独立动态原型。</h1>
-<p class="lede">本轮不修改完整首页。原型 A 只验证首屏字体连续放大与下一场景承接；原型 B 只验证三件大幅产品作品的连续展陈。</p>
+<h1>三个独立动态原型。</h1>
+<p class="lede">原型 A 验证首屏连续推进；原型 B 验证三件作品的拖拽画廊；原型 C 验证 Career Island 植物岛与五项能力热点。C 暂不替换 B，静帧+图层版待视觉验收。</p>
 <div class="cards">
 <a class="card" href="a-camera.html"><span>PROTOTYPE A</span><h2>连续镜头推进</h2><p>MOO / WORK 连续放大、辅助文字提前退出、摄影差速、下一场景从共享金融摄影承接。</p></a>
 <a class="card" href="b-portfolio.html"><span>PROTOTYPE B</span><h2>可拖拽作品集</h2><p>三件大幅产品画面、相邻作品露出、按住拖动/惯性滑动、DRAG 光标与简洁信息栏。</p></a>
+<a class="card" href="c-career-island.html"><span>PROTOTYPE C</span><h2>Career Island 植物岛</h2><p>浮空植物岛、五项能力热点与能力概览面板；当前使用真实摄影静帧与图层推镜，连续飞入视频待补素材。</p></a>
 </div>
 </main>
 </body>

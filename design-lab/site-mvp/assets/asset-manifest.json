@@ -132,6 +132,56 @@
       "photographer": "Yunus Tuğ",
       "license": "Pexels License",
       "note": "第四页长幅摄影桥段；连续书架与纵向空间"
+    },
+    {
+      "file": "career-island/island.jpg",
+      "title": "Misty Mossy Rock and Forest",
+      "source": "Unsplash",
+      "sourceUrl": "https://unsplash.com/photos/mossy-rock-in-misty-autumn-forest-oSONrDn_sgI",
+      "photographer": "Robert Mertl",
+      "license": "Unsplash License",
+      "note": "Career Island 原型 C 浮空岛静帧；仅原型使用，不代表最终素材"
+    },
+    {
+      "file": "career-island/moss.jpg",
+      "title": "Mossy Rock Surface",
+      "source": "Unsplash",
+      "sourceUrl": "https://unsplash.com/photos/mossy-rock-in-misty-autumn-forest-oSONrDn_sgI",
+      "photographer": "Robert Mertl",
+      "license": "Unsplash License",
+      "note": "Career Island 内部苔藓地面裁切"
+    },
+    {
+      "file": "career-island/fern.jpg",
+      "title": "Fern Frond in Dark Forest",
+      "source": "Unsplash",
+      "sourceUrl": "https://unsplash.com/photos/vHl63wiSSnk",
+      "photographer": "Divyanshu Thapa",
+      "license": "Unsplash License",
+      "note": "Career Island 前景蕨类图层；静帧版，最终需透明前景素材"
+    },
+    {
+      "file": "career-island/small-rock.jpg",
+      "title": "Small Mossy Rock",
+      "source": "Unsplash",
+      "sourceUrl": "https://unsplash.com/photos/mossy-rock-in-misty-autumn-forest-oSONrDn_sgI",
+      "photographer": "Robert Mertl",
+      "license": "Unsplash License",
+      "note": "Career Island 小浮石裁切"
+    },
+    {
+      "file": "career-island/preview-versions.jpg",
+      "title": "简历管理界面预览",
+      "source": "本项目 versions.html 截图",
+      "license": "项目自有",
+      "note": "示例数据"
+    },
+    {
+      "file": "career-island/preview-applications.jpg",
+      "title": "申请记录界面预览",
+      "source": "本项目 applications.html 截图",
+      "license": "项目自有",
+      "note": "示例数据"
     }
   ],
   "notes": [
@@ -140,6 +190,7 @@
     "产品截图中的姓名、学校、岗位与状态均为演示数据；正式页面读取账号真实资料。",
     "不复制参考站图片、专有字体或品牌素材。",
     "更换图片后需复测遮罩揭示、视差、移动端与减少动态模式。",
-    "2026-12-10 新增 Unsplash/Pexels 摄影：仅作氛围与空间示例，不含企业 Logo；正式上线前复核团队第三方素材政策。"
+    "2026-12-10 新增 Unsplash/Pexels 摄影：仅作氛围与空间示例，不含企业 Logo；正式上线前复核团队第三方素材政策。",
+    "Career Island 原型 C 仅用于视觉验证；连续飞入视频、透明前景与完整岛屿底片未生成，需补充原创素材后再接入首页。"
   ]
 }
