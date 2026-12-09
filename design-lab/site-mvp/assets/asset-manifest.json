@@ -1,15 +1,22 @@
 {
-  "schemaVersion": "0.5",
-  "project": "MOOWORK editorial industry / professional workspaces",
-  "direction": "professional 2D editorial + industry photography + product UI, no low-quality placeholders",
+  "schemaVersion": "0.6",
+  "project": "MOOWORK refined editorial photography / professional workspaces",
+  "direction": "low-saturation warm grey-green career photography, unified product UI, scroll-driven editorial motion",
   "updatedAt": "2026-12-09",
   "source": "StockSnap.io CC0 photography and screenshots of this project's demo pages",
   "assets": [
     {
       "file": "industry/finance.webp",
-      "title": "Stock Market",
+      "title": "Glass Building",
       "source": "StockSnap.io",
-      "sourceId": "MEDIALY3UV",
+      "sourceId": "FWYEF6UNGZ",
+      "license": "CC0"
+    },
+    {
+      "file": "industry/office.webp",
+      "title": "Home Office",
+      "source": "StockSnap.io",
+      "sourceId": "D3OTBIDS9X",
       "license": "CC0"
     },
     {
@@ -67,9 +74,29 @@
       "source": "本项目 resume.html 截图",
       "license": "项目自有",
       "note": "示例姓名与学校，非真实简历"
+    },
+    {
+      "file": "home/final-road.webp",
+      "title": "Rural Road",
+      "source": "StockSnap.io",
+      "sourceId": "DVPLJN9UMB",
+      "license": "CC0"
+    },
+    {
+      "file": "home/grain.png",
+      "title": "纸张颗粒纹理",
+      "source": "本项目生成",
+      "license": "项目自有"
+    },
+    {
+      "file": "home/leaf-shadow.png",
+      "title": "抽象植物投影",
+      "source": "本项目生成",
+      "license": "项目自有"
     }
   ],
   "notes": [
+    "摄影素材统一做低饱和暖灰绿调色与柔和提亮，保留各自内容但降低色温/饱和度差异。",
     "行业图片仅作行业认知与职业方向示例，不使用企业 Logo，不暗示合作、授权推荐或当前招聘关系。",
     "产品截图中的姓名、学校、岗位与状态均为演示数据；正式页面读取账号真实资料。",
     "不复制参考站图片、专有字体或品牌素材。",
