@@ -89,12 +89,12 @@ body{margin:0;background:#F2EFE6;color:#14352A;font-family:"PingFang SC","Hiragi
 <script>
 gsap.registerPlugin(ScrollTrigger);
 const tl = gsap.timeline({
-  scrollTrigger: { trigger: '.stage', start: 'top top', end: 'bottom bottom', scrub: true }
+  scrollTrigger: { trigger: '.stage', start: 'top top', end: 'bottom bottom', scrub: .2 }
 });
 tl.to('.hero-wordmark', { scale: 2.6, yPercent: -4, ease: 'none' }, 0)
   .to('.hero-photos', { yPercent: -6, ease: 'none' }, 0)
   .to('.hero-statement, .eyebrow', { y: -30, opacity: 0, ease: 'none', duration: .22 }, 0)
-  .fromTo('.next-scene', { yPercent: 100 }, { yPercent: 0, ease: 'power2.inOut', duration: .46 }, .52)
+  .fromTo('.next-scene', { yPercent: 100 }, { yPercent: 0, ease: 'power1.inOut', duration: .46 }, .52)
   .fromTo('.next-copy', { y: 24, opacity: 0 }, { y: 0, opacity: 1, ease: 'power2.out', duration: .2 }, .76);
 </script>
 </body>

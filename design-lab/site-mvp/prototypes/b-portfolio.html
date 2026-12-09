@@ -25,7 +25,7 @@ body{margin:0;background:#F2EFE6;color:#14352A;font-family:"PingFang SC","Hiragi
 .drag-track{display:flex;gap:3vw;width:max-content;padding:0 max(24px,7vw);will-change:transform;transform:translate3d(0,0,0)}
 .work-card{flex:0 0 min(68vw,1040px);min-width:0}
 .work-frame{position:relative;width:100%;aspect-ratio:16/10;overflow:hidden;background:#d9d8cf;border:1px solid rgb(80 107 66 / 24%);box-shadow:0 26px 58px rgb(31 48 41 / 14%)}
-.work-frame img{width:112%;height:100%;object-fit:cover;object-position:left top;display:block;will-change:transform;transform:translate3d(0,0,0)}
+.work-frame img{width:112%;height:100%;object-fit:cover;object-position:left top;display:block;will-change:transform;transform:translate3d(0,0,0);pointer-events:none;-webkit-user-drag:none;user-select:none}
 .work-card.row-2 .work-frame{background:#0B2426;border-color:rgb(242 239 230 / 24%);box-shadow:0 30px 64px rgb(0 0 0 / 34%)}
 .work-bar{display:grid;grid-template-columns:54px minmax(0,.8fr) minmax(0,1.2fr) auto;gap:20px;align-items:start;margin-top:20px;padding-top:15px;border-top:1px solid rgb(80 107 66 / 26%)}
 .work-card.row-2 .work-bar{border-top-color:rgb(242 239 230 / 24%)}
@@ -38,7 +38,7 @@ body{margin:0;background:#F2EFE6;color:#14352A;font-family:"PingFang SC","Hiragi
 .work-link{color:#506B42;font-size:12px;text-decoration:none;border-bottom:1px solid rgb(80 107 66 / 38%);padding-bottom:3px;white-space:nowrap}
 .work-card.row-2 .work-link{color:#F2EFE6;border-color:rgb(242 239 230 / 38%)}
 .drag-chip{position:fixed;left:0;top:0;z-index:35;pointer-events:none;padding:7px 12px;background:#D5F35B;color:#14352A;font:10px/1 ui-monospace,Menlo,monospace;letter-spacing:.1em;border-radius:999px;transform:translate(-50%,-50%) scale(.9);opacity:0;transition:opacity .15s ease,transform .15s ease}
-.drag-gallery:hover .drag-chip,.drag-gallery.dragging .drag-chip{opacity:1;transform:translate(-50%,-50%) scale(1)}
+.drag-gallery.dragging .drag-chip{opacity:1;transform:translate(-50%,-50%) scale(1)}
 .b-outro{min-height:42vh;display:grid;place-items:center;padding:60px 24px;border-top:1px solid rgb(80 107 66 / 16%);color:#506B42;font:11px/1.4 ui-monospace,Menlo,monospace;letter-spacing:.08em;text-align:center}
 @media (max-width:720px){
   .work-card{flex-basis:86vw}
@@ -61,15 +61,15 @@ body{margin:0;background:#F2EFE6;color:#14352A;font-family:"PingFang SC","Hiragi
     <div class="drag-gallery" id="gallery">
       <div class="drag-track" id="track">
         <article class="work-card" data-index="0">
-          <div class="work-frame"><img src="../assets/work/experience.webp" alt="个人经历库界面"></div>
+          <div class="work-frame"><img draggable="false" src="../assets/work/experience.webp" alt="个人经历库界面"></div>
           <div class="work-bar"><span class="work-index">01 / 03</span><div class="work-title"><h2>个人经历库</h2></div><div class="work-desk"><p>原始资料、结构化事实与证据关系。</p></div><a class="work-link" href="../experience.html">打开经历库 ↗</a></div>
         </article>
         <article class="work-card row-2" data-index="1">
-          <div class="work-frame"><img src="../assets/work/jobs.webp" alt="岗位探索界面"></div>
+          <div class="work-frame"><img draggable="false" src="../assets/work/jobs.webp" alt="岗位探索界面"></div>
           <div class="work-bar"><span class="work-index">02 / 03</span><div class="work-title"><h2>岗位探索</h2></div><div class="work-desk"><p>行业、岗位、资格、来源与匹配依据。</p></div><a class="work-link" href="../jobs.html">查看岗位 ↗</a></div>
         </article>
         <article class="work-card" data-index="2">
-          <div class="work-frame"><img src="../assets/work/resume.webp" alt="AI 简历生成界面"></div>
+          <div class="work-frame"><img draggable="false" src="../assets/work/resume.webp" alt="AI 简历生成界面"></div>
           <div class="work-bar"><span class="work-index">03 / 03</span><div class="work-title"><h2>AI 简历生成</h2></div><div class="work-desk"><p>目标岗位、真实经历与完整简历文档。</p></div><a class="work-link" href="../resume.html">打开 AI 简历 ↗</a></div>
         </article>
       </div>
@@ -84,7 +84,7 @@ body{margin:0;background:#F2EFE6;color:#14352A;font-family:"PingFang SC","Hiragi
   const track = document.getElementById('track');
   const cards = [...track.querySelectorAll('.work-card')];
   const chip = document.getElementById('chip');
-  let x = 0, startX = 0, startTrack = 0, dragging = false, moved = 0, lastX = 0, lastT = 0, velocity = 0, raf = 0;
+  let x = 0, startX = 0, startTrack = 0, pressed = false, dragging = false, moved = 0, lastX = 0, lastT = 0, velocity = 0, raf = 0;
   const maxX = () => Math.min(0, -(track.scrollWidth - gallery.clientWidth));
   const clamp = v => Math.max(maxX(), Math.min(0, v));
   const render = () => {
@@ -101,26 +101,35 @@ body{margin:0;background:#F2EFE6;color:#14352A;font-family:"PingFang SC","Hiragi
     render();
     if (Math.abs(velocity) > .1) raf = requestAnimationFrame(momentum); else raf = 0;
   };
+  const placeChip = e => { chip.style.left = e.clientX + 'px'; chip.style.top = e.clientY + 'px'; };
+  gallery.addEventListener('dragstart', e => e.preventDefault());
   gallery.addEventListener('pointerdown', e => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
-    dragging = true; moved = 0; startX = lastX = e.clientX; startTrack = x; lastT = performance.now(); velocity = 0;
-    gallery.classList.add('dragging'); gallery.setPointerCapture?.(e.pointerId); stop();
+    pressed = true; dragging = false; moved = 0; startX = lastX = e.clientX; startTrack = x; lastT = performance.now(); velocity = 0;
+    placeChip(e); gallery.setPointerCapture?.(e.pointerId); stop();
   });
   gallery.addEventListener('pointermove', e => {
-    chip.style.left = e.clientX + 'px'; chip.style.top = e.clientY + 'px';
-    if (!dragging) return;
-    const now = performance.now();
+    if (!pressed) return;
     const dx = e.clientX - startX;
+    if (!dragging) {
+      if (Math.abs(dx) < 5) return;
+      dragging = true; gallery.classList.add('dragging');
+    }
+    const now = performance.now();
     moved = Math.max(moved, Math.abs(dx));
     x = clamp(startTrack + dx);
     velocity = (e.clientX - lastX) / Math.max(1, now - lastT) * 16;
     lastX = e.clientX; lastT = now;
-    render();
+    placeChip(e); render();
   });
   const end = () => {
-    if (!dragging) return;
-    dragging = false; gallery.classList.remove('dragging');
-    if (Math.abs(velocity) > .5) momentum();
+    if (!pressed) return;
+    pressed = false;
+    if (dragging) {
+      dragging = false;
+      gallery.classList.remove('dragging');
+      if (Math.abs(velocity) > .5) momentum();
+    }
   };
   gallery.addEventListener('pointerenter', e => { chip.style.left = e.clientX + 'px'; chip.style.top = e.clientY + 'px'; });
   gallery.addEventListener('pointerup', end);
