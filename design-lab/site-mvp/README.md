@@ -75,6 +75,8 @@ http://127.0.0.1:4173/design-lab/site-mvp/
 - [结尾](preview/home-final.png)
 - [移动端](preview/home-mobile.png)
 
+更完整的静态前后对比与参考站审计见桌面 `MOOWORK_开发交接/audit/`、`reference-audit/`、`DESIGN_AUDIT_2026-12-09.md`。
+
 ## 文件
 
 | 文件 | 作用 |
@@ -82,7 +84,7 @@ http://127.0.0.1:4173/design-lab/site-mvp/
 | `index.html` | 首页五章；GSAP CDN 引用 |
 | `experience.html` | 经历库列表+详情 |
 | `jobs.html` | 岗位探索 |
-| `resume.html` | AI 简历双栏编辑桌 |
+| `resume.html` | AI 简历三栏工作台 |
 | `versions.html` | 简历管理 |
 | `applications.html` | 申请看板+详情 |
 | `shared/site.css` | 六页公共导航/组件/工作台样式 |
@@ -90,7 +92,7 @@ http://127.0.0.1:4173/design-lab/site-mvp/
 | `shared/home.css` | 首页布局、行业展陈、Sticky 产品展示、价值区、结尾 |
 | `shared/home.js` | GSAP ScrollTrigger、行业滚动/键盘、产品阶段切换 |
 | `assets/industry/*.webp` | 行业摄影与首屏办公图 |
-| `assets/work/*.webp` | 三张产品界面 demo 截图 |
+| `assets/work/*.webp` | 三张产品界面 demo 截图 + 局部细节裁切 |
 | `assets/home/*` | 结尾道路图、纸张颗粒、植物投影 |
 | `assets/asset-manifest.json` | 素材来源、许可与说明 |
 | `ASSET_REQUIREMENTS.md` | 素材来源、可选首屏图与边界 |
