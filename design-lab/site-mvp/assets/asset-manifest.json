@@ -1,13 +1,78 @@
 {
-  "schemaVersion": "0.4",
-  "project": "MOOWORK editorial natural archive",
-  "direction": "professional 2D editorial; no low-quality placeholders",
+  "schemaVersion": "0.5",
+  "project": "MOOWORK editorial industry / professional workspaces",
+  "direction": "professional 2D editorial + industry photography + product UI, no low-quality placeholders",
   "updatedAt": "2026-12-09",
-  "source": "original HTML/CSS compositions; no third-party images or commercial fonts",
-  "assets": [],
+  "source": "StockSnap.io CC0 photography and screenshots of this project's demo pages",
+  "assets": [
+    {
+      "file": "industry/finance.webp",
+      "title": "Stock Market",
+      "source": "StockSnap.io",
+      "sourceId": "MEDIALY3UV",
+      "license": "CC0"
+    },
+    {
+      "file": "industry/technology.webp",
+      "title": "Circuit Chip",
+      "source": "StockSnap.io",
+      "sourceId": "JVXOVVIZYP",
+      "license": "CC0"
+    },
+    {
+      "file": "industry/internet.webp",
+      "title": "Code Coding",
+      "source": "StockSnap.io",
+      "sourceId": "FSPLFPQBCZ",
+      "license": "CC0"
+    },
+    {
+      "file": "industry/consumer.webp",
+      "title": "Coffee Beans",
+      "source": "StockSnap.io",
+      "sourceId": "X2JNLNHCT9",
+      "license": "CC0"
+    },
+    {
+      "file": "industry/consulting.webp",
+      "title": "Team Meeting",
+      "source": "StockSnap.io",
+      "sourceId": "JBW2PXDOL6",
+      "license": "CC0"
+    },
+    {
+      "file": "industry/nature.webp",
+      "title": "Orchard Tree",
+      "source": "StockSnap.io",
+      "sourceId": "EAH4WZ6XDN",
+      "license": "CC0"
+    },
+    {
+      "file": "work/experience.webp",
+      "title": "经历库界面演示",
+      "source": "本项目 experience.html 截图",
+      "license": "项目自有",
+      "note": "示例数据"
+    },
+    {
+      "file": "work/jobs.webp",
+      "title": "岗位探索界面演示",
+      "source": "本项目 jobs.html 截图",
+      "license": "项目自有",
+      "note": "示例数据"
+    },
+    {
+      "file": "work/resume.webp",
+      "title": "AI 简历编辑器演示",
+      "source": "本项目 resume.html 截图",
+      "license": "项目自有",
+      "note": "示例姓名与学校，非真实简历"
+    }
+  ],
   "notes": [
-    "首页当前不依赖外部图片：使用排版、纸面封面与真实内容结构。",
-    "如后续提供高质量首屏插画，可按 3200×1800、左侧 45% 留字安全区的规格接入；未提供前不使用低质量占位图。",
-    "其余页面不要求图片占位；以列表、详情、表单和真实状态建立视觉品质。"
+    "行业图片仅作行业认知与职业方向示例，不使用企业 Logo，不暗示合作、授权推荐或当前招聘关系。",
+    "产品截图中的姓名、学校、岗位与状态均为演示数据；正式页面读取账号真实资料。",
+    "不复制参考站图片、专有字体或品牌素材。",
+    "更换图片后需复测遮罩揭示、视差、移动端与减少动态模式。"
   ]
 }
