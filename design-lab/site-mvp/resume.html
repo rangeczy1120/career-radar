@@ -4,125 +4,80 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
-<title>生成简历 · MOOWORK</title>
+<title>AI 简历 · MOOWORK</title>
 <link rel="stylesheet" href="shared/site.css">
 </head>
 <body>
 <a class="skip" href="#main">跳到主要内容</a>
 <header class="site-header">
   <div class="shell header-inner">
-    <a class="site-brand" href="index.html"><span class="mark" aria-hidden="true">M</span><span>MOOWORK <small>艺术与 AI 求职工作台</small></span></a>
-    <nav class="site-nav" aria-label="站点导航">
-      <a href="index.html">我的果园</a>
-      <a href="experience.html">我的经历</a>
-      <a href="jobs.html">探索岗位</a>
-      <a href="resume.html">生成简历</a>
-      <a href="versions.html">简历版本</a>
+    <a class="site-brand" href="index.html" aria-label="MOOWORK 首页"><span class="brand-word">MOOWORK</span><span class="brand-cn">哞工</span></a>
+    <nav class="site-nav" aria-label="主导航">
+      <a href="index.html">首页</a>
+      <a href="experience.html">经历库</a>
+      <a href="jobs.html">岗位探索</a>
+      <a href="resume.html">AI 简历</a>
+      <a href="versions.html">简历管理</a>
       <a href="applications.html">申请记录</a>
     </nav>
   </div>
 </header>
 
 <main id="main" class="shell page">
-  <p class="eyebrow">03 / RESUME BUILDER</p>
-  <h1 class="display">生成简历</h1>
-  <p class="lede">植物总览 → 逐项配置 → AI 三栏工作台。植物图只作视觉入口；配置、生成、编辑、版本与导出仍按真实业务规则执行。</p>
+  <h1 class="display">AI 简历生成</h1>
+  <p class="lede">选择目标岗位与已确认经历，生成可编辑的投递简历。右侧预览持续可见；AI 建议必须由你接受后才写入正文。</p>
 
-  <div data-tabs style="margin-top:22px">
-    <div class="tabs" role="tablist" aria-label="简历生成阶段">
-      <button role="tab" aria-selected="true" aria-controls="panel-overview" id="tab-overview">植物总览</button>
-      <button role="tab" aria-selected="false" aria-controls="panel-config" id="tab-config">逐项配置</button>
-      <button role="tab" aria-selected="false" aria-controls="panel-workbench" id="tab-workbench">AI 三栏工作台</button>
-    </div>
+  <div class="resume-desk">
+    <section class="editor-controls" aria-label="简历配置">
+      <div class="editor-block">
+        <h3>目标岗位</h3>
+        <select class="select" aria-label="目标岗位"><option>AI 产品实习生 · 示例科技</option><option>数据分析实习生 · 示例金融</option></select>
+        <p class="small muted" style="margin:8px 0 0">已携带岗位 JD 与来源状态；更换岗位后可重新匹配。</p>
+      </div>
 
-    <section class="tab-panel" id="panel-overview" role="tabpanel" aria-labelledby="tab-overview">
-      <div class="plant-layout">
-        <div class="plant-stage reveal" aria-label="简历植物标本占位">
-          <div class="asset-slot" data-src="assets/plant-specimen/plant-specimen.webp" data-alt="简历生命树植物标本插画" data-label="简历植物">
-            <span class="slot-label"><strong>简历生命树标本</strong></span>
-          </div>
-          <button class="hotspot" type="button" data-label="花朵 = 岗位/JD" data-info="点击选择目标岗位或录入 JD；来源未知时标待核。" style="left:46%;top:20%">1</button>
-          <button class="hotspot" type="button" data-label="枝叶 = 经历技能" data-info="选择已确认的事实与技能；未确认内容只进入补充提示。" style="left:68%;top:44%">2</button>
-          <button class="hotspot" type="button" data-label="主茎 = 结构与定位" data-info="配置简历结构与定位；不把动画播放当作完成。" style="left:42%;top:54%">3</button>
-          <button class="hotspot" type="button" data-label="根系 = 事实库" data-info="根系对应统一经历事实库；不新建第二套基础数据。" style="left:36%;top:82%">4</button>
+      <div class="editor-block">
+        <h3>选择经历</h3>
+        <div class="check-list">
+          <label><input type="checkbox" checked> AI Agent 项目经历 <span class="chip ok">已核对</span></label>
+          <label><input type="checkbox" checked> 数据分析实习 <span class="chip warn">待确认</span></label>
+          <label><input type="checkbox"> 校园组织 <span class="chip">本人确认</span></label>
+          <label><input type="checkbox"> 竞赛获奖 <span class="chip err">证据待补</span></label>
         </div>
-        <div class="stack">
-          <div class="panel reveal">
-            <div class="row" style="justify-content:space-between"><h3>配置清单</h3><span class="chip warn">2 项待确认</span></div>
-            <div class="fact-row"><span>目标岗位 / JD</span><span class="chip ok">已选择</span></div>
-            <div class="fact-row"><span>可用确认素材</span><span class="chip ok">6 条</span></div>
-            <div class="fact-row"><span>基础资料</span><span class="chip warn">待核对</span></div>
-            <div class="fact-row"><span>模板 / 结构</span><span class="chip ok">已选择</span></div>
-            <div class="row" style="margin-top:14px"><button class="btn" type="button" data-toast="演示：配置保存后进入三栏工作台。">继续配置</button><button class="btn secondary" type="button" data-toast="演示：生成前会检查必要配置。">检查并生成</button></div>
-          </div>
-          <div class="note">植物部位可点击，但必须同时提供普通文字清单；不要求用户先探索场景。所有配置可自由切换、自动保存并显示完成状态。</div>
-        </div>
+        <p class="small muted" style="margin:8px 0 0">待确认或证据不足的内容不会作为已具备能力写入简历。</p>
+      </div>
+
+      <div class="editor-block">
+        <h3>AI 建议</h3>
+        <div class="ai-note"><strong>排序</strong><br>把 AI Agent 项目放在第一条，突出岗位关键词与交付结果。</div>
+        <div class="ai-note"><strong>依据</strong><br>事实 #F-102 · 证据已核对 · 原文定位可打开。</div>
+        <div class="ai-note"><strong>缺口</strong><br>缺少正式产品实习；建议补充可复核的课程或项目产出。</div>
+        <div class="row"><button class="btn sm" type="button" data-toast="演示：接受后才写入正文。">接受</button><button class="btn sm secondary" type="button" data-toast="演示：拒绝保留原文。">拒绝</button><button class="btn sm ghost" type="button" data-toast="演示：撤销上一次修改。">撤销</button></div>
+      </div>
+
+      <div class="editor-block">
+        <h3>输出</h3>
+        <div class="row"><button class="btn sm" type="button" data-toast="演示：保存为独立版本。">保存版本</button><button class="btn sm secondary" type="button" data-toast="演示：导出 Word。">导出 Word</button></div>
+        <p class="small muted" style="margin:8px 0 0">生成前冻结岗位、资料、事实与模板输入；导出不等于投递。</p>
       </div>
     </section>
 
-    <section class="tab-panel" id="panel-config" role="tabpanel" aria-labelledby="tab-config" hidden>
-      <div class="plant-layout">
-        <div class="plant-stage reveal" style="min-height:380px" aria-label="植物缩略占位">
-          <div class="asset-slot" data-src="assets/plant-specimen/plant-specimen.webp" data-alt="简历植物缩略图" data-label="植物缩略">
-            <span class="slot-label"><strong>植物缩略图</strong></span>
-          </div>
-        </div>
-        <div class="stack">
-          <div class="config-grid">
-            <div class="config-card"><h4>花朵 · 目标岗位</h4><p>选择岗位或录入 JD；保存来源与修订。</p><div class="row"><span class="chip ok">已保存</span></div></div>
-            <div class="config-card"><h4>枝叶 · 经历技能</h4><p>选择已确认事实；团队归属保持团队。</p><div class="row"><span class="chip ok">6 条可用</span></div></div>
-            <div class="config-card"><h4>主茎 · 结构与定位</h4><p>配置简历结构与目标定位。</p><div class="row"><span class="chip ok">已保存</span></div></div>
-            <div class="config-card"><h4>根系 · 基础事实</h4><p>个人信息与基础事实；沿用统一事实库。</p><div class="row"><span class="chip warn">待核对</span></div></div>
-          </div>
-          <div class="panel"><div class="row" style="justify-content:space-between"><span class="small muted">自动保存：已保存 · 最近修改 12:40</span><button class="btn" type="button" data-toast="演示：必要配置齐全后进入三栏工作台。">生成定制简历</button></div></div>
-        </div>
-      </div>
-    </section>
-
-    <section class="tab-panel" id="panel-workbench" role="tabpanel" aria-labelledby="tab-workbench" hidden>
-      <div class="workbench">
-        <aside class="workbench-col reveal">
-          <h3>素材 / 岗位 / 导航</h3>
-          <div class="material-item"><strong>目标岗位</strong><br>AI 产品实习生 · 示例科技</div>
-          <div class="material-item"><strong>已确认素材</strong><br>AI Agent 项目 · 数据分析项目 · 校园组织</div>
-          <div class="material-item"><strong>模块</strong><br>教育 · 项目 · 实习 · 技能</div>
-          <div class="material-item"><strong>来源</strong><br>事实库 · 证据已核对</div>
-          <button class="btn sm secondary" type="button" data-toast="演示：可继续选择素材。">调整素材</button>
-        </aside>
-        <section class="workbench-col reveal" style="background:transparent;border:0;padding:0">
-          <div class="row" style="justify-content:space-between;margin-bottom:8px"><h3 style="margin:0">正文与实时预览</h3><span class="chip warn">AI 修改尚未应用</span></div>
-          <div class="resume-sheet" contenteditable="false">
-            <h4>练睿洁</h4>
-            <p>金融科技方向 · 目标：AI 产品实习生</p>
-            <h5>教育背景</h5><p>中山大学岭南学院 · 金融科技 · 2023–2027</p>
-            <h5>项目经历</h5>
-            <p><strong>AI Agent 求职分析项目</strong><br>整理岗位 JD 与真实经历，设计匹配与简历草稿流程；核对每条经历的来源与数字。</p>
-            <p><strong>数据分析课程项目</strong><br>使用 Python 清洗公开数据，输出可复核的分析结论与图表。</p>
-            <h5>技能</h5><p>Python · SQL · 数据分析 · AI Agent · 英文阅读</p>
-            <div class="evidence">每句正文应能追溯到事实/已确认简介与原文；修改正文不自动回写事实库。</div>
-          </div>
-        </section>
-        <aside class="workbench-col reveal">
-          <h3>AI 建议与依据</h3>
-          <div class="ai-note"><strong>建议 1</strong><br>把“AI Agent 项目”放在第一条，突出岗位关键词与交付结果。</div>
-          <div class="ai-note"><strong>依据</strong><br>事实 #F-102 · 证据已核对 · 原文定位可打开。</div>
-          <div class="ai-note"><strong>缺口</strong><br>缺少正式产品实习；建议补充可复核的课程/项目产出。</div>
-          <div class="row" style="margin-top:8px">
-            <button class="btn sm" type="button" data-toast="演示：接受后才写入正文。">接受</button>
-            <button class="btn sm secondary" type="button" data-toast="演示：拒绝保留原文。">拒绝</button>
-            <button class="btn sm ghost" type="button" data-toast="演示：撤销上一次修改。">撤销</button>
-          </div>
-          <div class="row" style="margin-top:14px">
-            <button class="btn" type="button" data-toast="演示：保存版本需明确操作。">保存版本</button>
-            <button class="btn secondary" type="button" data-toast="演示：导出 DOCX。">导出 Word</button>
-          </div>
-        </aside>
+    <section class="editor-preview" aria-label="简历预览">
+      <div class="row" style="justify-content:space-between;margin-bottom:12px"><strong style="font-size:13px">投递简历预览</strong><span class="chip warn">AI 修改尚未应用</span></div>
+      <div class="resume-sheet">
+        <h4>练睿洁</h4>
+        <p>金融科技方向 · 目标：AI 产品实习生</p>
+        <h5>教育背景</h5><p>中山大学岭南学院 · 金融科技 · 2023–2027</p>
+        <h5>项目经历</h5>
+        <p><strong>AI Agent 求职分析项目</strong><br>整理岗位 JD 与真实经历，设计匹配与简历草稿流程；核对每条经历的来源与数字。</p>
+        <p><strong>数据分析课程项目</strong><br>使用 Python 清洗公开数据，输出可复核的分析结论与图表。</p>
+        <h5>技能</h5><p>Python · SQL · 数据分析 · AI Agent · 英文阅读</p>
+        <div class="evidence">每句正文应能追溯到事实/已确认简介与原文；修改正文不自动回写事实库。</div>
       </div>
     </section>
   </div>
 </main>
 
-<footer class="footer"><div class="shell"><p><strong>MOOWORK</strong> · 艺术与 AI 求职工作台</p><p><a href="experience.html">查看经历</a> · <a href="versions.html">简历版本</a></p></div></footer>
+<footer class="footer"><div class="shell"><p><strong>MOOWORK</strong> · AI 简历</p><p><a href="experience.html">经历库</a> · <a href="versions.html">简历管理</a></p></div></footer>
 <script src="shared/site.js"></script>
 </body>
 </html>

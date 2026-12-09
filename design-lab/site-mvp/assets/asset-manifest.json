@@ -1,49 +1,13 @@
 {
-  "schemaVersion": "0.3",
+  "schemaVersion": "0.4",
   "project": "MOOWORK editorial natural archive",
-  "direction": "editorial-archive-2d",
+  "direction": "professional 2D editorial; no low-quality placeholders",
   "updatedAt": "2026-12-09",
-  "source": "original project vector line art; no third-party images or commercial fonts",
-  "assets": [
-    {
-      "assetKey": "specimen.seed",
-      "path": "original/specimens.svg#seed-symbol",
-      "format": "svg-symbol",
-      "usage": "hero fragment, experience cover, experience catalog card",
-      "status": "ready",
-      "replaceable": true
-    },
-    {
-      "assetKey": "specimen.leaf",
-      "path": "original/specimens.svg#leaf-symbol",
-      "format": "svg-symbol",
-      "usage": "hero fragment, jobs cover, experience catalog card",
-      "status": "ready",
-      "replaceable": true
-    },
-    {
-      "assetKey": "specimen.flower",
-      "path": "original/specimens.svg#flower-symbol",
-      "format": "svg-symbol",
-      "usage": "resume cover, resume catalog card",
-      "status": "ready",
-      "replaceable": true
-    },
-    {
-      "assetKey": "specimen.fruit",
-      "path": "original/specimens.svg#fruit-symbol",
-      "format": "svg-symbol",
-      "usage": "hero fragment, resume catalog card",
-      "status": "ready",
-      "replaceable": true
-    },
-    {
-      "assetKey": "specimen.root",
-      "path": "original/specimens.svg#root-symbol",
-      "format": "svg-symbol",
-      "usage": "older resume catalog card",
-      "status": "ready",
-      "replaceable": true
-    }
+  "source": "original HTML/CSS compositions; no third-party images or commercial fonts",
+  "assets": [],
+  "notes": [
+    "首页当前不依赖外部图片：使用排版、纸面封面与真实内容结构。",
+    "如后续提供高质量首屏插画，可按 3200×1800、左侧 45% 留字安全区的规格接入；未提供前不使用低质量占位图。",
+    "其余页面不要求图片占位；以列表、详情、表单和真实状态建立视觉品质。"
   ]
 }
