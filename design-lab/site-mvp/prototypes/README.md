@@ -24,15 +24,16 @@ http://127.0.0.1:4173/design-lab/site-mvp/prototypes/
 - 0/25/50/75/100% 截图：`~/Desktop/MOOWORK_开发交接/prototypes-evidence/a-*.png`
 - 录屏：`~/Desktop/MOOWORK_开发交接/recordings/prototype-a.webm`
 
-## 原型 B：连续作品集
+## 原型 B：可拖拽作品集
 
 `b-portfolio.html`
 
-- 仅验证三件大幅产品作品的统一比例、相邻作品露出、图片内部视差和下方信息栏。
-- 每件作品为 16:10、最大 1080px 的完整产品画面；不使用隐藏到离开视口的 clip 揭示，不叠加资料/AI 建议浮层。
-- 图片只做内部 ±4% 视差；信息栏一次轻量入场。
-- 0/25/50/75/100% 截图：`~/Desktop/MOOWORK_开发交接/prototypes-evidence/b-*.png`
-- 录屏：`~/Desktop/MOOWORK_开发交接/recordings/prototype-b.webm`
+- 三件 16:10、最大 1040px 的完整产品画面横向排列，第一件完整显示、下一件在右侧露出。
+- 按住鼠标拖动横向浏览，松手带轻量惯性；支持 `← →` 键盘和触屏横向拖动。
+- 鼠标进入时显示 DRAG 光标；图片相对拖拽位移做轻微内部视差。
+- 不使用隐藏到离开视口的 clip 揭示，不叠加资料/AI 建议浮层。
+- 截图：`prototypes-evidence/b-drag-0/1/2.png`
+- 录屏：`recordings/prototype-b.webm`
 
 ## 2026-12-10 参考观察后的调整
 
