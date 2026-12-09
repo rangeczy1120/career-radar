@@ -76,6 +76,27 @@
       "note": "示例姓名与学校，非真实简历"
     },
     {
+      "file": "work/detail-experience.webp",
+      "title": "证据定位与核验状态细节",
+      "source": "work/experience.webp 局部裁切",
+      "license": "项目自有",
+      "note": "演示数据"
+    },
+    {
+      "file": "work/detail-jobs.webp",
+      "title": "岗位匹配依据细节",
+      "source": "work/jobs.webp 局部裁切",
+      "license": "项目自有",
+      "note": "演示数据"
+    },
+    {
+      "file": "work/detail-resume.webp",
+      "title": "简历正文与依据细节",
+      "source": "work/resume.webp 局部裁切",
+      "license": "项目自有",
+      "note": "演示数据"
+    },
+    {
       "file": "home/final-road.webp",
       "title": "Rural Road",
       "source": "StockSnap.io",
@@ -96,7 +117,7 @@
     }
   ],
   "notes": [
-    "摄影素材统一做低饱和暖灰绿调色与柔和提亮，保留各自内容但降低色温/饱和度差异。",
+    "摄影素材统一为自然光的轻调色：保留原始饱和度与明暗层次，只校准色温和对比，不使用厚重绿色蒙层。",
     "行业图片仅作行业认知与职业方向示例，不使用企业 Logo，不暗示合作、授权推荐或当前招聘关系。",
     "产品截图中的姓名、学校、岗位与状态均为演示数据；正式页面读取账号真实资料。",
     "不复制参考站图片、专有字体或品牌素材。",

@@ -19,10 +19,13 @@
 | `assets/work/experience.webp` | 经历库界面演示 | 本项目 `experience.html` 截图 | 项目自有 |
 | `assets/work/jobs.webp` | 岗位探索界面演示 | 本项目 `jobs.html` 截图 | 项目自有 |
 | `assets/work/resume.webp` | AI 简历编辑器演示 | 本项目 `resume.html` 截图 | 项目自有 |
+| `assets/work/detail-experience.webp` | 证据定位/核验状态局部 | `work/experience.webp` 裁切 | 项目自有 |
+| `assets/work/detail-jobs.webp` | 岗位匹配依据局部 | `work/jobs.webp` 裁切 | 项目自有 |
+| `assets/work/detail-resume.webp` | 简历正文/依据局部 | `work/resume.webp` 裁切 | 项目自有 |
 | 品牌字标 | 纯文字 `MOOWORK` | HTML/CSS | 项目自有 |
 | 字体 | 系统候选（宋体/思源宋体/等宽） | 系统字体 | 未使用商业字体 |
 
-所有摄影统一做低饱和、暖灰绿、柔光提亮调色；保留各自内容但降低色温/饱和度差异。产品界面截图中的姓名、学校、岗位与状态均为示例数据，不对应真实账号。行业图片不使用企业 Logo，也不暗示 MOOWORK 与企业存在合作、授权推荐或招聘关系。
+所有摄影做轻调色：保留自然饱和度与明暗层次，只校准色温与对比；不使用厚重绿色蒙层。产品界面截图中的姓名、学校、岗位与状态均为示例数据，不对应真实账号。行业图片不使用企业 Logo，也不暗示 MOOWORK 与企业存在合作、授权推荐或招聘关系。
 
 ## 可选首屏插画（非本轮必需）
 

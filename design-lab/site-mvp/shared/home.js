@@ -102,7 +102,7 @@
       industryST = ScrollTrigger.create({
         trigger: pin,
         start: 'top top',
-        end: () => '+=' + (industryDistance + innerHeight * .55),
+        end: () => '+=' + (industryDistance + innerHeight * .3),
         pin: true,
         anticipatePin: 1,
         invalidateOnRefresh: true,
