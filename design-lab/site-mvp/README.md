@@ -15,7 +15,7 @@ http://127.0.0.1:4173/design-lab/site-mvp/
 
 ## 首页结构
 
-1. **首屏（原型 A 接入）**：180vh sticky stage；`MOO / WORK` 连续放大 1→2.6×，辅助文案在前段退场，主画面向上推，结尾交给文档流中的行业区。不再额外插入重复的“行业预告”场景。
+1. **首屏（原型 A 接入）**：180vh sticky stage；`MOO / WORK` 连续放大 1→2.6×，辅助文案在前段退场，主画面向上推；55% 后第二页深色面板以 `power2.inOut` 带阻力上推覆盖，再交给文档流中的行业转盘。
 2. **独立行业转盘**：单独的 240vh 短 sticky 行业区；左侧 32vw/460px 安全区显示行业信息，右侧 150vh 实体转盘，5 张横向 16:10 摄影。旋转使用 `rotation=-288×progress` 连续映射，无分段加速/停顿；照片反向旋转保持直立。
 3. **全幅摄影桥段**：110vh 普通文档流，办公空间摄影在 overscan 内做 ±4% 内部视差，巨型白色文字随页面滚动穿越画面。
 4. **作品集（原型 B 接入）**：三件 16:10、最大 1040px 的产品画面横向排列；第一件完整、下一件右侧露出；鼠标按住拖拽 + 惯性、`← →` 键盘、触屏拖动；末页钳制，页码随拖拽/键盘/惯性同步。
@@ -63,10 +63,12 @@ http://127.0.0.1:4173/design-lab/site-mvp/
 ## 截图
 
 - [首屏开始（A 接入）](preview/hero-a-start.png)
+- [首屏第二页上推（A 接入）](preview/hero-a-next.png)
 - [首屏推进结束（A 接入）](preview/hero-a-end.png)
 - [行业转盘](preview/industry-wheel.png)
 - [全幅摄影桥段](preview/photo-bridge.png)
 - [作品集 01（B 接入）](preview/works-gallery-01.png)
+- [作品集拖拽中（B 接入）](preview/works-gallery-drag.png)
 - [作品集 02（B 接入）](preview/works-gallery-02.png)
 - [作品集 03（B 接入）](preview/works-gallery-03.png)
 - [作品集移动端](preview/works-mobile.png)
@@ -99,6 +101,7 @@ http://127.0.0.1:4173/design-lab/site-mvp/
 ## 边界与限制
 
 - GSAP 通过 CDN 加载；离线时动效不运行，但内容完整可读。
+- `index.html` 对 `home.css`/`home.js` 使用 `?v=` 版本查询串；静态预览改动后如遇旧样式/旧拖拽，先确认版本串已更新或硬刷新。
 - 行业/道路图为 CC0；正式上线前确认团队第三方素材政策。
 - 产品截图为演示数据，不含真实简历；不伪造已实现业务能力。
 - 正式 `index.html`、`style.css`、`app.js`、`build.mjs`、Worker、接口、自动化均未改；正式集成需 A 确认。

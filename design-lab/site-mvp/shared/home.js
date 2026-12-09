@@ -160,7 +160,8 @@
       delay: .1
     });
 
-    // Hero: prototype A's continuous camera push, handed off to the real industry section.
+    // Hero: prototype A's camera push, then the next scene pushes up with resistance.
+    gsap.set('.hero-next', { yPercent: 100, visibility: 'visible' });
     gsap.timeline({
       scrollTrigger: { trigger: '.hero', start: 'top 66px', end: 'bottom bottom', scrub: true }
     })
@@ -168,7 +169,10 @@
       .to('.hero-collage', { yPercent: -6, ease: 'none', duration: 1.4 }, 0)
       .to('.hero-top, .hero-statement', { y: -30, opacity: 0, ease: 'none', duration: .22 }, 0)
       .to('.hero-main', { yPercent: -24, ease: 'power2.inOut', duration: 1.0 }, .55)
-      .to('.hero-foot', { opacity: .2, ease: 'none', duration: .4 }, .8);
+      .to('.hero-foot', { opacity: .2, ease: 'none', duration: .4 }, .8)
+      .fromTo('.hero-next', { yPercent: 100 }, { yPercent: 0, ease: 'power2.inOut', duration: 1.0 }, .55)
+      .fromTo('.hero-next-copy', { y: 24, opacity: 0 }, { y: 0, opacity: 1, ease: 'power2.out', duration: .25 }, 1.25)
+      .to({}, { duration: .2 }, 1.55);
 
     // Industry: independent short sticky, continuous direct rotation.
     function syncWheel(progress) {

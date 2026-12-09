@@ -60,10 +60,19 @@
 .shot-docs{left:28%;bottom:0;width:32%;height:27%;z-index:5;transform:rotate(.3deg)}
 .shot-nature{right:4%;bottom:4%;width:26%;height:22%;z-index:6;transform:rotate(-.3deg)}
 .shot-docs img{object-position:55% 55%}
+/* hero next-scene: prototype A push-up panel, hidden unless GSAP desktop runs */
+.hero-next{position:absolute;top:0;bottom:0;left:calc((100% - 100vw) / 2);width:100vw;z-index:6;display:grid;grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr);align-items:center;background:#0E241C;color:#F2EFE6;visibility:hidden;will-change:transform;overflow:hidden}
+.hero-next-copy{padding-left:max(24px,6vw);padding-right:32px;max-width:640px}
+.hero-next .section-label{color:var(--lime)}
+.hero-next h2{margin:0;font-family:var(--serif);font-weight:600;font-size:clamp(40px,4.6vw,68px);line-height:1.06;letter-spacing:-.02em;color:#F2EFE6}
+.hero-next-copy p:last-child{max-width:400px;margin:16px 0 0;color:rgb(242 239 230 / 70%);font-size:15px;line-height:1.75}
+.hero-next-photo{height:100%;overflow:hidden}
+.hero-next-photo img{width:100%;height:100%;object-fit:cover;filter:brightness(.78) saturate(.92)}
 
 /* industry — independent short sticky, continuous rotation */
 .industry-section{position:relative;background:#0E241C;color:#F2EFE6;overflow:clip}
 .industry-section::before{content:"";position:absolute;top:0;left:0;right:0;height:110px;z-index:0;background:linear-gradient(180deg,var(--paper),rgb(242 239 230 / 0%));pointer-events:none}
+.gsap-ready .industry-section::before{background:linear-gradient(180deg,#0E241C,rgb(14 36 28 / 0%))}
 .ind-wash{position:absolute;inset:0;pointer-events:none;background:
   radial-gradient(780px 560px at 82% 18%,rgb(183 201 156 / 14%),transparent 66%),
   radial-gradient(680px 520px at 8% 100%,rgb(201 242 74 / 6%),transparent 68%)}
