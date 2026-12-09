@@ -412,3 +412,46 @@
 .project-a .project-media{transform-origin:left top}
 .project-b .frame-detail{background:#F2EFE6;border-color:rgb(242 239 230 / 34%)}
 .project-c .project-media{background:linear-gradient(180deg,#F7F4EC,#E9EFE3)}
+
+/* sticky opening instead of ScrollTrigger pin */
+.gsap-ready .opening{height:300vh;overflow:visible}
+.gsap-ready .opening-stage{position:sticky;top:66px;height:calc(100vh - 66px);overflow:hidden}
+.gsap-ready .industry-left{left:max(24px,6vw);width:min(32vw,460px)}
+.gsap-ready .industry-item h3{font-size:clamp(32px,3.5vw,52px)}
+.gsap-ready .industry-desc{max-width:390px}
+
+/* photo bridge: sticky photo, text traverses it */
+.photo-bridge{height:140vh;min-height:940px;display:block;overflow:clip}
+.bridge-bg{position:sticky;top:66px;height:calc(100vh - 66px);overflow:hidden}
+.bridge-bg img{height:108%;transform:translateY(-4%)}
+.bridge-wash{position:absolute;inset:0;background:linear-gradient(90deg,rgb(8 24 17 / 92%) 0%,rgb(8 24 17 / 58%) 48%,rgb(8 24 17 / 30%) 100%),linear-gradient(0deg,rgb(8 24 17 / 70%) 0%,transparent 46%)}
+.bridge-inner{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;justify-content:center;padding:0;pointer-events:none}
+.bridge-inner .section-label{pointer-events:auto}
+.bridge-inner h2{pointer-events:auto}
+
+@media (max-width:900px){
+  .photo-bridge{height:68vh;min-height:440px;overflow:hidden}
+  .bridge-bg{position:relative;top:auto;height:100%}
+  .bridge-inner{position:relative;inset:auto;padding:80px 0;display:block}
+}
+
+/* animated document / match / assemble overlays */
+.doc-stack{position:absolute;inset:12px;z-index:2;pointer-events:none}
+.doc-stack i{position:absolute;left:7%;top:12%;width:42%;height:68%;background:#FFFDF8;border:1px solid rgb(80 107 66 / 22%);box-shadow:0 14px 30px rgb(31 48 41 / 12%);opacity:0}
+.doc-stack i:nth-child(2){left:14%;top:18%;transform:rotate(-2deg)}
+.doc-stack i:nth-child(3){left:21%;top:24%;transform:rotate(1.5deg)}
+.match-layer{position:absolute;inset:12px;z-index:3;pointer-events:none}
+.match-layer span{position:absolute;opacity:0;padding:6px 10px;background:rgb(242 239 230 / 94%);border:1px solid rgb(242 239 230 / 46%);border-radius:2px;font-family:var(--mono);font-size:10px;letter-spacing:.05em;color:#14352A;box-shadow:0 8px 20px rgb(0 0 0 / 18%)}
+.match-layer span:nth-child(1){left:6%;top:12%}
+.match-layer span:nth-child(2){right:22%;top:36%}
+.match-layer span:nth-child(3){left:26%;bottom:22%}
+.assemble-layer{position:absolute;inset:12px;z-index:3;pointer-events:none}
+.assemble-layer span{position:absolute;opacity:0;padding:6px 9px;background:rgb(242 239 230 / 92%);border-left:2px solid #506B42;font-family:var(--mono);font-size:10px;color:#14352A;box-shadow:0 8px 18px rgb(31 48 41 / 14%)}
+.assemble-layer span:nth-child(1){left:5%;top:16%}
+.assemble-layer span:nth-child(2){right:9%;top:48%}
+.assemble-layer span:nth-child(3){left:12%;bottom:18%}
+@media (max-width:900px){.doc-stack,.match-layer,.assemble-layer{display:none}}
+
+/* soften industry→bridge and bridge→works boundaries */
+.photo-bridge::before{content:"";position:absolute;top:0;left:0;right:0;height:150px;z-index:3;background:linear-gradient(180deg,#0E241C 0%,rgb(14 36 28 / 0%) 100%);pointer-events:none}
+.photo-bridge::after{content:"";position:absolute;bottom:0;left:0;right:0;height:130px;z-index:3;background:linear-gradient(0deg,var(--paper) 0%,rgb(242 239 230 / 0%) 100%);pointer-events:none}
