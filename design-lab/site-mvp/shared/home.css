@@ -421,7 +421,7 @@
 .gsap-ready .industry-desc{max-width:390px}
 
 /* photo bridge: sticky photo, text traverses it */
-.photo-bridge{height:140vh;min-height:940px;display:block;overflow:clip}
+.photo-bridge{height:110vh;min-height:760px;display:block;overflow:clip}
 .bridge-bg{position:sticky;top:66px;height:calc(100vh - 66px);overflow:hidden}
 .bridge-bg img{height:108%;transform:translateY(-4%)}
 .bridge-wash{position:absolute;inset:0;background:linear-gradient(90deg,rgb(8 24 17 / 92%) 0%,rgb(8 24 17 / 58%) 48%,rgb(8 24 17 / 30%) 100%),linear-gradient(0deg,rgb(8 24 17 / 70%) 0%,transparent 46%)}
@@ -455,3 +455,13 @@
 /* soften industry→bridge and bridge→works boundaries */
 .photo-bridge::before{content:"";position:absolute;top:0;left:0;right:0;height:150px;z-index:3;background:linear-gradient(180deg,#0E241C 0%,rgb(14 36 28 / 0%) 100%);pointer-events:none}
 .photo-bridge::after{content:"";position:absolute;bottom:0;left:0;right:0;height:130px;z-index:3;background:linear-gradient(0deg,var(--paper) 0%,rgb(242 239 230 / 0%) 100%);pointer-events:none}
+
+/* performance pass: fewer blend modes, no header blur, lighter opening */
+.home .site-header{backdrop-filter:none;background:rgb(242 239 230 / 97%)}
+.hero-bg::before{opacity:.4;mix-blend-mode:normal}
+.hero-bg::after{opacity:.14;mix-blend-mode:normal}
+.hero-ambient img{mix-blend-mode:normal}
+.shot::after{mix-blend-mode:normal;background:linear-gradient(180deg,rgb(242 239 230 / 3%) 0%,rgb(20 53 42 / 4%) 100%)}
+.hero-collage::after{mix-blend-mode:normal}
+.industry-wash::before{mix-blend-mode:normal}
+.gsap-ready .opening{height:260vh}

@@ -103,7 +103,7 @@
     });
 
     openingTl
-      .to('.hero-wordmark', { scale: 4.4, yPercent: -6, ease: 'none', duration: 1.4 }, 0)
+      .to('.hero-wordmark', { scale: 2.8, yPercent: -4, ease: 'none', duration: 1.4 }, 0)
       .to('.hero-collage', { scale: 1.07, y: -28, opacity: .55, ease: 'none', duration: 1.4 }, 0)
       .to('.hero-bg', { scale: 1.05, ease: 'none', duration: 1.4 }, 0)
       .to('.hero-statement, .hero-top, .hero-foot', { opacity: 0, y: -18, ease: 'none', duration: .4 }, 0)

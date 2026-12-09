@@ -5,6 +5,7 @@
  */
 (() => {
   if (!document.body.classList.contains('home')) return;
+  if (new URLSearchParams(location.search).has('nofluid')) return;
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   if (!matchMedia('(pointer: fine)').matches) return;
 
@@ -31,7 +32,7 @@
     return;
   }
 
-  const simRes = 200;
+  const simRes = 140;
   let aspect = 1;
   let simW = 256, simH = 176, dyeW = 384, dyeH = 264;
   let quad, velocity, dye, divergence, pressure;
@@ -213,7 +214,7 @@
   function createTargets() {
     aspect = innerWidth / Math.max(1, innerHeight);
     simH = simRes; simW = Math.round(simRes * aspect);
-    dyeH = Math.round(simRes * 2.0); dyeW = Math.round(simW * 2.0);
+    dyeH = Math.round(simRes * 1.6); dyeW = Math.round(simW * 1.6);
     velocity = doubleFBO(simW, simH, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT);
     dye = doubleFBO(dyeW, dyeH, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT);
     divergence = createFBO(simW, simH, gl.R16F, gl.RED, gl.HALF_FLOAT);
@@ -221,8 +222,8 @@
   }
 
   function resize() {
-    const w = Math.max(1, Math.round(innerWidth * dpr * 0.5));
-    const h = Math.max(1, Math.round(innerHeight * dpr * 0.5));
+    const w = Math.max(1, Math.round(innerWidth * dpr * 0.4));
+    const h = Math.max(1, Math.round(innerHeight * dpr * 0.4));
     canvas.width = w; canvas.height = h;
     createTargets();
   }
@@ -328,7 +329,7 @@
     divergenceStep();
     gl.useProgram(programs.pressure);
     gl.uniform2f(uniforms.pressure.texelSize, 1 / simW, 1 / simH);
-    for (let i = 0; i < 16; i++) pressureStep();
+    for (let i = 0; i < 10; i++) pressureStep();
     gl.useProgram(programs.gradient);
     gl.uniform2f(uniforms.gradient.texelSize, 1 / simW, 1 / simH);
     gradientStep();
