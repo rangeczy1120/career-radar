@@ -1,60 +1,83 @@
-# MOOWORK 全站视觉 MVP
+# MOOWORK 首页艺术叙事 + 全站视觉框架
 
-独立视觉预览分支成果：用轻量 HTML/CSS/JS 把 MOOWORK 的主要页面做成统一的二维视觉框架。
-
-- **不是正式站点**：不修改 `index.html`、`style.css`、`app.js`、`build.mjs`，不接业务 API，不写生产数据。
-- **不是最终插画**：图片为可替换占位；正式 2D 插画由外部图像工具生成。
-- **不改业务**：Worker、事实库、岗位搜集、AI 简历生成、接口与自动化任务均未改动。
+本轮重点：把首页从“卡片式 SaaS 介绍页”改为三段滚动叙事，并只保留 4 张关键插画需求。其他五个功能页暂时保留，不做大规模改版。
 
 ## 预览
-
-在仓库根目录运行：
 
 ```bash
 python3 -m http.server 4173
 ```
 
-打开：
-
 ```text
 http://127.0.0.1:4173/design-lab/site-mvp/
 ```
 
-## 页面
+调试标签（路径/尺寸/裁切）：
 
-| 页面 | 文件 | 内容 |
+```text
+http://127.0.0.1:4173/design-lab/site-mvp/?debug=1
+```
+
+正常页面不显示路径、尺寸、技术标签或验收说明。
+
+## 参考网站实际观察
+
+已用浏览器实际访问 Léo Parpeix 并截取首屏 + 4 个滚动节点：
+
+- 首屏：全屏黏土/雕塑艺术场景，极简文字覆盖，没有卡片容器。
+- 约 15% 滚动：奶油白底、巨型无衬线标题、少量悬浮物件、大量留白。
+- 约 35%：全幅项目画面 + 白色编辑式页边 + 表格化项目信息。
+- 约 55%：全幅室内场景，巨型白色文字直接压在画面上。
+- 约 78%：全幅插画项目，中央品牌块，下方编辑式项目行。
+
+借鉴的是**全幅画面、巨型字、文字压画面、非对称留白、滚动推进与编辑式信息行**；不复制其图片、模型、代码或专有资产。
+
+## 首页三段
+
+1. **品牌开场**：全屏主插画 + 巨型 `MOOWORK`；文字与画面重叠，左侧留出安静区；无圆角图片框、无左右两栏 SaaS 结构。
+2. **自然世界探索**：全幅自然全景，滚动时图片缓慢缩放/位移；巨型标题淡出，真实经历/岗位/简历以场景标注出现，链接到功能页；不使用三张功能介绍卡片。
+3. **个人果园**：悬浮生态切片 + 编辑式文字入口；简历版本、岗位、申请、经历以细线列表直达；示例数据明确写“示例数据”。
+
+滚动由原生 `scroll` + `requestAnimationFrame` 驱动 CSS 变量 `--p` / `--hero-p`，不劫持滚轮；导航始终可用。移动端和减少动态模式自动切换为静态堆叠布局。
+
+## 实际截图
+
+本轮实际页面截图（未接入正式插画，保留艺术构图）：
+
+- [首屏](preview/home-hero.png)
+- [自然世界滚动节点](preview/home-nature.png)
+- [个人果园](preview/home-orchard.png)
+- [移动端首屏](preview/home-mobile.png)
+
+正式四图接入后需要重新截图验收；当前截图不作为最终视觉定稿。
+
+## 四张关键插画
+
+见 [ASSET_REQUIREMENTS.md](ASSET_REQUIREMENTS.md)：
+
+1. `assets/homepage/hero-calf.webp` 3200×1800（16:9）
+2. `assets/homepage/nature-panorama.webp` 3840×2160（16:9）
+3. `assets/homepage/orchard-slice.webp` 1800×1800（1:1，透明）
+4. `assets/plant-specimen/plant-specimen.webp` 1600×2000（4:5，透明/奶油底）
+
+图片放到路径后，在 `assets/asset-manifest.json` 将对应 `status` 改为 `ready`，刷新即接入。未接入前保持艺术构图，不显示图片路径/尺寸标签；正式图片未接入前不宣称视觉完成。
+
+## 其他五个页面
+
+`experience.html`、`jobs.html`、`resume.html`、`versions.html`、`applications.html` 保留已有框架与组件；本轮只做首页重构。它们的旧占位资产不在新的四图清单内，后续再按功能需要补。
+
+## 文件权限
+
+| 范围 | 归属 | 本分支 |
 |---|---|---|
-| 首页 | `index.html` | 品牌首屏、核心能力、个人果园、五城、入口 |
-| 我的经历 | `experience.html` | 种子标本、种子解剖、编辑工作台 |
-| 探索岗位 | `jobs.html` | 城市切片、筛选、岗位列表与详情 |
-| 生成简历 | `resume.html` | 植物总览、逐项配置、AI 三栏工作台 |
-| 简历版本 | `versions.html` | 版本卡片、比较与快照边界 |
-| 申请记录 | `applications.html` | 求职看板、观测档案、成长状态 |
-
-## 资产接入
-
-1. 按 [ASSET_REQUIREMENTS.md](ASSET_REQUIREMENTS.md) 生成图片。
-2. 放到 `assets/` 对应路径，保持文件名一致。
-3. 在 `assets/asset-manifest.json` 把对应条目的 `status` 从 `placeholder` 改为 `ready`。
-4. 刷新页面；只有 `ready` 的条目会替换占位，缺失时保留占位且不产生 404 噪音。
-5. 不把占位图称为最终资产；不在图片里写文字；不把城市地标当主构图。
-
-## 文件权限与集成
-
-| 文件/范围 | 当前处理 |
-|---|---|
-| `design-lab/site-mvp/**` | 本分支新增，可评审 |
-| `assets/moowork/**` | 后续图片资产，艺术负责人交付 |
-| `index.html` / `style.css` / `app.js` / `build.mjs` | **A 主责**；本分支未改；正式集成前必须 A 确认 |
-| Worker / 事实库 / 搜岗 / AI 生成 / 业务 API | **B 主责**；本分支未改 |
-| 开放 PR #1（Career Profile facts） | 未触碰 |
-| 生产配置 / 定时任务 / 部署 | 未触碰 |
-
-集成顺序建议：视觉评审 → A 确认文件范围 → A 将 CSS/页面结构接入正式站 → 保留已有 hash/dialog/事件与旧入口 → 三组 smoke 回归 → 非组员试用。
+| `design-lab/site-mvp/**` | 艺术负责人 | 预览分支，可评审 |
+| `index.html` / `style.css` / `app.js` / `build.mjs` | A | 未改；正式集成前需 A 确认 |
+| Worker / 事实库 / 搜岗 / AI 生成 / API | B | 未改 |
+| PR #1 / PR #6 | 其他人/文档 | 未触碰/未合并 |
 
 ## 验证
 
-- 全站页面在 1440/390 下无页面级横向滚动；导航移动端可横向滚动。
-- 占位加载失败不产生破损图标；控制台无业务脚本错误。
-- 正式构建 `node build.mjs dist/offline.html` 仍通过；`design-lab` 不进入 `dist`。
-- 现有业务代码未修改，已有 smoke 测试未受影响。
+- 首页与其他五页 0 控制台错误、0 破损图片。
+- 390px 下无页面级横向溢出；移动端静态布局可读。
+- 标签切换、岗位选中、热点提示正常。
+- `node build.mjs` 与三组 smoke 通过；design-lab 不进入 dist。

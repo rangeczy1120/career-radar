@@ -90,7 +90,7 @@ h3{margin:0;font-family:var(--display);font-size:20px;letter-spacing:-.02em}
 .asset-slot{position:relative;display:grid;place-items:center;overflow:hidden;min-height:160px;border:1.5px dashed var(--line-strong);border-radius:var(--radius);background:radial-gradient(70% 60% at 50% 40%,rgb(255 255 255 / 58%),rgb(225 215 198 / 32%));color:var(--muted);text-align:center;font-size:12px;padding:16px}
 .asset-slot .slot-label{display:grid;gap:4px;max-width:320px;pointer-events:none}
 .asset-slot .slot-label strong{color:var(--ink);font-size:13px}
-.asset-slot .slot-label small{font-family:var(--mono);font-size:10px;letter-spacing:.03em}
+.asset-slot .slot-label small{display:none}
 .asset-slot img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0;transition:opacity .3s var(--ease)}
 .asset-slot.cover img{object-fit:cover}
 .asset-slot.loaded{border-style:solid;background:#EFE7D9}
