@@ -56,14 +56,17 @@
     document.querySelectorAll('.reveal').forEach(el => io.observe(el));
   }
 
-  // Works gallery: drag / inertia / keyboard, ported from prototype B.
+  // Works gallery: drag / inertia / buttons / keyboard share one state.
   const workGallery = document.querySelector('#work-gallery');
   const workTrack = document.querySelector('#work-track');
   if (workGallery && workTrack) {
     const workCards = [...workTrack.querySelectorAll('.work-card')];
     const workChip = document.querySelector('#work-chip');
     const workCount = document.querySelector('#work-pagecount');
-    let x = 0, startX = 0, startTrack = 0, pressed = false, dragging = false, moved = 0, lastX = 0, lastT = 0, velocity = 0, raf = 0;
+    const workPrev = document.querySelector('.work-prev');
+    const workNext = document.querySelector('.work-next');
+    const workDots = [...document.querySelectorAll('.work-dot')];
+    let x = 0, startX = 0, startTrack = 0, pressed = false, dragging = false, moved = 0, lastX = 0, lastT = 0, velocity = 0, raf = 0, nudgeRaf = 0, nudgeActive = false, userInteracted = false, activePointer = null;
     const maxX = () => Math.min(0, -(workTrack.scrollWidth - workGallery.clientWidth));
     const clamp = v => Math.max(maxX(), Math.min(0, v));
     const pageX = i => {
@@ -76,16 +79,58 @@
       return best;
     };
     const updateCount = () => {
-      if (workCount) workCount.textContent = String(nearestPage() + 1).padStart(2, '0') + ' / ' + String(workCards.length).padStart(2, '0');
+      const page = nearestPage();
+      workGallery.dataset.active = String(page);
+      if (workCount) workCount.textContent = String(page + 1).padStart(2, '0') + ' / ' + String(workCards.length).padStart(2, '0');
+      workDots.forEach((dot, i) => {
+        const on = i === page;
+        dot.classList.toggle('is-active', on);
+        dot.setAttribute('aria-selected', on ? 'true' : 'false');
+      });
+      if (workPrev) workPrev.disabled = page <= 0;
+      if (workNext) workNext.disabled = page >= workCards.length - 1;
     };
     const render = () => {
       workTrack.style.transform = 'translate3d(' + x + 'px,0,0)';
-      workCards.forEach(card => {
-        const img = card.querySelector('img');
-        if (img) img.style.transform = 'translate3d(' + (-x * .025) + 'px,0,0)';
-      });
     };
     const stop = () => { cancelAnimationFrame(raf); raf = 0; };
+    const animateTo = target => {
+      stop();
+      const from = x, delta = clamp(target) - from, t0 = performance.now(), dur = 460;
+      if (Math.abs(delta) < .5) { render(); updateCount(); return; }
+      const step = now => {
+        const p = Math.min(1, (now - t0) / dur);
+        const e = 1 - Math.pow(1 - p, 3);
+        x = from + delta * e;
+        render(); updateCount();
+        raf = p < 1 ? requestAnimationFrame(step) : 0;
+      };
+      raf = requestAnimationFrame(step);
+    };
+    const goToPage = i => animateTo(pageX(i));
+    const cancelNudge = () => {
+      if (!nudgeActive) return;
+      nudgeActive = false;
+      cancelAnimationFrame(nudgeRaf); nudgeRaf = 0;
+      x = 0; render(); updateCount();
+    };
+    const runNudge = () => {
+      if (reduce.matches || userInteracted || nearestPage() !== 0) return;
+      nudgeActive = true;
+      const amp = innerWidth <= 900 ? -26 : -52;
+      const t0 = performance.now(), dur = 1500;
+      const step = now => {
+        if (!nudgeActive || userInteracted) { nudgeActive = false; nudgeRaf = 0; return; }
+        const p = Math.min(1, (now - t0) / dur);
+        const e = p < .45
+          ? amp * (1 - Math.pow(1 - p / .45, 2))
+          : amp * (1 - Math.pow((p - .45) / .55, 2));
+        x = e; render();
+        if (p < 1) nudgeRaf = requestAnimationFrame(step);
+        else { nudgeActive = false; nudgeRaf = 0; x = 0; render(); updateCount(); }
+      };
+      nudgeRaf = requestAnimationFrame(step);
+    };
     const momentum = () => {
       x = clamp(x + velocity);
       velocity *= .94;
@@ -101,8 +146,9 @@
     workGallery.addEventListener('dragstart', e => e.preventDefault());
     workGallery.addEventListener('pointerdown', e => {
       if (e.pointerType === 'mouse' && e.button !== 0) return;
-      pressed = true; dragging = false; moved = 0; startX = lastX = e.clientX; startTrack = x; lastT = performance.now(); velocity = 0;
-      placeChip(e); if (workChip) workChip.textContent = '拖动中'; workGallery.setPointerCapture?.(e.pointerId); stop();
+      userInteracted = true; cancelNudge();
+      pressed = true; dragging = false; moved = 0; startX = lastX = e.clientX; startTrack = x; lastT = performance.now(); velocity = 0; activePointer = e.pointerId;
+      placeChip(e); if (workChip) workChip.textContent = '拖动中'; stop();
     });
     workGallery.addEventListener('pointermove', e => {
       if (e.pointerType === 'mouse') placeChip(e);
@@ -111,6 +157,7 @@
       if (!dragging) {
         if (Math.abs(dx) < 5) return;
         dragging = true; workGallery.classList.add('dragging');
+        if (activePointer !== null) workGallery.setPointerCapture?.(activePointer);
       }
       const now = performance.now();
       moved = Math.max(moved, Math.abs(dx));
@@ -124,6 +171,7 @@
       pressed = false;
       if (!dragging) return;
       dragging = false; workGallery.classList.remove('dragging');
+      if (activePointer !== null) { try { workGallery.releasePointerCapture?.(activePointer); } catch (e) {} activePointer = null; }
       if (workChip) workChip.textContent = '按住拖拽';
       if (!reduce.matches && Math.abs(velocity) > .5) momentum();
     };
@@ -135,10 +183,23 @@
     workGallery.addEventListener('keydown', e => {
       if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
       e.preventDefault();
-      const step = workCards[0].getBoundingClientRect().width + innerWidth * .03;
-      x = clamp(x + (e.key === 'ArrowRight' ? -step : step));
-      stop(); render(); updateCount();
+      userInteracted = true; cancelNudge();
+      goToPage(nearestPage() + (e.key === 'ArrowRight' ? 1 : -1));
     });
+    if (workPrev) workPrev.addEventListener('click', () => { userInteracted = true; cancelNudge(); goToPage(nearestPage() - 1); });
+    if (workNext) workNext.addEventListener('click', () => { userInteracted = true; cancelNudge(); goToPage(nearestPage() + 1); });
+    workDots.forEach(dot => dot.addEventListener('click', () => {
+      userInteracted = true; cancelNudge();
+      goToPage(Number(dot.dataset.page));
+    }));
+    if (!reduce.matches && 'IntersectionObserver' in window) {
+      const nudgeIO = new IntersectionObserver(entries => {
+        entries.forEach(entry => {
+          if (entry.isIntersecting) { nudgeIO.disconnect(); setTimeout(runNudge, 400); }
+        });
+      }, { threshold: .35 });
+      nudgeIO.observe(workGallery);
+    }
     addEventListener('resize', () => { x = clamp(x); render(); updateCount(); });
     render(); updateCount();
   }
@@ -196,45 +257,40 @@
       syncWheel(0);
     }
 
-    // Bridge: normal flow; the image moves a little inside its overscan.
+    // Bridge: tall sticky photograph; lines auto-reveal once, even if scrolling stops.
     gsap.fromTo('.bridge-bg img',
-      { yPercent: -4 },
+      { yPercent: -5, scale: 1.08 },
       {
-        yPercent: 4,
+        yPercent: 5,
+        scale: 1.02,
         ease: 'none',
         scrollTrigger: { trigger: '.photo-bridge', start: 'top bottom', end: 'bottom top', scrub: true }
       });
-    gsap.from('.bridge-inner .line > span', {
-      yPercent: 105,
-      duration: .9,
-      stagger: .12,
-      ease: 'power3.out',
-      scrollTrigger: { trigger: '.photo-bridge', start: 'top 65%', once: true }
-    });
-    gsap.fromTo('.bridge-inner',
-      { y: '12vh' },
-      {
-        y: '-12vh',
-        ease: 'none',
-        scrollTrigger: { trigger: '.photo-bridge', start: 'top bottom', end: 'bottom top', scrub: true }
-      });
+    gsap.set('.bridge-eyebrow', { y: 14, opacity: 0 });
+    gsap.set('.bridge-caption', { y: 10, opacity: 0 });
+    gsap.set('.bridge-inner .line > span', { yPercent: 110 });
+    gsap.timeline({ scrollTrigger: { trigger: '.photo-bridge', start: 'top 60%', once: true } })
+      .to('.bridge-eyebrow', { y: 0, opacity: 1, duration: .5, ease: 'power2.out' }, 0)
+      .to('.bridge-inner .line > span', { yPercent: 0, duration: .95, stagger: .15, ease: 'power3.out' }, .1)
+      .to('.bridge-caption', { y: 0, opacity: 1, duration: .5, ease: 'power2.out' }, .7);
 
     // Works gallery is drag-driven (see below); no scroll-triggered clip reveals.
 
-    // Final.
-    gsap.to('.final-bg img', {
-      scale: 1.08,
-      yPercent: 3,
-      ease: 'none',
-      scrollTrigger: { trigger: '.final-cta', start: 'top bottom', end: 'bottom top', scrub: true }
-    });
-    gsap.from('.final-title .line > span', {
-      yPercent: 105,
-      duration: .8,
-      stagger: .1,
-      ease: 'power3.out',
-      scrollTrigger: { trigger: '.final-cta', start: 'top 72%', once: true }
-    });
+    // Final: slow camera push, masked line reveal, then note and actions.
+    gsap.fromTo('.final-bg img',
+      { scale: 1.03, yPercent: 0 },
+      {
+        scale: 1.1,
+        yPercent: 3,
+        ease: 'none',
+        scrollTrigger: { trigger: '.final-cta', start: 'top bottom', end: 'bottom top', scrub: true }
+      });
+    gsap.set('.final-title .line > span', { yPercent: 110 });
+    gsap.set('.final-note, .final-actions', { y: 16, opacity: 0 });
+    gsap.timeline({ scrollTrigger: { trigger: '.final-cta', start: 'top 68%', once: true } })
+      .to('.final-title .line > span', { yPercent: 0, duration: .9, stagger: .14, ease: 'power3.out' }, 0)
+      .to('.final-note', { y: 0, opacity: 1, duration: .6, ease: 'power2.out' }, .55)
+      .to('.final-actions', { y: 0, opacity: 1, duration: .6, ease: 'power2.out' }, .75);
 
     return () => {
       industryST = null;

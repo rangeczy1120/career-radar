@@ -2,7 +2,7 @@
   "schemaVersion": "0.6",
   "project": "MOOWORK refined editorial photography / professional workspaces",
   "direction": "low-saturation warm grey-green career photography, unified product UI, scroll-driven editorial motion",
-  "updatedAt": "2026-12-09",
+  "updatedAt": "2026-12-10",
   "source": "StockSnap.io CC0 photography and screenshots of this project's demo pages",
   "assets": [
     {
@@ -53,6 +53,15 @@
       "source": "StockSnap.io",
       "sourceId": "EAH4WZ6XDN",
       "license": "CC0"
+    },
+    {
+      "file": "industry/exploration.jpg",
+      "title": "People Walking in a Tiled Atrium",
+      "source": "Unsplash",
+      "sourceUrl": "https://unsplash.com/photos/several-people-walk-across-a-tiled-floor-lMCuz60RvW8",
+      "photographer": "Sebastian Schuster",
+      "license": "Unsplash License",
+      "note": "第二页职业探索序章；建筑中庭人流，无企业 Logo"
     },
     {
       "file": "work/experience.webp",
@@ -114,6 +123,15 @@
       "title": "抽象植物投影",
       "source": "本项目生成",
       "license": "项目自有"
+    },
+    {
+      "file": "home/library.jpg",
+      "title": "Modern Library Aisle",
+      "source": "Pexels",
+      "sourceUrl": "https://www.pexels.com/photo/19685635/",
+      "photographer": "Yunus Tuğ",
+      "license": "Pexels License",
+      "note": "第四页长幅摄影桥段；连续书架与纵向空间"
     }
   ],
   "notes": [
@@ -121,6 +139,7 @@
     "行业图片仅作行业认知与职业方向示例，不使用企业 Logo，不暗示合作、授权推荐或当前招聘关系。",
     "产品截图中的姓名、学校、岗位与状态均为演示数据；正式页面读取账号真实资料。",
     "不复制参考站图片、专有字体或品牌素材。",
-    "更换图片后需复测遮罩揭示、视差、移动端与减少动态模式。"
+    "更换图片后需复测遮罩揭示、视差、移动端与减少动态模式。",
+    "2026-12-10 新增 Unsplash/Pexels 摄影：仅作氛围与空间示例，不含企业 Logo；正式上线前复核团队第三方素材政策。"
   ]
 }
