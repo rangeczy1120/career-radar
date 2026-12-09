@@ -211,7 +211,18 @@
     };
   }
 
+  function destroyTargets() {
+    const seen = new Set();
+    for (const f of [velocity && velocity.read, velocity && velocity.write, dye && dye.read, dye && dye.write, divergence, pressure && pressure.read, pressure && pressure.write]) {
+      if (!f || seen.has(f)) continue;
+      seen.add(f);
+      if (f.texture) gl.deleteTexture(f.texture);
+      if (f.fbo) gl.deleteFramebuffer(f.fbo);
+    }
+  }
+
   function createTargets() {
+    destroyTargets();
     aspect = innerWidth / Math.max(1, innerHeight);
     simH = simRes; simW = Math.round(simRes * aspect);
     dyeH = Math.round(simRes * 1.6); dyeW = Math.round(simW * 1.6);
@@ -228,6 +239,7 @@
     createTargets();
   }
   resize();
+  warmup();
 
   let resizeTimer;
   addEventListener('resize', () => {
@@ -296,9 +308,32 @@
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }
 
+  function warmup() {
+    try {
+      gl.disable(gl.BLEND);
+      gl.useProgram(programs.advection);
+      gl.uniform2f(uniforms.advection.texelSize, 1 / simW, 1 / simH);
+      advect(velocity.write, velocity.read, 1.25, .016); velocity.swap();
+      gl.uniform2f(uniforms.advection.texelSize, 1 / dyeW, 1 / dyeH);
+      advect(dye.write, dye.read, 1.25, .016); dye.swap();
+      gl.useProgram(programs.divergence);
+      gl.uniform2f(uniforms.divergence.texelSize, 1 / simW, 1 / simH);
+      divergenceStep();
+      gl.useProgram(programs.pressure);
+      gl.uniform2f(uniforms.pressure.texelSize, 1 / simW, 1 / simH);
+      for (let i = 0; i < 2; i++) pressureStep();
+      gl.useProgram(programs.gradient);
+      gl.uniform2f(uniforms.gradient.texelSize, 1 / simW, 1 / simH);
+      gradientStep();
+      gl.enable(gl.BLEND);
+      display();
+      clearAll();
+    } catch (_) {}
+  }
+
   let lastTime = performance.now();
   let active = false;
-  let enabled = true;
+  let enabled = false;
   let stopAt = 0;
   let raf = 0;
 
@@ -361,26 +396,22 @@
     raf = requestAnimationFrame(frame);
   }
 
-  // Keep the fluid out of the content/product workspace and value copy.
-  const fluidZones = [...document.querySelectorAll('.works')];
-  if ('IntersectionObserver' in window && fluidZones.length) {
-    const covering = new Set();
-    const io = new IntersectionObserver(entries => {
-      entries.forEach(entry => {
-        if (entry.isIntersecting) covering.add(entry.target); else covering.delete(entry.target);
-      });
-      const next = covering.size === 0;
-      if (next !== enabled) {
-        enabled = next;
-        if (!enabled) {
-          active = false;
-          cancelAnimationFrame(raf);
-          canvas.dataset.active = '0';
-          clearAll();
-        }
+  // Fluid is restricted to the hero this round.
+  const hero = document.querySelector('.hero');
+  if ('IntersectionObserver' in window && hero) {
+    new IntersectionObserver(entries => {
+      const next = entries.some(e => e.isIntersecting);
+      if (next === enabled) return;
+      enabled = next;
+      if (!enabled) {
+        active = false;
+        cancelAnimationFrame(raf);
+        canvas.dataset.active = '0';
+        clearAll();
       }
-    }, { rootMargin: '-34% 0px -34% 0px', threshold: 0 });
-    fluidZones.forEach(el => io.observe(el));
+    }, { threshold: 0 }).observe(hero);
+  } else {
+    enabled = true;
   }
 
   let lastX = null, lastY = null;
@@ -392,8 +423,6 @@
     const dy = (e.clientY - lastY) / innerHeight;
     lastX = e.clientX; lastY = e.clientY;
     if (!enabled) return;
-    const hit = document.elementFromPoint(e.clientX, e.clientY);
-    if (hit && hit.closest('.industry-left')) return;
     pointer.x = e.clientX; pointer.y = e.clientY;
     pointer.dx += dx; pointer.dy += dy;
     pointer.moved = true;
@@ -424,29 +453,43 @@
     if (!ctx) { c.remove(); return; }
     c.style.mixBlendMode = 'screen';
     const points = [];
-    let last = null;
+    let running = false;
+    let heroVisible = true;
+    const heroEl = document.querySelector('.hero');
+    if ('IntersectionObserver' in window && heroEl) {
+      new IntersectionObserver(entries => {
+        heroVisible = entries.some(e => e.isIntersecting);
+        if (!heroVisible) {
+          points.length = 0;
+          ctx.clearRect(0, 0, c.width, c.height);
+        }
+      }, { threshold: 0 }).observe(heroEl);
+    }
     const resize2 = () => { c.width = Math.round(innerWidth * 0.7); c.height = Math.round(innerHeight * 0.7); };
     resize2(); addEventListener('resize', resize2, { passive: true });
-    addEventListener('pointermove', e => {
-      if (e.pointerType !== 'mouse') return;
-      const p = { x: e.clientX * .7, y: e.clientY * .7, life: 1 };
-      points.push(p); if (points.length > 24) points.shift();
-      last = p;
-    }, { passive: true });
-    (function draw() {
+    function draw() {
+      if (!heroVisible) { running = false; return; }
       ctx.globalCompositeOperation = 'destination-out';
       ctx.fillStyle = 'rgba(0,0,0,.055)';
       ctx.fillRect(0, 0, c.width, c.height);
       ctx.globalCompositeOperation = 'lighter';
+      let alive = false;
       for (const p of points) {
         p.life *= .94;
+        if (p.life > .02) alive = true;
         const r = 34 + 46 * (1 - p.life);
         const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r);
         g.addColorStop(0, `rgba(255,255,248,${.10 * p.life})`);
         g.addColorStop(1, 'rgba(255,255,248,0)');
         ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2); ctx.fill();
       }
-      requestAnimationFrame(draw);
-    })();
+      if (alive) requestAnimationFrame(draw); else running = false;
+    }
+    addEventListener('pointermove', e => {
+      if (e.pointerType !== 'mouse' || !heroVisible) return;
+      const p = { x: e.clientX * .7, y: e.clientY * .7, life: 1 };
+      points.push(p); if (points.length > 24) points.shift();
+      if (!running) { running = true; requestAnimationFrame(draw); }
+    }, { passive: true });
   }
 })();
