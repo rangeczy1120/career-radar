@@ -20,6 +20,8 @@ body{margin:0;background:#F2EFE6;color:#14352A;font-family:"PingFang SC","Hiragi
 .gallery-head{display:flex;justify-content:space-between;align-items:end;gap:20px;padding:0 max(24px,7vw) 26px}
 .gallery-head p{margin:0;font:10px/1.4 ui-monospace,Menlo,monospace;letter-spacing:.1em;color:#506B42}
 .gallery-head span{font:10px/1.4 ui-monospace,Menlo,monospace;letter-spacing:.08em;color:#5D6B60}
+.gallery-hint{display:inline-flex;align-items:center;gap:7px;padding:7px 12px;background:#D5F35B;color:#14352A!important;border-radius:999px;font:10px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;box-shadow:0 6px 16px rgb(31 48 41 / 12%)}
+.gallery-hint b{font-weight:600;letter-spacing:.1em}
 .drag-gallery{overflow:hidden;cursor:grab;touch-action:pan-y;position:relative;user-select:none}
 .drag-gallery.dragging{cursor:grabbing}
 .drag-track{display:flex;gap:3vw;width:max-content;padding:0 max(24px,7vw);will-change:transform;transform:translate3d(0,0,0)}
@@ -28,15 +30,15 @@ body{margin:0;background:#F2EFE6;color:#14352A;font-family:"PingFang SC","Hiragi
 .work-frame img{width:112%;height:100%;object-fit:cover;object-position:left top;display:block;will-change:transform;transform:translate3d(0,0,0);pointer-events:none;-webkit-user-drag:none;user-select:none}
 .work-card.row-2 .work-frame{background:#0B2426;border-color:rgb(242 239 230 / 24%);box-shadow:0 30px 64px rgb(0 0 0 / 34%)}
 .work-bar{display:grid;grid-template-columns:54px minmax(0,.8fr) minmax(0,1.2fr) auto;gap:20px;align-items:start;margin-top:20px;padding-top:15px;border-top:1px solid rgb(80 107 66 / 26%)}
-.work-card.row-2 .work-bar{border-top-color:rgb(242 239 230 / 24%)}
+.work-card.row-2 .work-bar{border-top-color:rgb(80 107 66 / 26%)}
 .work-index{font:10px/1.5 ui-monospace,Menlo,monospace;letter-spacing:.06em;color:#506B42}
-.work-card.row-2 .work-index{color:#C9F24A}
+.work-card.row-2 .work-index{color:#506B42}
 .work-title h2{margin:0;font-family:"Bricolage Grotesque",system-ui,"PingFang SC",sans-serif;font-size:clamp(24px,2.4vw,34px);letter-spacing:-.03em;line-height:1.05;color:#14352A}
-.work-card.row-2 .work-title h2{color:#F2EFE6}
+.work-card.row-2 .work-title h2{color:#14352A}
 .work-desk p{margin:0;color:#5D6B60;font-size:13px;line-height:1.7}
-.work-card.row-2 .work-desk p{color:rgb(242 239 230 / 70%)}
+.work-card.row-2 .work-desk p{color:#5D6B60}
 .work-link{color:#506B42;font-size:12px;text-decoration:none;border-bottom:1px solid rgb(80 107 66 / 38%);padding-bottom:3px;white-space:nowrap}
-.work-card.row-2 .work-link{color:#F2EFE6;border-color:rgb(242 239 230 / 38%)}
+.work-card.row-2 .work-link{color:#506B42;border-color:rgb(80 107 66 / 38%)}
 .drag-chip{position:fixed;left:0;top:0;z-index:35;pointer-events:none;padding:7px 12px;background:#D5F35B;color:#14352A;font:10px/1 ui-monospace,Menlo,monospace;letter-spacing:.1em;border-radius:999px;transform:translate(-50%,-50%) scale(.9);opacity:0;transition:opacity .15s ease,transform .15s ease}
 .drag-gallery.dragging .drag-chip{opacity:1;transform:translate(-50%,-50%) scale(1)}
 .b-outro{min-height:42vh;display:grid;place-items:center;padding:60px 24px;border-top:1px solid rgb(80 107 66 / 16%);color:#506B42;font:11px/1.4 ui-monospace,Menlo,monospace;letter-spacing:.08em;text-align:center}
@@ -57,7 +59,7 @@ body{margin:0;background:#F2EFE6;color:#14352A;font-family:"PingFang SC","Hiragi
     <p>大幅产品画面、相邻作品露出、拖拽横向浏览。这里只验证作品集的空间关系、图片比例与拖拽手感，不验证业务交互。</p>
   </section>
   <section class="gallery-section" aria-label="作品集，可拖拽">
-    <div class="gallery-head"><p>Selected projects / 01—03</p><span>按住拖动 · 或使用 ← →</span></div>
+    <div class="gallery-head"><p>Selected projects / 01—03</p><span class="gallery-hint">按住拖动 <b>DRAG ↔</b></span></div>
     <div class="drag-gallery" id="gallery">
       <div class="drag-track" id="track">
         <article class="work-card" data-index="0">

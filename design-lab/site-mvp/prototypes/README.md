@@ -43,6 +43,6 @@ http://127.0.0.1:4173/design-lab/site-mvp/prototypes/
 ## 性能测量（绑定当前代码）
 
 - 设备：Mac（Apple Silicon），Chrome 158 headless，DPR 1，视口 1440×900。
-- 原型 A（滚动放大）：59.9fps，p95 16.7ms，0 个 >50ms 帧；使用约 0.2s 的轻量 scrub 追赶，减少离散滚轮跳步。
-- 原型 B（鼠标拖拽）：60.3fps，p95 16.8ms，0 个 >50ms 帧。
+- 原型 A（滚动放大）：60.0fps，p95 16.7ms，0 个 >50ms 帧；使用约 0.2s 的轻量 scrub 追赶，并用 hero 上移 + 下一场景上推完成衔接。
+- 原型 B（鼠标拖拽）：60.3fps，p95 16.7ms，0 个 >50ms 帧。
 - 真实 Safari 尚未验证；不能以 headless Chrome 数据代替实际观感验收。
