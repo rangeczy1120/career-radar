@@ -1,63 +1,49 @@
 {
-  "schemaVersion": "0.2",
-  "project": "MOOWORK homepage art direction",
-  "direction": "art-narrative-2d",
+  "schemaVersion": "0.3",
+  "project": "MOOWORK editorial natural archive",
+  "direction": "editorial-archive-2d",
   "updatedAt": "2026-12-09",
-  "rules": {
-    "format": ["webp", "png"],
-    "colorSpace": "sRGB",
-    "noTextInImage": true,
-    "no3d": true,
-    "fallback": "page keeps art-directed layout without broken images"
-  },
+  "source": "original project vector line art; no third-party images or commercial fonts",
   "assets": [
     {
-      "assetKey": "home.hero",
-      "path": "homepage/hero-calf.webp",
-      "width": 3200,
-      "height": 1800,
-      "ratio": "16:9",
-      "transparent": false,
-      "usage": "homepage scene 1 full-bleed brand opening",
-      "crop": "character on right 45–60%; keep left 45% quiet for giant MOOWORK type; safe top 12%",
-      "alt": "MOOWORK 小牛与自然世界主插画",
-      "status": "placeholder"
+      "assetKey": "specimen.seed",
+      "path": "original/specimens.svg#seed-symbol",
+      "format": "svg-symbol",
+      "usage": "hero fragment, experience cover, experience catalog card",
+      "status": "ready",
+      "replaceable": true
     },
     {
-      "assetKey": "home.nature",
-      "path": "homepage/nature-panorama.webp",
-      "width": 3840,
-      "height": 2160,
-      "ratio": "16:9",
-      "transparent": false,
-      "usage": "homepage scene 2 full-bleed natural world",
-      "crop": "full bleed; key orchard/roots detail in centre-right; left side may be darkened by overlay",
-      "alt": "MOOWORK 自然世界全景插画",
-      "status": "placeholder"
+      "assetKey": "specimen.leaf",
+      "path": "original/specimens.svg#leaf-symbol",
+      "format": "svg-symbol",
+      "usage": "hero fragment, jobs cover, experience catalog card",
+      "status": "ready",
+      "replaceable": true
     },
     {
-      "assetKey": "home.orchard",
-      "path": "homepage/orchard-slice.webp",
-      "width": 1800,
-      "height": 1800,
-      "ratio": "1:1",
-      "transparent": true,
-      "usage": "homepage scene 3 floating orchard slice",
-      "crop": "object contains; island centred with transparent margins; soil/roots visible below",
-      "alt": "悬浮果园生态切片插画",
-      "status": "placeholder"
+      "assetKey": "specimen.flower",
+      "path": "original/specimens.svg#flower-symbol",
+      "format": "svg-symbol",
+      "usage": "resume cover, resume catalog card",
+      "status": "ready",
+      "replaceable": true
     },
     {
-      "assetKey": "plant.specimen",
-      "path": "plant-specimen/plant-specimen.webp",
-      "width": 1600,
-      "height": 2000,
-      "ratio": "4:5",
-      "transparent": true,
-      "usage": "resume plant overview + hotspots",
-      "crop": "full plant with flower/leaves/stem/roots; 8% margin; transparent or cream",
-      "alt": "简历生命树植物标本插画",
-      "status": "placeholder"
+      "assetKey": "specimen.fruit",
+      "path": "original/specimens.svg#fruit-symbol",
+      "format": "svg-symbol",
+      "usage": "hero fragment, resume catalog card",
+      "status": "ready",
+      "replaceable": true
+    },
+    {
+      "assetKey": "specimen.root",
+      "path": "original/specimens.svg#root-symbol",
+      "format": "svg-symbol",
+      "usage": "older resume catalog card",
+      "status": "ready",
+      "replaceable": true
     }
   ]
 }

@@ -1,53 +1,32 @@
-# MOOWORK 首页 · 四张关键插画需求
+# MOOWORK 首页样板 · 素材与替换清单
 
-第一轮只做 4 张，暂停此前 30 项批量资产计划。目标是把首页做成艺术叙事页，而不是等待填图的线框。
+本轮按“编辑式自然档案”完成首页。素材刻意控制在少量原创 SVG 线稿与 HTML/CSS 封面构图，不使用外部照片、商业字体或参考站资产。
 
-## 通用
+## 已使用素材
 
-- 风格：当代二维插画/预渲染图，可带黏土、陶瓷、纸艺或树脂雕塑感；统一左上前方柔光、柔和接触阴影、干净背景。
-- 色彩：奶油白 `#F2EFE6`、深苔绿 `#506B42`、嫩叶绿 `#B7C99C`、天空蓝 `#8CB6D0`、果实橙 `#E89B50`；低饱和。
-- 禁止：图片中出现文字；三维模型/三视图/骨骼要求；衣物、背包、工装、领带、职业道具、拟人直立、写实毛发、身体长植物；城市地标主导；虚构薪资/分数/数量。
-- 格式：WebP 优先（quality 82–90），sRGB；透明图用 WebP/PNG alpha。单张建议 < 1.2 MB。
-- 文件名固定；替换同名文件并在 `assets/asset-manifest.json` 把 `status` 改为 `ready`。
+| 素材 | 文件 / 实现 | 用途 | 来源 |
+|---|---|---|---|
+| 种子标本 | `assets/original/specimens.svg#seed-symbol` | 首屏碎片、真实经历封面、经历档案 | 本项目原创 SVG 线稿 |
+| 枝叶标本 | `assets/original/specimens.svg#leaf-symbol` | 首屏碎片、岗位封面、经历档案 | 本项目原创 SVG 线稿 |
+| 花朵标本 | `assets/original/specimens.svg#flower-symbol` | 简历封面、简历档案 | 本项目原创 SVG 线稿 |
+| 果实标本 | `assets/original/specimens.svg#fruit-symbol` | 首屏碎片、简历档案 | 本项目原创 SVG 线稿 |
+| 根系标本 | `assets/original/specimens.svg#root-symbol` | 旧版简历档案 | 本项目原创 SVG 线稿 |
+| 三张能力封面 | `index.html` + `shared/home.css` | 经历/岗位/简历三个作品封面 | 本项目原创排版与 CSS 构图 |
 
-## 1. 品牌首屏主插画
+未使用：3D、WebGL、外部照片、Pangram 商业字体、参考站图片或代码。
 
-- 路径：`assets/homepage/hero-calf.webp`
-- 尺寸：3200×1800（16:9），@2x
-- 用途：首页场景一，全屏铺满（`object-fit: cover`）
-- 构图：小牛/自然场景在画面右侧 45–60%；左侧 45% 保持安静，给巨型 `MOOWORK` 字留空间；顶部 12% 不要放关键内容。
-- 裁切：桌面 `object-position: 68% 52%`；移动端取同一张图的中右裁切。
-- 提示词方向：`2D editorial illustration, calm ordinary calf in a natural orchard world, clay/ceramic sculptural feel, cream and moss palette, soft daylight, character on right, quiet negative space on left, no text, no clothes, no props`
+## 仍可替换 / 待确认
 
-## 2. 自然世界全景
+- 五张 SVG 标本为**原创线稿样板**，可替换为更精细的二维植物插画；替换时保持同一套视觉语言，不改变档案结构。
+- 三张能力封面目前由 HTML/CSS 组版，若后续有正式插画，可把封面内层替换为图片，但保留标题、说明、入口和键盘焦点。
+- 果园数据为演示：候选映射采用“简历版本 / 经历事实”；岗位与申请映射尚未确认，未写入业务数据结构。
+- 字体仍为系统候选：展示字、宋体/思源宋体、等宽；未引入商业字体。正式字体授权待确认。
 
-- 路径：`assets/homepage/nature-panorama.webp`
-- 尺寸：3840×2160（16:9），@2x
-- 用途：首页场景二，全屏铺满；滚动时缓慢缩放
-- 构图：天空/远山→土地/根系→植物/果园的连续自然世界；关键细节在画面中右；左侧可被深绿色蒙层压暗。
-- 提示词方向：`surreal natural orchard landscape, layered sky, soil, roots, botanical specimens, cream and green palette, soft daylight, cinematic depth, centred-right focal point, no text, no landmarks`
+## 参考与借鉴边界
 
-## 3. 悬浮果园生态切片
+- Walton Family Foundation：米白纸面、大尺度衬线、散落小图与档案式留白。
+- Cuberto：大标题与大幅作品封面、清楚的标题层级。
+- Pangram Pangram：卡片/列表目录、名称与规格的浏览节奏。
+- Linear：侧栏、列表、详情的清晰分工；本项目保持米白/深绿，不照搬黑色主题。
 
-- 路径：`assets/homepage/orchard-slice.webp`
-- 尺寸：1800×1800（1:1），@2x
-- 用途：首页场景三，右侧悬浮切片；滚动时轻微旋转/缩放
-- 构图：完整悬浮岛/土层切片，苔藓、根系、植物、少量果实；透明背景，四周留白 10%。
-- 提示词方向：`floating botanical island slice, moss soil, visible roots, orchard plants and a few fruits, clay/ceramic sculptural feel, transparent background, soft daylight, no text`
-
-## 4. 完整植物标本
-
-- 路径：`assets/plant-specimen/plant-specimen.webp`
-- 尺寸：1600×2000（4:5），@2x
-- 用途：简历生成页植物总览；可点击花朵/枝叶/主茎/根系热点
-- 构图：完整植物，花朵、叶片、主茎、根系清楚分离；透明或奶油底；四周留 8% 安全边距。
-- 提示词方向：`complete botanical specimen illustration, flower, leaves, stem, roots clearly separated, scientific observation composition, cream background, soft shadows, no text`
-
-## 接入
-
-1. 文件放到对应路径；
-2. `assets/asset-manifest.json` 把该条 `status` 改为 `ready`；
-3. 刷新首页/植物页；只有 `ready` 的条目会替换画面，缺失时保持艺术构图而不显示技术占位标签；
-4. 用 `?debug=1` 可查看 debug 标签；正常页面不显示路径/尺寸/技术说明。
-
-正式图片未接入前，不得宣称首页视觉已完成。
+以上为浏览器实际观察后的设计借鉴；没有声称动画参数来自参考站源码。
