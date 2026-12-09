@@ -110,7 +110,7 @@ body{margin:0;background:#F2EFE6;color:#14352A;font-family:"PingFang SC","Hiragi
   const momentum = () => {
     x = clamp(x + velocity);
     velocity *= .94;
-    render();
+    render(); updateCount();
     if (Math.abs(velocity) > .1) raf = requestAnimationFrame(momentum); else raf = 0;
   };
   const placeChip = e => { chip.style.left = e.clientX + 'px'; chip.style.top = e.clientY + 'px'; chip.classList.add('visible'); };
@@ -155,7 +155,7 @@ body{margin:0;background:#F2EFE6;color:#14352A;font-family:"PingFang SC","Hiragi
     e.preventDefault();
     const step = cards[0].getBoundingClientRect().width + innerWidth * .03;
     x = clamp(x + (e.key === 'ArrowRight' ? -step : step));
-    stop(); render();
+    stop(); render(); updateCount();
   });
   gallery.tabIndex = 0;
   render();

@@ -35,6 +35,14 @@ http://127.0.0.1:4173/design-lab/site-mvp/prototypes/
 - 截图：`prototypes-evidence/b-drag-0/1/2.png`
 - 录屏：`recordings/prototype-b.webm`
 
+## 2026-12-10 实机复验
+
+- 预览 `http://127.0.0.1:4173/design-lab/site-mvp/prototypes/`（`python3 -m http.server 4173`），1440×900，0 console 错误。
+- A：0→720px 正向放大与下一场景推入完成，回滚到 0 完整复原（标题 scale 2.6→1、下一场景回到视口下方）；页面末尾 `outro` 90vh 为原型结束标记，非空白事故。
+- B：首屏第一件完整、下一件右侧露出，01/03 正确；鼠标拖拽、惯性、`← →` 键盘均可切页，末页钳制无第四页。
+- 修复：作品计数器此前只在 pointermove 时刷新，键盘切页与惯性滑动后仍显示旧页码；已在 `momentum()` 与 `keydown` 中同步调用 `updateCount()`。
+- 复验：键盘 01→02→03、末页钳制、回退 02、惯性滑到 03，计数均随页面更新。
+
 ## 2026-12-10 参考观察后的调整
 
 - B 的作品框改为 1040px 最大宽度、6vh 行距，使下一件作品在视口底部露出；图片保持完整 16:10，不从完全隐藏开始。
