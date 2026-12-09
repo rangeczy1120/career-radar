@@ -30,7 +30,7 @@ http://127.0.0.1:4173/design-lab/site-mvp/prototypes/
 
 - 三件 16:10、最大 1040px 的完整产品画面横向排列，第一件完整显示、下一件在右侧露出。
 - 按住鼠标拖动横向浏览，松手带轻量惯性；支持 `← →` 键盘和触屏横向拖动。
-- 鼠标进入时显示 DRAG 光标；图片相对拖拽位移做轻微内部视差。
+- 鼠标进入时显示跟随光标的“按住拖拽”提示（米白底/深绿字，拖动时反色），不使用右上角固定提示；图片相对拖拽位移做轻微内部视差。
 - 不使用隐藏到离开视口的 clip 揭示，不叠加资料/AI 建议浮层。
 - 截图：`prototypes-evidence/b-drag-0/1/2.png`
 - 录屏：`recordings/prototype-b.webm`
@@ -43,6 +43,6 @@ http://127.0.0.1:4173/design-lab/site-mvp/prototypes/
 ## 性能测量（绑定当前代码）
 
 - 设备：Mac（Apple Silicon），Chrome 158 headless，DPR 1，视口 1440×900。
-- 原型 A（滚动放大）：60.0fps，p95 16.7ms，0 个 >50ms 帧；使用约 0.2s 的轻量 scrub 追赶，并用 hero 上移 + 下一场景上推完成衔接。
+- 原型 A（滚动放大）：60.0fps，p95 16.7ms，0 个 >50ms 帧；0.3s 轻量 scrub，标题放大 1.2 时间单位，下一场景 0.7 时间单位 power2.inOut 上推，hero 同步上移，形成带阻力的推页。
 - 原型 B（鼠标拖拽）：60.3fps，p95 16.7ms，0 个 >50ms 帧。
 - 真实 Safari 尚未验证；不能以 headless Chrome 数据代替实际观感验收。

@@ -90,14 +90,15 @@ body{margin:0;background:#F2EFE6;color:#14352A;font-family:"PingFang SC","Hiragi
 gsap.registerPlugin(ScrollTrigger);
 gsap.set('.next-scene', { yPercent: 100, visibility: 'visible' });
 const tl = gsap.timeline({
-  scrollTrigger: { trigger: '.stage', start: 'top top', end: 'bottom bottom', scrub: .2 }
+  scrollTrigger: { trigger: '.stage', start: 'top top', end: 'bottom bottom', scrub: .3 }
 });
-tl.to('.hero-wordmark', { scale: 2.6, yPercent: -4, ease: 'none' }, 0)
-  .to('.hero-photos', { yPercent: -6, ease: 'none' }, 0)
+tl.to('.hero-wordmark', { scale: 2.6, yPercent: -4, ease: 'none', duration: 1.2 }, 0)
+  .to('.hero-photos', { yPercent: -6, ease: 'none', duration: 1.2 }, 0)
   .to('.hero-statement, .eyebrow', { y: -30, opacity: 0, ease: 'none', duration: .22 }, 0)
-  .to('.hero-scene', { yPercent: -22, ease: 'none', duration: .46 }, .52)
-  .fromTo('.next-scene', { yPercent: 100 }, { yPercent: 0, ease: 'power1.inOut', duration: .46 }, .52)
-  .fromTo('.next-copy', { y: 24, opacity: 0 }, { y: 0, opacity: 1, ease: 'power2.out', duration: .2 }, .76);
+  .to('.hero-scene', { yPercent: -24, ease: 'none', duration: .7 }, .5)
+  .fromTo('.next-scene', { yPercent: 100 }, { yPercent: 0, ease: 'power2.inOut', duration: .7 }, .5)
+  .fromTo('.next-copy', { y: 24, opacity: 0 }, { y: 0, opacity: 1, ease: 'power2.out', duration: .25 }, 1.02)
+  .to({}, { duration: .15 }, 1.27);
 </script>
 </body>
 </html>

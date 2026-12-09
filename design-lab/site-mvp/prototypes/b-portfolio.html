@@ -20,8 +20,6 @@ body{margin:0;background:#F2EFE6;color:#14352A;font-family:"PingFang SC","Hiragi
 .gallery-head{display:flex;justify-content:space-between;align-items:end;gap:20px;padding:0 max(24px,7vw) 26px}
 .gallery-head p{margin:0;font:10px/1.4 ui-monospace,Menlo,monospace;letter-spacing:.1em;color:#506B42}
 .gallery-head span{font:10px/1.4 ui-monospace,Menlo,monospace;letter-spacing:.08em;color:#5D6B60}
-.gallery-hint{display:inline-flex;align-items:center;gap:7px;padding:7px 12px;background:#D5F35B;color:#14352A!important;border-radius:999px;font:10px/1 ui-monospace,Menlo,monospace;letter-spacing:.08em;box-shadow:0 6px 16px rgb(31 48 41 / 12%)}
-.gallery-hint b{font-weight:600;letter-spacing:.1em}
 .drag-gallery{overflow:hidden;cursor:grab;touch-action:pan-y;position:relative;user-select:none}
 .drag-gallery.dragging{cursor:grabbing}
 .drag-track{display:flex;gap:3vw;width:max-content;padding:0 max(24px,7vw);will-change:transform;transform:translate3d(0,0,0)}
@@ -39,8 +37,9 @@ body{margin:0;background:#F2EFE6;color:#14352A;font-family:"PingFang SC","Hiragi
 .work-card.row-2 .work-desk p{color:#5D6B60}
 .work-link{color:#506B42;font-size:12px;text-decoration:none;border-bottom:1px solid rgb(80 107 66 / 38%);padding-bottom:3px;white-space:nowrap}
 .work-card.row-2 .work-link{color:#506B42;border-color:rgb(80 107 66 / 38%)}
-.drag-chip{position:fixed;left:0;top:0;z-index:35;pointer-events:none;padding:7px 12px;background:#D5F35B;color:#14352A;font:10px/1 ui-monospace,Menlo,monospace;letter-spacing:.1em;border-radius:999px;transform:translate(-50%,-50%) scale(.9);opacity:0;transition:opacity .15s ease,transform .15s ease}
-.drag-gallery.dragging .drag-chip{opacity:1;transform:translate(-50%,-50%) scale(1)}
+.drag-chip{position:fixed;left:0;top:0;z-index:35;pointer-events:none;padding:7px 11px;background:rgb(242 239 230 / 96%);color:#14352A;border:1px solid rgb(80 107 66 / 32%);border-radius:2px;font:11px/1.1 "PingFang SC","Noto Sans SC",sans-serif;letter-spacing:.04em;box-shadow:0 8px 20px rgb(31 48 41 / 12%);transform:translate(-50%,calc(-100% - 14px));opacity:0;transition:opacity .15s ease,background .15s ease,color .15s ease}
+.drag-chip.visible{opacity:1}
+.drag-gallery.dragging .drag-chip{background:#14352A;color:#F2EFE6;border-color:#14352A}
 .b-outro{min-height:42vh;display:grid;place-items:center;padding:60px 24px;border-top:1px solid rgb(80 107 66 / 16%);color:#506B42;font:11px/1.4 ui-monospace,Menlo,monospace;letter-spacing:.08em;text-align:center}
 @media (max-width:720px){
   .work-card{flex-basis:86vw}
@@ -59,7 +58,7 @@ body{margin:0;background:#F2EFE6;color:#14352A;font-family:"PingFang SC","Hiragi
     <p>大幅产品画面、相邻作品露出、拖拽横向浏览。这里只验证作品集的空间关系、图片比例与拖拽手感，不验证业务交互。</p>
   </section>
   <section class="gallery-section" aria-label="作品集，可拖拽">
-    <div class="gallery-head"><p>Selected projects / 01—03</p><span class="gallery-hint">按住拖动 <b>DRAG ↔</b></span></div>
+    <div class="gallery-head"><p>Selected projects / 01—03</p><span>按住拖动或使用 ← →</span></div>
     <div class="drag-gallery" id="gallery">
       <div class="drag-track" id="track">
         <article class="work-card" data-index="0">
@@ -75,7 +74,7 @@ body{margin:0;background:#F2EFE6;color:#14352A;font-family:"PingFang SC","Hiragi
           <div class="work-bar"><span class="work-index">03 / 03</span><div class="work-title"><h2>AI 简历生成</h2></div><div class="work-desk"><p>目标岗位、真实经历与完整简历文档。</p></div><a class="work-link" href="../resume.html">打开 AI 简历 ↗</a></div>
         </article>
       </div>
-      <div class="drag-chip" id="chip">DRAG ←→</div>
+      <div class="drag-chip" id="chip">按住拖拽</div>
     </div>
   </section>
   <footer class="b-outro">Prototype B end · 仅用于拖拽展陈与比例验证</footer>
@@ -103,14 +102,15 @@ body{margin:0;background:#F2EFE6;color:#14352A;font-family:"PingFang SC","Hiragi
     render();
     if (Math.abs(velocity) > .1) raf = requestAnimationFrame(momentum); else raf = 0;
   };
-  const placeChip = e => { chip.style.left = e.clientX + 'px'; chip.style.top = e.clientY + 'px'; };
+  const placeChip = e => { chip.style.left = e.clientX + 'px'; chip.style.top = e.clientY + 'px'; chip.classList.add('visible'); };
   gallery.addEventListener('dragstart', e => e.preventDefault());
   gallery.addEventListener('pointerdown', e => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     pressed = true; dragging = false; moved = 0; startX = lastX = e.clientX; startTrack = x; lastT = performance.now(); velocity = 0;
-    placeChip(e); gallery.setPointerCapture?.(e.pointerId); stop();
+    placeChip(e); chip.textContent = '拖动中'; gallery.setPointerCapture?.(e.pointerId); stop();
   });
   gallery.addEventListener('pointermove', e => {
+    if (e.pointerType === 'mouse') placeChip(e);
     if (!pressed) return;
     const dx = e.clientX - startX;
     if (!dragging) {
@@ -130,10 +130,12 @@ body{margin:0;background:#F2EFE6;color:#14352A;font-family:"PingFang SC","Hiragi
     if (dragging) {
       dragging = false;
       gallery.classList.remove('dragging');
+      chip.textContent = '按住拖拽';
       if (Math.abs(velocity) > .5) momentum();
     }
   };
-  gallery.addEventListener('pointerenter', e => { chip.style.left = e.clientX + 'px'; chip.style.top = e.clientY + 'px'; });
+  gallery.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') placeChip(e); });
+  gallery.addEventListener('pointerleave', () => { if (!pressed) chip.classList.remove('visible'); });
   gallery.addEventListener('pointerup', end);
   gallery.addEventListener('pointercancel', end);
   gallery.addEventListener('click', e => { if (moved > 6) { e.preventDefault(); e.stopPropagation(); moved = 0; } }, true);
