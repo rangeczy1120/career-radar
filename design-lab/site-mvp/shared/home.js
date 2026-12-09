@@ -75,9 +75,9 @@
 
     // Hero scrolls away normally; the wordmark grows while it leaves.
     gsap.timeline({
-      scrollTrigger: { trigger: '.hero', start: 'top top', end: 'bottom top', scrub: true }
+      scrollTrigger: { trigger: '.hero', start: 'top 66px', end: 'bottom bottom', scrub: true }
     })
-      .to('.hero-wordmark', { scale: 1.7, yPercent: -3, ease: 'none' }, 0)
+      .to('.hero-wordmark', { scale: 2.2, yPercent: -3, ease: 'none' }, 0)
       .to('.hero-collage', { y: -36, scale: 1.02, ease: 'none' }, 0)
       .to('.hero-statement', { y: -24, opacity: .35, ease: 'none' }, 0)
       .to('.hero-top, .hero-foot', { opacity: .35, ease: 'none' }, 0);
@@ -85,7 +85,7 @@
     // Industry: independent short sticky, continuous direct rotation.
     function syncWheel(progress) {
       if (!wheel) return;
-      const rotation = -288 * progress;
+      const rotation = -288 * Math.min(1, progress / .85);
       gsap.set(wheel, { rotation });
       wheel.style.setProperty('--wheel-rot', rotation + 'deg');
       setIndustry(Math.round(-rotation / 72));
@@ -112,6 +112,13 @@
         ease: 'none',
         scrollTrigger: { trigger: '.photo-bridge', start: 'top bottom', end: 'bottom top', scrub: true }
       });
+    gsap.from('.bridge-inner .line > span', {
+      yPercent: 105,
+      duration: .9,
+      stagger: .12,
+      ease: 'power3.out',
+      scrollTrigger: { trigger: '.photo-bridge', start: 'top 65%', once: true }
+    });
     gsap.fromTo('.bridge-inner',
       { y: '12vh' },
       {
@@ -120,31 +127,47 @@
         scrollTrigger: { trigger: '.photo-bridge', start: 'top bottom', end: 'bottom top', scrub: true }
       });
 
-    // Project 01: documents unfold and reorganize.
-    const p1 = gsap.timeline({
+    // Project 01: large UI panel reveals from the bottom; no floating labels.
+    gsap.fromTo('.project-a .project-media', { clipPath: 'inset(0 0 100% 0)' }, {
+      clipPath: 'inset(0 0 0% 0)', ease: 'none',
       scrollTrigger: { trigger: '.project-a', start: 'top 76%', end: 'bottom 45%', scrub: true }
     });
-    p1.fromTo('.project-a .project-media', { clipPath: 'inset(0 0 100% 0)' }, { clipPath: 'inset(0 0 0% 0)', ease: 'none', duration: .35 }, 0)
-      .fromTo('.project-a .doc-stack i', { y: -34, rotate: -4, opacity: 0 }, { y: 0, rotate: 0, opacity: 1, stagger: .06, duration: .2, ease: 'none' }, .12)
-      .to('.project-a .doc-stack i', { x: -34, opacity: 0, stagger: .05, duration: .18, ease: 'none' }, .62)
-      .fromTo('.project-a .frame-detail', { y: 18, opacity: 0 }, { y: 0, opacity: 1, duration: .16, ease: 'none' }, .42);
+    gsap.fromTo('.project-a .project-media img', { scale: 1.05 }, {
+      scale: 1, ease: 'none',
+      scrollTrigger: { trigger: '.project-a', start: 'top 76%', end: 'bottom 45%', scrub: true }
+    });
+    gsap.from('.project-a .project-meta > *', {
+      y: 18, opacity: 0, stagger: .06, duration: .5, ease: 'power2.out',
+      scrollTrigger: { trigger: '.project-a', start: 'top 70%', once: true }
+    });
 
-    // Project 02: target/requirements/capabilities layer together.
-    const p2 = gsap.timeline({
+    // Project 02: large UI panel reveals laterally.
+    gsap.fromTo('.project-b .project-media', { clipPath: 'inset(0 100% 0 0)' }, {
+      clipPath: 'inset(0 0% 0 0)', ease: 'none',
       scrollTrigger: { trigger: '.project-b', start: 'top 76%', end: 'bottom 45%', scrub: true }
     });
-    p2.fromTo('.project-b .project-media', { x: 46, opacity: .35, scale: .98 }, { x: 0, opacity: 1, scale: 1, ease: 'none', duration: .34 }, 0)
-      .fromTo('.project-b .match-layer span', { x: 24, y: 16, opacity: 0 }, { x: 0, y: 0, opacity: 1, stagger: .07, duration: .2, ease: 'none' }, .16)
-      .fromTo('.project-b .frame-detail', { x: -24, opacity: 0 }, { x: 0, opacity: 1, duration: .16, ease: 'none' }, .42);
+    gsap.fromTo('.project-b .project-media img', { x: 28, scale: 1.03 }, {
+      x: 0, scale: 1, ease: 'none',
+      scrollTrigger: { trigger: '.project-b', start: 'top 76%', end: 'bottom 45%', scrub: true }
+    });
+    gsap.from('.project-b .project-meta > *', {
+      y: 18, opacity: 0, stagger: .06, duration: .5, ease: 'power2.out',
+      scrollTrigger: { trigger: '.project-b', start: 'top 70%', once: true }
+    });
 
-    // Project 03: resume pieces assemble around the document.
-    const p3 = gsap.timeline({
+    // Project 03: large document reveals; compare strip follows.
+    gsap.fromTo('.project-c .project-media', { clipPath: 'inset(0 0 100% 0)' }, {
+      clipPath: 'inset(0 0 0% 0)', ease: 'none',
       scrollTrigger: { trigger: '.project-c', start: 'top 76%', end: 'bottom 45%', scrub: true }
     });
-    p3.fromTo('.project-c .project-media', { clipPath: 'inset(0 0 100% 0)' }, { clipPath: 'inset(0 0 0% 0)', ease: 'none', duration: .34 }, 0)
-      .fromTo('.project-c .assemble-layer span', { y: 18, opacity: 0 }, { y: 0, opacity: 1, stagger: .07, duration: .2, ease: 'none' }, .18)
-      .fromTo('.project-c .frame-detail', { scale: .94, opacity: 0 }, { scale: 1, opacity: 1, duration: .16, ease: 'none' }, .44)
-      .fromTo('.project-c .project-compare > *', { y: 14, opacity: 0 }, { y: 0, opacity: 1, stagger: .05, duration: .15, ease: 'none' }, .52);
+    gsap.fromTo('.project-c .project-media img', { scale: 1.04 }, {
+      scale: 1, ease: 'none',
+      scrollTrigger: { trigger: '.project-c', start: 'top 76%', end: 'bottom 45%', scrub: true }
+    });
+    gsap.from('.project-c .project-meta-row > *, .project-c .project-compare > *', {
+      y: 18, opacity: 0, stagger: .06, duration: .5, ease: 'power2.out',
+      scrollTrigger: { trigger: '.project-c', start: 'top 70%', once: true }
+    });
 
     // Final.
     gsap.to('.final-bg img', {
