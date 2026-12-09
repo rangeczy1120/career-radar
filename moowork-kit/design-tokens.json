@@ -13,7 +13,7 @@
     "chineseName": "哞工",
     "taglineEnglish": "A LITTLE MOO. A BIG FUTURE.",
     "taglineChinese": "小牛马，大未来。",
-    "logoPrimary": "原创牛马剪影",
+    "logoPrimary": "原创小牛剪影",
     "logoSecondary": "悬浮生态切片",
     "finalVectorLogoDelivered": false,
     "character3DModelDelivered": false
@@ -86,7 +86,7 @@
     "fallback": "system-ui, PingFang SC, Microsoft YaHei, sans-serif"
   },
   "materials": {
-    "status": "confirmed_direction",
+    "status": "confirmed_direction_2d_illustration; 3d material tuning paused 2026-12-09",
     "character": "平滑细腻磨砂陶瓷；高质量树脂可作角色材质方案",
     "terrain": [
       "岩石",
@@ -119,7 +119,8 @@
     "reducedMotion": true,
     "webglFallback": true,
     "autoPlaySound": false,
-    "scrollHijacking": false
+    "scrollHijacking": false,
+    "mode": "2d-css-js; no webgl required"
   },
   "implementationSuggestions": {
     "status": "proposed_not_confirmed",
@@ -147,7 +148,7 @@
     "surfaceCandidate": "#FFFFFF"
   },
   "worldMapping": {
-    "character": "用户化身",
+    "character": "小牛（用户化身，二维插画）",
     "seed": "真实经历与能力素材",
     "roots": "个人经历事实库",
     "stem": "简历定位及内容结构",
@@ -182,5 +183,52 @@
     "虚假进度",
     "一键自动投递",
     "未确认方案替换正式网站"
-  ]
+  ],
+  "implementation": {
+    "status": "confirmed_2026-12-09",
+    "mode": "lightweight-2d",
+    "formats": [
+      "png",
+      "webp",
+      "svg"
+    ],
+    "no3d": true,
+    "noWebglRequired": true,
+    "homepageSections": [
+      "brand-hero",
+      "core-capabilities",
+      "personal-orchard"
+    ],
+    "resourceSplit": {
+      "art": 15,
+      "ux": 25,
+      "coreAi": 60
+    },
+    "assetRules": [
+      "independent-replaceable",
+      "transparent-png-webp",
+      "2x-export",
+      "alt-text",
+      "fallback",
+      "no-geometry-placeholder-as-final"
+    ],
+    "archived": [
+      "3d-character",
+      "three-view",
+      "rigging",
+      "glb",
+      "webgl-scene",
+      "design-lab-3d"
+    ],
+    "priority": [
+      "facts-library",
+      "ai-fact-extraction-evidence",
+      "jd-match",
+      "resume-generation",
+      "ai-local-edit",
+      "diff-accept-reject-undo",
+      "versions-save-export",
+      "job-application"
+    ]
+  }
 }

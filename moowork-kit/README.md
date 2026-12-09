@@ -1,5 +1,8 @@
 # MOOWORK（哞工）共享设计与协作包 V2.0
 
+> **2026-12-09 方向调整：** 项目转为轻量二维艺术 + 专业功能 + 核心 AI 优先；暂停三维角色/三视图/材质调参/复杂动作/实时三维世界/大型 Design Lab。二维资产与视觉预览见 [DESIGN_BASELINE](DESIGN_BASELINE.md)、[DECISIONS](docs/progress/DECISIONS.md)、[ROADMAP](docs/progress/ROADMAP.md) 与 [design-lab/visual-preview.html](../design-lab/visual-preview.html)。
+
+
 
 **A LITTLE MOO. A BIG FUTURE. · 小牛马，大未来。**
 
