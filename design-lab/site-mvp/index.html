@@ -160,53 +160,51 @@
       </div>
     </div>
 
-    <div class="projects">
-      <article class="project project-a">
-        <div class="project-media">
-          <img src="assets/work/experience.webp" alt="经历库产品界面演示" loading="lazy" decoding="async">
-        </div>
-        <div class="project-meta">
-          <p class="project-index">01 / 03</p>
-          <h3>个人经历库</h3>
-          <p>原始资料、结构化事实与证据关联；确认过的内容才进入匹配与简历。</p>
-          <ul class="project-points"><li>原始资料 → 结构化事实</li><li>每条事实可定位证据与核验状态</li></ul>
-          <span class="project-tag">真实积累</span>
-          <a class="work-link" href="experience.html">打开经历库 <span>↗</span></a>
-        </div>
-      </article>
+    <div class="works-gallery" id="works-gallery">
+      <div class="works-gallery-head shell">
+        <p>Selected projects · 按住拖拽</p>
+        <span id="work-pagecount">01 / 03</span>
+      </div>
+      <div class="drag-gallery" id="work-gallery" tabindex="0" aria-label="作品集，可按住拖拽或使用左右方向键浏览">
+        <div class="drag-track" id="work-track">
+          <article class="work-card" data-work="0">
+            <div class="work-frame">
+              <img draggable="false" src="assets/work/experience.webp" alt="经历库产品界面演示" loading="lazy" decoding="async">
+            </div>
+            <div class="work-bar">
+              <span class="work-index">01 / 03</span>
+              <div class="work-title"><h3>个人经历库</h3></div>
+              <div class="work-desk"><p>原始资料、结构化事实与证据关联；确认过的内容才进入匹配与简历。</p></div>
+              <a class="work-link" href="experience.html">打开经历库 <span>↗</span></a>
+            </div>
+          </article>
 
-      <article class="project project-b">
-        <div class="project-media">
-          <img src="assets/work/jobs.webp" alt="岗位探索产品界面演示" loading="lazy" decoding="async">
-        </div>
-        <div class="project-meta project-meta-row">
-          <div><p class="project-index">02 / 03</p><h3>岗位探索</h3></div>
-          <p>按行业、城市与来源浏览岗位；公共事实与个人匹配分开呈现。</p>
-          <div><span class="project-tag">精准匹配</span><a class="work-link" href="jobs.html">查看岗位 <span>↗</span></a></div>
-        </div>
-      </article>
+          <article class="work-card row-2" data-work="1">
+            <div class="work-frame">
+              <img draggable="false" src="assets/work/jobs.webp" alt="岗位探索产品界面演示" loading="lazy" decoding="async">
+            </div>
+            <div class="work-bar">
+              <span class="work-index">02 / 03</span>
+              <div class="work-title"><h3>岗位探索</h3></div>
+              <div class="work-desk"><p>按行业、城市与来源浏览岗位；公共事实与个人匹配分开呈现。</p></div>
+              <a class="work-link" href="jobs.html">查看岗位 <span>↗</span></a>
+            </div>
+          </article>
 
-      <article class="project project-c">
-        <div class="project-media">
-          <img src="assets/work/resume.webp" alt="AI 简历编辑器产品界面演示" loading="lazy" decoding="async">
+          <article class="work-card" data-work="2">
+            <div class="work-frame">
+              <img draggable="false" src="assets/work/resume.webp" alt="AI 简历编辑器产品界面演示" loading="lazy" decoding="async">
+            </div>
+            <div class="work-bar">
+              <span class="work-index">03 / 03</span>
+              <div class="work-title"><h3>AI 简历生成</h3></div>
+              <div class="work-desk"><p>选择岗位与经历，编辑正文、核对依据并保存独立版本；每句话都能追溯回事实。</p></div>
+              <a class="work-link" href="resume.html">打开 AI 简历 <span>↗</span></a>
+            </div>
+          </article>
         </div>
-        <div class="project-meta project-meta-row">
-          <div>
-            <p class="project-index">03 / 03</p>
-            <h3>AI 简历生成</h3>
-          </div>
-          <p>选择岗位与经历，编辑正文、核对依据并保存独立版本；每句话都能追溯回事实。</p>
-          <div>
-            <span class="project-tag">持续成长</span>
-            <a class="work-link" href="resume.html">打开 AI 简历 <span>↗</span></a>
-          </div>
-        </div>
-        <div class="project-compare">
-          <div><span>整理前</span><p>参与 AI Agent 项目，做过岗位整理和简历相关工作。</p></div>
-          <b>AI 整理</b>
-          <div><span>整理后</span><p>整理岗位 JD 与真实经历，设计匹配与简历草稿流程；核对来源与数字。</p></div>
-        </div>
-      </article>
+        <div class="drag-chip" id="work-chip">按住拖拽</div>
+      </div>
     </div>
   </section>
 

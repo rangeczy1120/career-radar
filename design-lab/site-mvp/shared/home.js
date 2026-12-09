@@ -56,6 +56,93 @@
     document.querySelectorAll('.reveal').forEach(el => io.observe(el));
   }
 
+  // Works gallery: drag / inertia / keyboard, ported from prototype B.
+  const workGallery = document.querySelector('#work-gallery');
+  const workTrack = document.querySelector('#work-track');
+  if (workGallery && workTrack) {
+    const workCards = [...workTrack.querySelectorAll('.work-card')];
+    const workChip = document.querySelector('#work-chip');
+    const workCount = document.querySelector('#work-pagecount');
+    let x = 0, startX = 0, startTrack = 0, pressed = false, dragging = false, moved = 0, lastX = 0, lastT = 0, velocity = 0, raf = 0;
+    const maxX = () => Math.min(0, -(workTrack.scrollWidth - workGallery.clientWidth));
+    const clamp = v => Math.max(maxX(), Math.min(0, v));
+    const pageX = i => {
+      const card = workCards[Math.max(0, Math.min(workCards.length - 1, i))];
+      return clamp(-(card.offsetLeft + card.offsetWidth / 2 - workGallery.clientWidth / 2));
+    };
+    const nearestPage = () => {
+      let best = 0, dist = Infinity;
+      workCards.forEach((_, i) => { const d = Math.abs(x - pageX(i)); if (d < dist) { dist = d; best = i; } });
+      return best;
+    };
+    const updateCount = () => {
+      if (workCount) workCount.textContent = String(nearestPage() + 1).padStart(2, '0') + ' / ' + String(workCards.length).padStart(2, '0');
+    };
+    const render = () => {
+      workTrack.style.transform = 'translate3d(' + x + 'px,0,0)';
+      workCards.forEach(card => {
+        const img = card.querySelector('img');
+        if (img) img.style.transform = 'translate3d(' + (-x * .025) + 'px,0,0)';
+      });
+    };
+    const stop = () => { cancelAnimationFrame(raf); raf = 0; };
+    const momentum = () => {
+      x = clamp(x + velocity);
+      velocity *= .94;
+      render(); updateCount();
+      raf = Math.abs(velocity) > .1 ? requestAnimationFrame(momentum) : 0;
+    };
+    const placeChip = e => {
+      if (!workChip) return;
+      workChip.style.left = e.clientX + 'px';
+      workChip.style.top = e.clientY + 'px';
+      workChip.classList.add('visible');
+    };
+    workGallery.addEventListener('dragstart', e => e.preventDefault());
+    workGallery.addEventListener('pointerdown', e => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      pressed = true; dragging = false; moved = 0; startX = lastX = e.clientX; startTrack = x; lastT = performance.now(); velocity = 0;
+      placeChip(e); if (workChip) workChip.textContent = '拖动中'; workGallery.setPointerCapture?.(e.pointerId); stop();
+    });
+    workGallery.addEventListener('pointermove', e => {
+      if (e.pointerType === 'mouse') placeChip(e);
+      if (!pressed) return;
+      const dx = e.clientX - startX;
+      if (!dragging) {
+        if (Math.abs(dx) < 5) return;
+        dragging = true; workGallery.classList.add('dragging');
+      }
+      const now = performance.now();
+      moved = Math.max(moved, Math.abs(dx));
+      x = clamp(startTrack + dx);
+      velocity = (e.clientX - lastX) / Math.max(1, now - lastT) * 16;
+      lastX = e.clientX; lastT = now;
+      placeChip(e); render(); updateCount();
+    });
+    const end = () => {
+      if (!pressed) return;
+      pressed = false;
+      if (!dragging) return;
+      dragging = false; workGallery.classList.remove('dragging');
+      if (workChip) workChip.textContent = '按住拖拽';
+      if (!reduce.matches && Math.abs(velocity) > .5) momentum();
+    };
+    workGallery.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') placeChip(e); });
+    workGallery.addEventListener('pointerleave', () => { if (!pressed && workChip) workChip.classList.remove('visible'); });
+    workGallery.addEventListener('pointerup', end);
+    workGallery.addEventListener('pointercancel', end);
+    workGallery.addEventListener('click', e => { if (moved > 6) { e.preventDefault(); e.stopPropagation(); moved = 0; } }, true);
+    workGallery.addEventListener('keydown', e => {
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      e.preventDefault();
+      const step = workCards[0].getBoundingClientRect().width + innerWidth * .03;
+      x = clamp(x + (e.key === 'ArrowRight' ? -step : step));
+      stop(); render(); updateCount();
+    });
+    addEventListener('resize', () => { x = clamp(x); render(); updateCount(); });
+    render(); updateCount();
+  }
+
   if (!gsap || !ScrollTrigger || reduce.matches) return;
   gsap.registerPlugin(ScrollTrigger);
 
@@ -73,14 +160,15 @@
       delay: .1
     });
 
-    // Hero scrolls away normally; the wordmark grows while it leaves.
+    // Hero: prototype A's continuous camera push, handed off to the real industry section.
     gsap.timeline({
       scrollTrigger: { trigger: '.hero', start: 'top 66px', end: 'bottom bottom', scrub: true }
     })
-      .to('.hero-wordmark', { scale: 2.2, yPercent: -3, ease: 'none' }, 0)
-      .to('.hero-collage', { y: -36, scale: 1.02, ease: 'none' }, 0)
-      .to('.hero-statement', { y: -24, opacity: .35, ease: 'none' }, 0)
-      .to('.hero-top, .hero-foot', { opacity: .35, ease: 'none' }, 0);
+      .to('.hero-wordmark', { scale: 2.6, yPercent: -4, ease: 'none', duration: 1.4 }, 0)
+      .to('.hero-collage', { yPercent: -6, ease: 'none', duration: 1.4 }, 0)
+      .to('.hero-top, .hero-statement', { y: -30, opacity: 0, ease: 'none', duration: .22 }, 0)
+      .to('.hero-main', { yPercent: -24, ease: 'power2.inOut', duration: 1.0 }, .55)
+      .to('.hero-foot', { opacity: .2, ease: 'none', duration: .4 }, .8);
 
     // Industry: independent short sticky, continuous direct rotation.
     function syncWheel(progress) {
@@ -127,47 +215,7 @@
         scrollTrigger: { trigger: '.photo-bridge', start: 'top bottom', end: 'bottom top', scrub: true }
       });
 
-    // Project 01: large UI panel reveals from the bottom; no floating labels.
-    gsap.fromTo('.project-a .project-media', { clipPath: 'inset(0 0 100% 0)' }, {
-      clipPath: 'inset(0 0 0% 0)', ease: 'none',
-      scrollTrigger: { trigger: '.project-a', start: 'top 76%', end: 'bottom 45%', scrub: true }
-    });
-    gsap.fromTo('.project-a .project-media img', { scale: 1.05 }, {
-      scale: 1, ease: 'none',
-      scrollTrigger: { trigger: '.project-a', start: 'top 76%', end: 'bottom 45%', scrub: true }
-    });
-    gsap.from('.project-a .project-meta > *', {
-      y: 18, opacity: 0, stagger: .06, duration: .5, ease: 'power2.out',
-      scrollTrigger: { trigger: '.project-a', start: 'top 70%', once: true }
-    });
-
-    // Project 02: large UI panel reveals laterally.
-    gsap.fromTo('.project-b .project-media', { clipPath: 'inset(0 100% 0 0)' }, {
-      clipPath: 'inset(0 0% 0 0)', ease: 'none',
-      scrollTrigger: { trigger: '.project-b', start: 'top 76%', end: 'bottom 45%', scrub: true }
-    });
-    gsap.fromTo('.project-b .project-media img', { x: 28, scale: 1.03 }, {
-      x: 0, scale: 1, ease: 'none',
-      scrollTrigger: { trigger: '.project-b', start: 'top 76%', end: 'bottom 45%', scrub: true }
-    });
-    gsap.from('.project-b .project-meta > *', {
-      y: 18, opacity: 0, stagger: .06, duration: .5, ease: 'power2.out',
-      scrollTrigger: { trigger: '.project-b', start: 'top 70%', once: true }
-    });
-
-    // Project 03: large document reveals; compare strip follows.
-    gsap.fromTo('.project-c .project-media', { clipPath: 'inset(0 0 100% 0)' }, {
-      clipPath: 'inset(0 0 0% 0)', ease: 'none',
-      scrollTrigger: { trigger: '.project-c', start: 'top 76%', end: 'bottom 45%', scrub: true }
-    });
-    gsap.fromTo('.project-c .project-media img', { scale: 1.04 }, {
-      scale: 1, ease: 'none',
-      scrollTrigger: { trigger: '.project-c', start: 'top 76%', end: 'bottom 45%', scrub: true }
-    });
-    gsap.from('.project-c .project-meta-row > *, .project-c .project-compare > *', {
-      y: 18, opacity: 0, stagger: .06, duration: .5, ease: 'power2.out',
-      scrollTrigger: { trigger: '.project-c', start: 'top 70%', once: true }
-    });
+    // Works gallery is drag-driven (see below); no scroll-triggered clip reveals.
 
     // Final.
     gsap.to('.final-bg img', {
