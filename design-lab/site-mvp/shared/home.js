@@ -72,13 +72,20 @@
       delay: .1
     });
 
-    gsap.timeline({
-      scrollTrigger: { trigger: '.hero', start: 'top top', end: 'bottom top', scrub: true }
-    })
-      .to('.hero-wordmark', { scale: 1.055, y: -70, opacity: .32, ease: 'none' }, 0)
-      .to('.hero-statement', { y: -22, opacity: .5, ease: 'none' }, 0)
-      .to('.hero-collage', { y: 64, opacity: .5, ease: 'none' }, 0)
-      .to('.hero-top, .hero-foot', { opacity: .2, ease: 'none' }, 0);
+    // Camera push into the wordmark: the type stays the subject and keeps
+    // growing beyond the viewport; the collage only drifts underneath.
+    gsap.set('.hero-wordmark', { transformOrigin: '42% 38%' });
+    const heroTl = gsap.timeline({
+      scrollTrigger: {
+        trigger: '.hero', start: 'top top', end: '+=100%', scrub: 1,
+        pin: true, anticipatePin: 1, invalidateOnRefresh: true
+      }
+    });
+    heroTl
+      .to('.hero-wordmark', { scale: 4.4, yPercent: -6, ease: 'none' }, 0)
+      .to('.hero-collage', { scale: 1.07, y: -28, opacity: .55, ease: 'none' }, 0)
+      .to('.hero-bg', { scale: 1.05, ease: 'none' }, 0)
+      .to('.hero-statement, .hero-top, .hero-foot', { opacity: 0, y: -18, ease: 'none', duration: .35 }, 0);
 
     // Industry: vertical scroll drives horizontal art strip while pinned.
     const pin = document.querySelector('#industry-pin');

@@ -15,7 +15,7 @@ http://127.0.0.1:4173/design-lab/site-mvp/
 
 ## 首页结构
 
-1. **品牌首屏**：巨型 `MOO / WORK` + 单主角职业摄影海报。大幅工作/记录照片占右侧主画面，金融建筑、科技、办公、消费与自然照片错落叠放；保留自然饱和度与明暗层次，背景加入柔和渐变、纸张颗粒与抽象植物投影。
+1. **品牌首屏**：巨型 `MOO / WORK` + 单主角职业摄影海报。向下滚动时以字体为主体连续放大并突破视口，背景摄影仅做轻微差速；向上滚动完整反向播放。
 2. **行业探索**：桌面端由纵向滚动驱动横向展陈，GSAP ScrollTrigger pin + 进度 translateX；最后一张完整展示后平滑释放。移动端保留自然横向滑动；`← →` 可切换，行业入口可点击。
 3. **核心能力**：Sticky Product Showcase。左侧功能标题、说明、要点与入口，右侧统一比例（1.955:1）的大幅产品截图，并叠加局部细节放大；滚动依次展示经历库、岗位探索、AI 简历，每个阶段有稳定阅读区间，切换使用透明度、轻量位移与 clip-path 遮罩。
 4. **产品价值**：替换原种子/果园独立章节。深绿 + 暖白编辑排版，展示真实积累、精准匹配、持续成长三项价值，并用“整理前素材 → AI 整理 → 简历正文”的脱敏示例对比说明。
@@ -24,12 +24,19 @@ http://127.0.0.1:4173/design-lab/site-mvp/
 ## 动效
 
 - GSAP 3.12.5 + ScrollTrigger（CDN，仅预览）：
-  - 首屏照片错峰揭示；标题与拼贴随滚动缩放/位移；
+  - 首屏照片错峰揭示；首屏 pin 后以巨型字为主体连续放大，稳定 `transform-origin`，摄影轻微差速；
   - 行业区滚动驱动横向展陈，支持反向播放与末尾停留；
   - 产品区 sticky 三阶段展示与遮罩切换；
   - 产品价值逐项揭示；结尾背景轻微缩放与标题逐行揭示。
 - 移动端、`prefers-reduced-motion`、GSAP 未加载时：行业恢复自然横滑，产品区改为纵向全部展示，内容完整可访问。
 - 动画优先使用 `transform` / `opacity` / `clip-path`，避免滚动中动画化 width/height/top/left。
+
+## 流体光标
+
+- `shared/fluid.js`：轻量 WebGL2 二维流体（velocity/dye advection、压力求解、dissipation）；白色半透明拖尾，随鼠标速度扩散、融合并自然衰减。
+- 分辨率低于视口；鼠标停止约 4 秒后停止渲染并清空，页面隐藏时暂停。
+- 仅在首页启用；触屏、`prefers-reduced-motion`、无 WebGL2 时不启用（WebGL2 不可用时降级 Canvas2D）。
+- 产品展示区与价值区自动关闭；Canvas `pointer-events:none`，不影响点击、文字选择与原生光标。
 
 ## 六个页面
 
@@ -73,6 +80,7 @@ http://127.0.0.1:4173/design-lab/site-mvp/
 - [产品 · 经历](preview/home-works-1.png) · [产品 · 岗位](preview/home-works-2.png) · [产品 · 简历](preview/home-works-3.png)
 - [产品价值](preview/home-value.png) · [整理前后对比](preview/home-value-compare.png)
 - [结尾](preview/home-final.png)
+- [首屏放大 · 50%](preview/hero-zoom-50.png) · [首屏放大 · 100%](preview/hero-zoom-100.png) · [流体拖尾](preview/fluid-trail.png)
 - [移动端](preview/home-mobile.png)
 
 更完整的静态前后对比与参考站审计见桌面 `MOOWORK_开发交接/audit/`、`reference-audit/`、`DESIGN_AUDIT_2026-12-09.md`。
@@ -90,7 +98,8 @@ http://127.0.0.1:4173/design-lab/site-mvp/
 | `shared/site.css` | 六页公共导航/组件/工作台样式 |
 | `shared/site.js` | 导航 active、选中、toast、占位加载 |
 | `shared/home.css` | 首页布局、行业展陈、Sticky 产品展示、价值区、结尾 |
-| `shared/home.js` | GSAP ScrollTrigger、行业滚动/键盘、产品阶段切换 |
+| `shared/home.js` | GSAP ScrollTrigger、首屏字体放大、行业滚动/键盘、产品阶段切换 |
+| `shared/fluid.js` | WebGL2 流体光标（仅首页，含 Canvas2D 降级） |
 | `assets/industry/*.webp` | 行业摄影与首屏办公图 |
 | `assets/work/*.webp` | 三张产品界面 demo 截图 + 局部细节裁切 |
 | `assets/home/*` | 结尾道路图、纸张颗粒、植物投影 |
