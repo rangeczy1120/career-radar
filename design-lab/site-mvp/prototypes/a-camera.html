@@ -12,7 +12,7 @@ body{margin:0;background:#F2EFE6;color:#14352A;font-family:"PingFang SC","Hiragi
 .proto-nav{position:fixed;left:0;right:0;top:0;z-index:20;display:flex;justify-content:space-between;align-items:center;padding:14px 24px;background:rgb(242 239 230 / 94%);border-bottom:1px solid rgb(80 107 66 / 20%);font:11px/1.3 ui-monospace,Menlo,monospace;letter-spacing:.06em}
 .proto-nav a{color:#14352A;text-decoration:none;border-bottom:1px solid rgb(80 107 66 / 40%)}
 .proto-nav strong{font-family:"Bricolage Grotesque",system-ui,sans-serif;font-size:16px;letter-spacing:-.04em}
-.stage{position:relative;height:170vh;background:#F2EFE6}
+.stage{position:relative;height:180vh;background:#F2EFE6}
 .stage-inner{position:sticky;top:0;height:100vh;overflow:hidden;contain:paint;transform:translateZ(0)}
 .hero-scene{position:absolute;inset:0;will-change:transform;background:
   radial-gradient(900px 600px at 80% 10%, rgb(183 201 156 / 22%), transparent 64%),
@@ -90,15 +90,15 @@ body{margin:0;background:#F2EFE6;color:#14352A;font-family:"PingFang SC","Hiragi
 gsap.registerPlugin(ScrollTrigger);
 gsap.set('.next-scene', { yPercent: 100, visibility: 'visible' });
 const tl = gsap.timeline({
-  scrollTrigger: { trigger: '.stage', start: 'top top', end: 'bottom bottom', scrub: .3 }
+  scrollTrigger: { trigger: '.stage', start: 'top top', end: 'bottom bottom', scrub: .35 }
 });
-tl.to('.hero-wordmark', { scale: 2.6, yPercent: -4, ease: 'none', duration: 1.2 }, 0)
-  .to('.hero-photos', { yPercent: -6, ease: 'none', duration: 1.2 }, 0)
+tl.to('.hero-wordmark', { scale: 2.6, yPercent: -4, ease: 'none', duration: 1.4 }, 0)
+  .to('.hero-photos', { yPercent: -6, ease: 'none', duration: 1.4 }, 0)
   .to('.hero-statement, .eyebrow', { y: -30, opacity: 0, ease: 'none', duration: .22 }, 0)
-  .to('.hero-scene', { yPercent: -24, ease: 'none', duration: .7 }, .5)
-  .fromTo('.next-scene', { yPercent: 100 }, { yPercent: 0, ease: 'power2.inOut', duration: .7 }, .5)
-  .fromTo('.next-copy', { y: 24, opacity: 0 }, { y: 0, opacity: 1, ease: 'power2.out', duration: .25 }, 1.02)
-  .to({}, { duration: .15 }, 1.27);
+  .to('.hero-scene', { yPercent: -24, ease: 'none', duration: 1.0 }, .55)
+  .fromTo('.next-scene', { yPercent: 100 }, { yPercent: 0, ease: 'power2.inOut', duration: 1.0 }, .55)
+  .fromTo('.next-copy', { y: 24, opacity: 0 }, { y: 0, opacity: 1, ease: 'power2.out', duration: .25 }, 1.25)
+  .to({}, { duration: .2 }, 1.55);
 </script>
 </body>
 </html>
