@@ -34,7 +34,7 @@ http://127.0.0.1:4173/design-lab/site-mvp/
 ## 流体光标
 
 - `shared/fluid.js`：轻量 WebGL2 二维流体（velocity/dye advection、压力求解、dissipation）；白色半透明拖尾，随鼠标速度扩散、融合并自然衰减。
-- 分辨率低于视口；鼠标停止约 4 秒后停止渲染并清空，页面隐藏时暂停。
+- 分辨率低于视口；鼠标停止约 1.8 秒后停止渲染并清空；拖尾半径与不透明度已收小，避免遮挡文字，页面隐藏时暂停。
 - 仅在首页启用；触屏、`prefers-reduced-motion`、无 WebGL2 时不启用（WebGL2 不可用时降级 Canvas2D）。
 - 产品展示区与价值区自动关闭；Canvas `pointer-events:none`，不影响点击、文字选择与原生光标。
 

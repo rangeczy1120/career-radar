@@ -31,7 +31,7 @@
     return;
   }
 
-  const simRes = 176;
+  const simRes = 200;
   let aspect = 1;
   let simW = 256, simH = 176, dyeW = 384, dyeH = 264;
   let quad, velocity, dye, divergence, pressure;
@@ -120,7 +120,7 @@
       void main(){
         vec3 c = texture(uTexture, vUv).rgb;
         float energy = clamp(max(c.r, max(c.g, c.b)), 0.0, 1.0);
-        float alpha = smoothstep(0.008, 0.3, energy) * uOpacity;
+        float alpha = smoothstep(0.006, 0.24, energy) * uOpacity;
         vec3 tint = vec3(0.96, 0.98, 0.93);
         fragColor = vec4(tint, alpha);
       }`
@@ -213,7 +213,7 @@
   function createTargets() {
     aspect = innerWidth / Math.max(1, innerHeight);
     simH = simRes; simW = Math.round(simRes * aspect);
-    dyeH = Math.round(simRes * 1.5); dyeW = Math.round(simW * 1.5);
+    dyeH = Math.round(simRes * 2.0); dyeW = Math.round(simW * 2.0);
     velocity = doubleFBO(simW, simH, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT);
     dye = doubleFBO(dyeW, dyeH, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT);
     divergence = createFBO(simW, simH, gl.R16F, gl.RED, gl.HALF_FLOAT);
@@ -254,8 +254,8 @@
     gl.uniform1f(uniforms.splat.uRadius, 0.0011);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, velocity.read.texture);
     blit(velocity.write); velocity.swap();
-    gl.uniform3f(uniforms.splat.uColor, 1.12, 1.18, 1.0);
-    gl.uniform1f(uniforms.splat.uRadius, 0.0018);
+    gl.uniform3f(uniforms.splat.uColor, 0.72, 0.76, 0.64);
+    gl.uniform1f(uniforms.splat.uRadius, 0.00085);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, dye.read.texture);
     blit(dye.write); dye.swap();
   }
@@ -288,7 +288,7 @@
   function display() {
     gl.useProgram(programs.display);
     gl.uniform1i(uniforms.display.uTexture, 0);
-    gl.uniform1f(uniforms.display.uOpacity, 0.5);
+    gl.uniform1f(uniforms.display.uOpacity, 0.34);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, dye.read.texture);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, canvas.width, canvas.height);
@@ -309,14 +309,14 @@
     gl.disable(gl.BLEND);
     gl.useProgram(programs.advection);
     gl.uniform2f(uniforms.advection.texelSize, 1 / simW, 1 / simH);
-    advect(velocity.write, velocity.read, .9, dt); velocity.swap();
+    advect(velocity.write, velocity.read, 1.25, dt); velocity.swap();
     gl.uniform2f(uniforms.advection.texelSize, 1 / dyeW, 1 / dyeH);
-    advect(dye.write, dye.read, 0.24, dt); dye.swap();
+    advect(dye.write, dye.read, 0.95, dt); dye.swap();
 
     if (pointer.moved) {
       pointer.moved = false;
-      const dx = pointer.dx * 13.0;
-      const dy = pointer.dy * 13.0;
+      const dx = pointer.dx * 8.0;
+      const dy = pointer.dy * 8.0;
       pointer.dx = pointer.dy = 0;
       if (Math.abs(dx) + Math.abs(dy) > 0.0008) {
         velocitySplat(pointer.x / innerWidth, 1 - pointer.y / innerHeight, dx, dy);
@@ -395,7 +395,7 @@
     pointer.dx += dx; pointer.dy += dy;
     pointer.moved = true;
     pointer.lastMove = now;
-    stopAt = now + 4200;
+    stopAt = now + 1800;
     start();
   }, { passive: true });
 
@@ -403,7 +403,7 @@
     if (e.pointerType !== 'mouse' || !enabled) return;
     pointer.moved = true;
     pointer.dx += 0.004; pointer.dy += 0.004;
-    stopAt = performance.now() + 4200;
+    stopAt = performance.now() + 1800;
     start();
   }, { passive: true });
 
