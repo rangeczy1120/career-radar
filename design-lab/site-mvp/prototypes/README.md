@@ -47,6 +47,13 @@ http://127.0.0.1:4173/design-lab/site-mvp/prototypes/
 - **素材缺口**：连续飞入视频、透明前景蕨类、完整岛屿底片尚未生成；需要通过高质量图像/视频生成补充后，才能达到原参考的连续镜头质感。本原型不替换原型 B，待用户视觉验收。
 - 验证：1440×900 与 390×844 无横向溢出；热点、弹窗、面板可用；`prefers-reduced-motion` 下隐藏内部图层、保留标题与面板。
 
+## 2026-12-10 Career Island 专项复核（资产阻塞）
+
+- 用户复核确认：当前森林羽化静帧不满足“完整浮空岛”要求；本轮停止在该素材上继续叠加 UI/装饰。
+- 已在私有目录 `~/Desktop/MOOWORK_开发交接/reference-mossline/` 用原 Mossline 素材复现参考构图/视频帧缓存，并制作 MOOWORK 私有构图研究（标题、前景遮挡、热点、方案 A/B）；**参考素材不提交仓库、不作为最终资产**。
+- 缺失资产与生成规格：`~/Desktop/MOOWORK_开发交接/CAREER_ISLAND_ASSET_BRIEF.md`（完整岛屿静帧、透明 cut-out、透明前景蕨类、连续飞入视频、岛内静帧）。
+- 在 A–E 资产交付前，`c-career-island.html` 仅为占位机制版，不接入首页、不替换原型 B。
+
 ## 2026-12-10 实机复验
 
 - 预览 `http://127.0.0.1:4173/design-lab/site-mvp/prototypes/`（`python3 -m http.server 4173`），1440×900，0 console 错误。
