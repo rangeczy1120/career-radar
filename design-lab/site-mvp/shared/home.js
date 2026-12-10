@@ -32,7 +32,7 @@
     if (!industryST) return;
     const target = Math.max(0, Math.min(items.length - 1, currentIndustry + direction));
     if (target === currentIndustry) return;
-    const progress = .12 + .73 * (target / Math.max(1, items.length - 1));
+    const progress = .24 + .64 * (target / Math.max(1, items.length - 1));
     const y = industryST.start + (industryST.end - industryST.start) * progress;
     window.scrollTo({ top: y, behavior: 'smooth' });
   };
@@ -250,12 +250,15 @@
     // Industry: independent short sticky, continuous direct rotation.
     function syncWheel(progress) {
       if (!wheel) return;
-      const env = Math.min(1, progress / .12);
-      const content = Math.max(0, Math.min(1, (progress - .02) / .10));
+      // Page 2 -> 3 handoff stretched to ~0-24% of the section (was ~0-12%):
+      // the carry photo, green wash and prelude stay readable longer before
+      // the wheel takes over, so the scene change no longer jumps in one flick.
+      const env = Math.min(1, progress / .22);
+      const content = Math.max(0, Math.min(1, (progress - .06) / .18));
       if (industryEnv) industryEnv.style.opacity = String(1 - env);
-      const preludeOut = Math.min(1, progress / .03);
-      const carryOut = Math.min(1, progress / .06);
-      const carryMove = Math.min(1, progress / .10);
+      const preludeOut = Math.min(1, progress / .08);
+      const carryOut = Math.min(1, progress / .14);
+      const carryMove = Math.min(1, progress / .20);
       if (industryCarry) {
         industryCarry.style.opacity = String(1 - carryOut);
         industryCarry.style.transform = `translate3d(${-carryMove * 13}vw, ${carryMove * 1.2}vh, 0) scale(${1 - carryMove * .38})`;
@@ -272,7 +275,7 @@
         industryWheelStage.style.opacity = String(content);
         industryWheelStage.style.transform = `translate3d(${(1 - content) * 5}vw, 0, 0) scale(${.97 + content * .03})`;
       }
-      const rotP = Math.max(0, Math.min(1, (progress - .12) / .73));
+      const rotP = Math.max(0, Math.min(1, (progress - .24) / .64));
       const tintPos = Math.max(0, Math.min(4, rotP * 4));
       const ti = Math.floor(tintPos), tj = Math.min(4, ti + 1), tt = tintPos - ti;
       const tintColors = [[28,43,36],[28,36,45],[31,34,32],[42,35,29],[32,38,34]];

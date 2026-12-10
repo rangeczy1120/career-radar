@@ -117,7 +117,7 @@
 .industry-note{margin:12px 0 0;max-width:360px;font-size:11px;line-height:1.6;color:rgb(242 239 230 / .45)}
 .industry-wheel-stage{display:none}
 
-.gsap-ready .industry-section{height:240vh;padding:0}
+.gsap-ready .industry-section{height:260vh;padding:0}
 .gsap-ready .industry-sticky{position:sticky;top:66px;height:calc(100vh - 66px);padding:0;overflow:hidden;z-index:1}
 .gsap-ready .industry-left{position:absolute;left:max(24px,6vw);top:50%;transform:translateY(-50%);width:min(32vw,460px);margin:0;z-index:4;will-change:opacity,transform}
 .gsap-ready .ind-head{margin-bottom:20px}
