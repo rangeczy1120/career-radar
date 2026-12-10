@@ -248,10 +248,23 @@
       if (industryEnv) industryEnv.style.opacity = String(1 - env);
       const preludeOut = Math.min(1, progress / .03);
       const carryOut = Math.min(1, progress / .06);
-      if (industryCarry) industryCarry.style.opacity = String(1 - carryOut);
-      if (industryPrelude) industryPrelude.style.opacity = String(1 - preludeOut);
-      if (industryLeft) industryLeft.style.opacity = String(content);
-      if (industryWheelStage) industryWheelStage.style.opacity = String(content);
+      const carryMove = Math.min(1, progress / .10);
+      if (industryCarry) {
+        industryCarry.style.opacity = String(1 - carryOut);
+        industryCarry.style.transform = `translate3d(${-carryMove * 13}vw, ${carryMove * 1.2}vh, 0) scale(${1 - carryMove * .38})`;
+      }
+      if (industryPrelude) {
+        industryPrelude.style.opacity = String(1 - preludeOut);
+        industryPrelude.style.transform = `translateY(calc(-50% - ${preludeOut * 18}px))`;
+      }
+      if (industryLeft) {
+        industryLeft.style.opacity = String(content);
+        industryLeft.style.transform = `translateY(calc(-50% + ${(1 - content) * 18}px))`;
+      }
+      if (industryWheelStage) {
+        industryWheelStage.style.opacity = String(content);
+        industryWheelStage.style.transform = `translate3d(${(1 - content) * 5}vw, 0, 0) scale(${.97 + content * .03})`;
+      }
       const rotP = Math.max(0, Math.min(1, (progress - .12) / .73));
       const rotation = -288 * rotP;
       gsap.set(wheel, { rotation });
@@ -272,11 +285,11 @@
       syncWheel(0);
     }
 
-    // Bridge: tall sticky photograph; lines auto-reveal once, even if scrolling stops.
+    // Bridge: tall sticky photograph; lines auto-reveal, hold, reset offscreen and replay.
     gsap.fromTo('.bridge-bg img',
-      { yPercent: -5, scale: 1.08 },
+      { yPercent: -7, scale: 1.1 },
       {
-        yPercent: 5,
+        yPercent: 7,
         scale: 1.02,
         ease: 'none',
         scrollTrigger: { trigger: '.photo-bridge', start: 'top bottom', end: 'bottom top', scrub: true }
@@ -284,20 +297,38 @@
     gsap.set('.bridge-eyebrow', { y: 14, opacity: 0 });
     gsap.set('.bridge-caption', { y: 10, opacity: 0 });
     gsap.set('.bridge-inner .line > span', { yPercent: 110 });
-    gsap.timeline({ scrollTrigger: { trigger: '.photo-bridge', start: 'top 60%', once: true } })
+    const bridgeTL = gsap.timeline({ paused: true })
       .to('.bridge-eyebrow', { y: 0, opacity: 1, duration: .5, ease: 'power2.out' }, 0)
-      .to('.bridge-inner .line > span', { yPercent: 0, duration: .95, stagger: .15, ease: 'power3.out' }, .1)
+      .to('.bridge-inner .line > span', { yPercent: 0, duration: 1.05, stagger: .16, ease: 'power3.out' }, .1)
       .to('.bridge-caption', { y: 0, opacity: 1, duration: .5, ease: 'power2.out' }, .7);
+    const bridgeST = ScrollTrigger.create({
+      trigger: '.photo-bridge',
+      start: 'top 55%',
+      end: 'bottom 40%',
+      onEnter: () => bridgeTL.restart(),
+      onEnterBack: () => bridgeTL.restart()
+    });
+    const bridgeResetST = ScrollTrigger.create({
+      trigger: '.photo-bridge',
+      start: 'top bottom',
+      end: 'bottom top',
+      onLeave: () => bridgeTL.pause(0),
+      onLeaveBack: () => bridgeTL.pause(0)
+    });
+    if (bridgeST.isActive) bridgeTL.restart();
+
     const bridgeExit = document.querySelector('.bridge-exit');
     const bridgeInner = document.querySelector('.bridge-inner');
-    ScrollTrigger.create({
+    const bridgeExitST = ScrollTrigger.create({
       trigger: '.photo-bridge',
       start: 'top bottom',
       end: 'bottom top',
       onUpdate: self => {
         const p = self.progress;
-        if (bridgeExit) bridgeExit.style.opacity = String(Math.max(0, Math.min(1, (p - .60) / .12)));
-        if (bridgeInner) bridgeInner.style.opacity = String(1 - Math.max(0, Math.min(1, (p - .64) / .06)));
+        const forward = self.direction === 1;
+        const exit = forward ? Math.max(0, Math.min(1, (p - .60) / .12)) : 0;
+        if (bridgeExit) bridgeExit.style.opacity = String(exit);
+        if (bridgeInner) bridgeInner.style.opacity = String(forward ? 1 - Math.max(0, Math.min(1, (p - .64) / .06)) : 1);
       }
     });
 
@@ -314,12 +345,45 @@
       });
     gsap.set('.final-title .line > span', { yPercent: 110 });
     gsap.set('.final-note, .final-actions', { y: 16, opacity: 0 });
-    gsap.timeline({ scrollTrigger: { trigger: '.final-cta', start: 'top 68%', once: true } })
-      .to('.final-title .line > span', { yPercent: 0, duration: .9, stagger: .14, ease: 'power3.out' }, 0)
+    const finalTL = gsap.timeline({ paused: true })
+      .to('.final-title .line > span', { yPercent: 0, duration: .95, stagger: .15, ease: 'power3.out' }, 0)
       .to('.final-note', { y: 0, opacity: 1, duration: .6, ease: 'power2.out' }, .55)
       .to('.final-actions', { y: 0, opacity: 1, duration: .6, ease: 'power2.out' }, .75);
+    const finalST = ScrollTrigger.create({
+      trigger: '.final-cta',
+      start: 'top bottom',
+      end: 'bottom top',
+      onEnter: () => finalTL.restart(),
+      onEnterBack: () => finalTL.restart(),
+      onLeave: () => finalTL.pause(0),
+      onLeaveBack: () => finalTL.pause(0)
+    });
+    if (finalST.isActive) finalTL.restart();
+
+    const onPageShow = () => {
+      ScrollTrigger.refresh();
+      const br = document.querySelector('.photo-bridge');
+      const brRect = br ? br.getBoundingClientRect() : null;
+      if (brRect) {
+        if (brRect.bottom <= 0 || brRect.top >= innerHeight) bridgeTL.pause(0);
+        else if (bridgeTL.progress() === 0) bridgeTL.restart();
+      }
+      const fc = document.querySelector('.final-cta');
+      const fcRect = fc ? fc.getBoundingClientRect() : null;
+      if (fcRect) {
+        if (fcRect.bottom <= 0 || fcRect.top >= innerHeight) finalTL.pause(0);
+        else if (finalTL.progress() === 0) finalTL.restart();
+      }
+    };
+    addEventListener('pageshow', onPageShow);
 
     return () => {
+      industryST?.kill();
+      bridgeST.kill();
+      bridgeResetST.kill();
+      bridgeExitST.kill();
+      finalST.kill();
+      removeEventListener('pageshow', onPageShow);
       industryST = null;
       document.body.classList.remove('gsap-ready');
     };

@@ -18,7 +18,7 @@ http://127.0.0.1:4173/design-lab/site-mvp/
 1. **首屏（原型 A 接入）**：180vh sticky stage；`MOO / WORK` 连续放大 1→2.6×，辅助文案在前段退场，主画面向上推；55% 后第二页深色面板以 `power2.inOut` 带阻力上推覆盖，再交给文档流中的行业转盘。
 2. **第二页 · 职业探索序章**：保留墨绿色；CAREER EXPLORATION；开放不对称编辑构图，左侧「职业的可能性，不止一种。」，右侧人流中庭摄影向下错位；不再使用金融建筑图，也不再介绍五个行业。
 3. **第三页 · 精选行业（鼠尾草绿 A）**：FEATURED INDUSTRIES / 精选行业方向；标题「从热门方向出发，探索更多可能。」；五个精选方向带“· 精选方向”与范围说明；实体转盘改为浅金属，最后一项完整展示。与第二页通过 carry 摄影、绿色环境淡出与文字/转盘延迟进入衔接，无横向分割线。
-4. **第四页 · 长幅摄影桥段**：230vh sticky 摄影段，现代图书馆纵向书架；文字逐行遮罩自动浮出并停留；结尾用雾化层 + 作品区上叠渐变退出，不突然切纯色。
+4. **第四页 · 长幅摄影桥段**：260vh sticky 摄影段，现代图书馆纵向书架；文字逐行遮罩自动浮出并停留；结尾用雾化层 + 作品区上叠渐变退出，不突然切纯色。
 5. **第五页 · 作品集（原型 B 接入）**：三件最大 1040px 的产品画面横向排列；独立环境色底板（暖灰档案 / 深蓝绿 / 浅苔绿）与纸张纹理；标题右侧上一项/下一项、01–03 编号、下方进度条、“按住拖动，探索更多功能”提示；首次进入轻量 nudge，操作后立即停止。
 6. **结尾**：道路摄影 + 慢速缩放推进 + 主标题逐行遮罩 + 辅助文案/CTA 错峰；最终画面稳定停留。
 
@@ -28,8 +28,8 @@ http://127.0.0.1:4173/design-lab/site-mvp/
 - **滚动调度**：原生滚动 + ScrollTrigger 直接 `scrub:true`；不引入 Lenis，不使用数值型 scrub 二次缓动，不拦截滚轮/snap。实测 700px 滚轮达到 95%：原生约 31ms，Lenis 约 484ms。
 - **行业转盘**：独立 ScrollTrigger，旋转 `-288×progress` 连续映射；仅在索引变化时更新文字；照片卡片通过唯一 `--wheel-rot` 反向旋转。
 - **作品集**：拖拽优先，不使用滚动 scrub；指针拖拽 + 惯性 + 按钮 + 键盘/触屏共享同一状态；`prefers-reduced-motion` 下关闭惯性与 nudge，但保留拖拽、按钮与键盘。拖拽启动后才设置 pointer capture，保证作品入口可正常点击。
-- **第二→三页衔接**：`.ind-env` 绿色层随滚动淡出，`.ind-carry` 延续第二页摄影并淡出，`.ind-prelude` 短暂承接；文字与转盘在 6%–16% 进度内进入，随后才开始旋转。
-- **摄影桥段**：230vh sticky；背景 `yPercent -5→5`、`scale 1.08→1.02` scrub；文字用 `overflow:hidden` + `translateY` 的 once 时间线自动入场（每行约 0.95s，错峰 0.15s），不依赖继续滚动；末段 fog/文字淡出，作品区以 -14vh 上叠渐变进入。
+- **第二→三页衔接**：`.ind-env` 绿色层淡出，`.ind-carry` 延续第二页摄影并向转盘位置移动/缩小，`.ind-prelude` 短暂承接；转盘自右侧轻推进入，文字与转盘在 2%–12% 进度内进入，随后才开始旋转。
+- **摄影桥段**：260vh sticky；背景 `yPercent -7→7`、`scale 1.10→1.02` scrub；文字用 `overflow:hidden` + `translateY` 的可重播时间线自动入场（每行约 1.05s，错峰 0.16s），进入播放、停留完成、完全离开重置、再次进入重播；末段 fog/文字淡出，作品区以 -14vh 上叠渐变进入。
 - **结尾**：背景慢速 `scale 1.03→1.10`；主标题逐行遮罩、辅助文案与 CTA 依次浮现；无持续晃动或大幅跟随。
 - 移动端、`prefers-reduced-motion`、GSAP 未加载：开场不 pin，行业恢复为纵向双栏/单栏列表，内容完整。
 
@@ -70,7 +70,7 @@ http://127.0.0.1:4173/design-lab/site-mvp/
 - [第二页职业探索](preview/art-exploration.png)
 - [第三页精选行业（鼠尾草绿）](preview/art-industries-sage.png)
 - [第二→三页过渡](preview/art-transition.png)
-- [第四页 230vh 长幅摄影](preview/art-bridge-230.png)
+- [第四页 260vh 长幅摄影](preview/art-bridge-260.png)
 - [作品集 01](preview/works-gallery-01.png)
 - [作品集 02](preview/works-gallery-02.png)
 - [作品集 03](preview/works-gallery-03.png)
@@ -82,7 +82,7 @@ http://127.0.0.1:4173/design-lab/site-mvp/
 - [Career Island 内部与热点](preview/ci-inner.png)
 - [Career Island 能力面板](preview/ci-panel.png)
 
-录屏位于桌面交接目录 `recordings/art-2026-12-10/`：`art-full-home.webm`、`art-transition.webm`、`art-bridge.webm`、`art-works-gallery.webm`、`art-final.webm`、`ci-prototype.webm`。
+录屏位于桌面交接目录 `recordings/art-2026-12-10/`：`lifecycle-3rounds.webm`、`art4-full-home.webm`、`art4-transition.webm`、`art4-bridge.webm`、`art4-final.webm`、`ci3-prototype.webm`。
 
 ## 文件
 
