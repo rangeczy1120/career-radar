@@ -64,6 +64,15 @@
       "note": "第二页职业探索序章；建筑中庭人流，无企业 Logo"
     },
     {
+      "file": "industry/backdrop.jpg",
+      "title": "Concrete and Glass Atrium",
+      "source": "Unsplash",
+      "sourceUrl": "https://unsplash.com/photos/modern-concrete-and-glass-atrium-with-geometric-patterns-dlkeNhRORP8",
+      "photographer": "Carter Bilawchuk",
+      "license": "Unsplash License",
+      "note": "第三页行业区摄影底图；低饱和混凝土/玻璃中庭，经环境色蒙层统一，不与转盘行业照片争抢主体"
+    },
+    {
       "file": "work/experience.webp",
       "title": "经历库界面演示",
       "source": "本项目 experience.html 截图",

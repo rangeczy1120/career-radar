@@ -361,16 +361,36 @@
       .to('.final-title .line > span', { yPercent: 0, duration: .95, stagger: .15, ease: 'power3.out' }, 0)
       .to('.final-note', { y: 0, opacity: 1, duration: .6, ease: 'power2.out' }, .55)
       .to('.final-actions', { y: 0, opacity: 1, duration: .6, ease: 'power2.out' }, .75);
-    const finalST = ScrollTrigger.create({
-      trigger: '.final-cta',
-      start: 'top bottom',
-      end: 'bottom top',
-      onEnter: () => finalTL.restart(),
-      onEnterBack: () => finalTL.restart(),
-      onLeave: () => finalTL.pause(0),
-      onLeaveBack: () => finalTL.pause(0)
-    });
-    if (finalST.isActive) finalTL.restart();
+    // Drive the reveal from the title's live rect instead of a ScrollTrigger:
+    // the trigger started as soon as the tall final section touched the
+    // viewport edge, so the timeline could finish while the text was still
+    // offscreen (the reported "text appears without animation"), and
+    // ScrollTrigger's cached positions can become stale after a viewport
+    // resize while scrolled near the bottom, leaving the title stuck hidden.
+    // A rect check is always current and handles entry, reverse entry,
+    // fast jumps and resize through the same branch.
+    const finalTitleEl = document.querySelector('.final-title');
+    let finalVisible = null;
+    let finalResizeTimer = 0;
+    const syncFinal = force => {
+      if (!finalTitleEl) return;
+      const rect = finalTitleEl.getBoundingClientRect();
+      const visible = rect.top < innerHeight && rect.bottom > 0;
+      if (visible) {
+        if (force || finalVisible !== true) finalTL.restart();
+      } else if (force || finalVisible !== false) {
+        finalTL.pause(0);
+      }
+      finalVisible = visible;
+    };
+    const onFinalScroll = () => syncFinal(false);
+    const onFinalResize = () => {
+      clearTimeout(finalResizeTimer);
+      finalResizeTimer = setTimeout(() => syncFinal(true), 180);
+    };
+    addEventListener('scroll', onFinalScroll, { passive: true });
+    addEventListener('resize', onFinalResize);
+    syncFinal(false);
 
     const onPageShow = () => {
       ScrollTrigger.refresh();
@@ -380,12 +400,7 @@
         if (brRect.bottom <= 0 || brRect.top >= innerHeight) bridgeTL.pause(0);
         else if (bridgeTL.progress() === 0) bridgeTL.restart();
       }
-      const fc = document.querySelector('.final-cta');
-      const fcRect = fc ? fc.getBoundingClientRect() : null;
-      if (fcRect) {
-        if (fcRect.bottom <= 0 || fcRect.top >= innerHeight) finalTL.pause(0);
-        else if (finalTL.progress() === 0) finalTL.restart();
-      }
+      syncFinal(true);
     };
     addEventListener('pageshow', onPageShow);
 
@@ -394,8 +409,10 @@
       bridgeST.kill();
       bridgeResetST.kill();
       bridgeExitST.kill();
-      finalST.kill();
       removeEventListener('pageshow', onPageShow);
+      removeEventListener('scroll', onFinalScroll);
+      removeEventListener('resize', onFinalResize);
+      clearTimeout(finalResizeTimer);
       industryST = null;
       document.body.classList.remove('gsap-ready');
     };

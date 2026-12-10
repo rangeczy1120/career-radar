@@ -73,13 +73,21 @@
 .hero-next-index{position:absolute;right:max(18px,2vw);top:50%;transform:translateY(-50%);writing-mode:vertical-rl;font-family:var(--mono);font-size:10px;letter-spacing:.18em;color:rgb(242 239 230 / 52%)}
 
 /* industry — A+C graphite/brushed metal + per-industry environment, independent sticky */
-.industry-section{position:relative;background:var(--ind-tint,#191C1B);color:#F2EFE6;overflow:clip}
+.industry-section{--ind-tint:#191C1B;position:relative;background:var(--ind-tint);color:#F2EFE6;overflow:clip}
 .industry-section::before{content:"";position:absolute;top:0;left:0;right:0;height:110px;z-index:0;background:linear-gradient(180deg,var(--paper),rgb(242 239 230 / 0%));pointer-events:none}
 .gsap-ready .industry-section::before{display:none}
 .ind-wash{position:absolute;inset:0;pointer-events:none;background:
   radial-gradient(1000px 700px at 76% 18%,rgb(173 178 172 / .09),transparent 62%),
   radial-gradient(800px 600px at 8% 92%,rgb(200 230 91 / .025),transparent 70%)}
 .ind-wash::after{content:"";position:absolute;inset:0;background:url("../assets/home/grain.png");background-size:128px 128px;opacity:.15;mix-blend-mode:overlay}
+/* photographic base: low-saturation concrete/glass architecture under the
+   per-industry environment tint; tint alpha keeps it from competing with the
+   wheel's industry photos. */
+.ind-photo{position:absolute;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+.ind-photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 44%;filter:grayscale(.42) saturate(.5) contrast(.96) brightness(.6);transform:scale(1.04)}
+.ind-photo::after{content:"";position:absolute;inset:0;background:
+  linear-gradient(90deg,color-mix(in srgb,var(--ind-tint) 92%,transparent) 0%,color-mix(in srgb,var(--ind-tint) 80%,transparent) 32%,color-mix(in srgb,var(--ind-tint) 70%,transparent) 52%,color-mix(in srgb,var(--ind-tint) 90%,transparent) 78%,color-mix(in srgb,var(--ind-tint) 96%,transparent) 100%),
+  linear-gradient(0deg,rgb(10 12 11 / .5) 0%,rgb(10 12 11 / 0%) 38%)}
 .ind-env{display:none}
 .gsap-ready .ind-env{display:block;position:absolute;inset:0;z-index:1;background:#0E241C;pointer-events:none;will-change:opacity}
 .ind-carry,.ind-prelude{display:none}
@@ -266,6 +274,8 @@
   .industry-item h3,.gsap-ready .industry-item h3{font-size:clamp(34px,9vw,48px)}
   .industry-nav,.gsap-ready .industry-nav{display:none}
   .industry-wheel-stage,.gsap-ready .industry-wheel-stage{display:none}
+  .ind-photo img{object-position:center 32%;filter:grayscale(.38) saturate(.5) contrast(.95) brightness(.6)}
+  .ind-photo::after{background:linear-gradient(180deg,color-mix(in srgb,var(--ind-tint) 90%,transparent) 0%,color-mix(in srgb,var(--ind-tint) 78%,transparent) 50%,color-mix(in srgb,var(--ind-tint) 92%,transparent) 100%)}
   .photo-bridge{height:auto;min-height:0}
   .bridge-sticky{position:relative;top:auto;height:auto;min-height:72vh}
   .works{margin-top:0;padding-top:0;background:var(--paper)}
