@@ -108,7 +108,7 @@ http://127.0.0.1:4173/design-lab/site-mvp/
 | `assets/asset-manifest.json` | 素材来源、许可与说明 |
 | `preview/*.png` | 首页关键帧 |
 | `palette-preview/` | 第二页固定墨绿 + 第三页 A/B/C 环境色对照 |
-| `prototypes/c-career-island.html` | Career Island 原型 C（静帧 + 图层版，暂不替换 B） |
+| `prototypes/c-career-island.html` | Career Island 原型 C（历史设计实验；已停止首页化，保留运行能力） |
 
 ## 边界与限制
 
