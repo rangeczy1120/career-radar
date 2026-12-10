@@ -1,16 +1,25 @@
-# MOOWORK 全站视觉预览 · 编辑摄影 × 职业平台
+# MOOWORK 全站视觉交付 · 编辑摄影 × 职业平台
 
-独立预览目录，用于验证全站视觉、导航、术语与动效。**不进入正式构建**，不修改业务代码。
+**2026-12-10 视觉冻结版。** 本目录是首页与五个功能页的最终视觉交付包：
+首页六段场景 + 经历库 / 岗位探索 / AI 简历 / 简历管理 / 申请记录。
+
+- 视觉基准：Commit `f96f508` / Tag `integrated-visual-20261210`
+- 设计规范：[DESIGN_SPEC_20261210.md](DESIGN_SPEC_20261210.md)
+- 业务绑定清单：[BUSINESS_BINDINGS.md](BUSINESS_BINDINGS.md)（团队接入映射见根目录 `UI_BUSINESS_MAP.md`）
+- Design Kit：`design-kit/MOOWORK-Design-Kit-20261210.zip`（含页面、共享资产、规范与核对文件）
+
+> **边界：** 五页均为视觉原型，数据为示例；真实业务接口、AI 生成、申请与版本历史由业务团队接入。
+> 本目录不进入正式构建，不覆盖根目录正式业务页面。
 
 ## 预览
 
 ```bash
-cd /Users/sansy/Desktop/career-radar
-python3 -m http.server 4173
+cd /Users/sansy/Desktop/career-radar-integration
+python3 scripts/preview-server.py --port 4177
 ```
 
 ```text
-http://127.0.0.1:4173/design-lab/site-mvp/
+http://127.0.0.1:4177/design-lab/site-mvp/
 ```
 
 ## 首页结构
@@ -64,35 +73,22 @@ http://127.0.0.1:4173/design-lab/site-mvp/
 - 产品界面截图与局部裁切：本项目 demo 页面截图，姓名/学校/岗位均为示例数据。
 - 不使用企业 Logo、参考站素材、商业字体或低质量 SVG 占位。
 
-## 截图
+## 2026-12-10 最终交付证据
 
-- [首屏完整 1440（K 修复）](preview/hero-k-fixed-1440.png)
-- [首屏完整 1280（K 修复）](preview/hero-k-fixed-1280.png)
-- [首屏完整 390（K 修复）](preview/hero-k-fixed-390.png)
-- [首屏开始（A 接入）](preview/hero-a-start.png)
-- [第二页职业探索](preview/art-exploration.png)
-- [第三页精选行业（鼠尾草绿）](preview/art-industries-sage.png)
-- [第二→三页过渡](preview/art-transition.png)
-- [第四页 260vh 长幅摄影](preview/art-bridge-260.png)
-- [五项能力画廊 · 进入](preview/works-gallery-5-head.png)
-- [五项能力画廊 · 01](preview/works-gallery-5-01.png)
-- [五项能力画廊 · 05 完整](preview/works-gallery-5-05.png)
-- [五项能力画廊 · 移动端](preview/works-gallery-5-mobile.png)
-- [作品集进度与提示](preview/art-works-progress.png)
-- [结尾](preview/art-final.png)
-- [配色对照索引](palette-preview/shots/palette-index.png)
-- [首页行业 A+C](preview/industry-home-ac.png)
-- [首页行业 A+C 末页](preview/industry-home-ac-last.png)
-- [二→三页过渡（A+C）](preview/transition-ac.png)
-- [行业 A+C 移动端](preview/industry-home-ac-mobile.png)
-- [行业材质 A · 石墨金属](preview/industry-material-a.png)
-- [行业材质 B · 建筑摄影](preview/industry-material-b.png)
-- [行业材质 C · 行业环境色](preview/industry-material-c.png)
-- [Career Island 原型 C 首屏](preview/ci-hero.png)
-- [Career Island 内部与热点](preview/ci-inner.png)
-- [Career Island 能力面板](preview/ci-panel.png)
+- [首页首屏 1440](preview-integration/home-hero-1440.png)
+- [首页职业探索序章](preview-integration/home-industries-1440.png)
+- [行业转盘 03 / 05](preview-integration/home-wheel-1440.png)
+- [行业转盘 05 / 05](preview-integration/home-wheel-05-1440.png)
+- [图书馆长幅](preview-integration/home-bridge-1440.png)
+- [五项能力画廊（最终截图）](preview-integration/home-gallery-updated-1440.png)
+- [画廊拖拽后](preview-integration/home-gallery-dragged-1440.png)
+- [首页移动端](preview-integration/home-hero-390x844.png) / [结尾移动端](preview-integration/home-bottom-390x844.png)
+- 五功能页最终桌面截图：`preview-integration/fresh-{experience,jobs,resume,versions,applications}-1600.png`
+- 短视口底部证据：`preview-integration/responsive-*-{1024x600,390x844}-bottom.png`
+- Playwright WebKit 渲染：`preview-integration/webkit-*.png`（非 Safari.app 实机）
+- 真实录屏：[integrated-walkthrough-1280x800.mp4](preview-integration/integrated-walkthrough-1280x800.mp4)（Chromium，25fps，首页全滚动 + 五功能页 + 移动端缩放）
 
-录屏位于桌面交接目录 `recordings/art-2026-12-10/`：`final-full-home.webm`、`final-gallery5.webm`、`final-3rounds.webm`（五项画廊与生命周期三轮）；`industry-a/b/c-rotation.webm`（三种材质的五行业旋转）；`transition-home-ac.webm`（A+C 二→三页过渡）、`industry-home-ac.webm`（首页 A+C 五行业旋转）、`final-full-home-ac.webm`、`final-3rounds-ac.webm`（同页三轮）。
+> `preview/`、`palette-preview/`、`industry-preview/`、`prototypes/` 为历史探索档案，保留供追溯，不代表最终交付。
 
 ## 文件
 

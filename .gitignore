@@ -33,6 +33,7 @@
 *.tar
 *.tar.gz
 *.zip
+!design-lab/site-mvp/design-kit/*.zip
 *.pem
 *.pfx
 *.key

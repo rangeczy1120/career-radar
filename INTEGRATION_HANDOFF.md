@@ -183,3 +183,50 @@ python3 scripts/preview-server.py --port 4177 --root /Users/sansy/Desktop/career
 
 - 未修改 main、未 push、未部署、未写入生产数据；测试仅使用 `/tmp` 隔离目录与合成数据。
 - 未发送真实岗位申请，未输出任何 Key/令牌。
+
+---
+
+# STEP 04 调整（2026-12-10）：停止业务接入，完成视觉交付
+
+> 任务定位变更：艺术负责人只负责视觉设计、视觉代码合并与设计资产交付；业务接入由其他团队负责。
+> 视觉交付基准保持 `f96f508` / `integrated-visual-20261210`，业务文件保持 `e13bac2`。
+
+## 14. 分支与隔离
+
+| 分支 | 用途 | 状态 |
+|---|---|---|
+| `deliver/moowork-visual-delivery-20261210` | **最终视觉交付分支** | 基于 `f96f508` + 业务审计文档；仅视觉与交付资料 |
+| `feat/moowork-integrated-ui` | 集成过程分支 | 停在 `f81f7f7`（视觉 + 审计文档） |
+| `experiment/moowork-business-integration` | 业务接入实验（`0162980`） | **未完成、未验收、不合并**；含 `/app` 路由、`business-adapter.js`、经历/岗位读取实验 |
+| Tag `integrated-visual-20261210` | 视觉恢复点 | `f96f508`，未移动 |
+
+- 未使用 `git reset --hard`/`git clean`；实验代码通过独立分支保留。
+- 已停止业务预览进程（18778/18779）；视觉预览使用 4177。
+- 根目录正式业务文件与 `e13bac2` 逐字节一致；未覆盖正式页面。
+
+## 15. 本轮交付物
+
+| 交付物 | 路径 |
+|---|---|
+| 设计规范（世界观/Token/动效/边界） | `design-lab/site-mvp/DESIGN_SPEC_20261210.md` |
+| 视觉交付包 README | `design-lab/site-mvp/README.md` |
+| 业务绑定清单 | `design-lab/site-mvp/BUSINESS_BINDINGS.md` + `UI_BUSINESS_MAP.md` |
+| 业务团队交接说明 | `design-lab/site-mvp/BUSINESS_HANDOFF.md` |
+| PR 描述草稿 | `design-lab/site-mvp/PULL_REQUEST_VISUAL_DELIVERY.md` |
+| Design Kit | `design-lab/site-mvp/design-kit/MOOWORK-Design-Kit-20261210.zip` + `.sha256` |
+| 回归证据 | `design-lab/site-mvp/preview-integration/` |
+
+## 16. 最终视觉回归结果
+
+- 六页 × 五视口（1440×900 / 1280×720 / 1024×600 / 768×1024 / 390×844）：无横向溢出、可到底、0 控制台错误。
+- 导航六页互链、刷新/前进/后退正常；首页转盘/画廊/结尾动画正常。
+- Playwright WebKit 30 组通过（非 Safari.app 实机）。
+- 基线构建 `node build.mjs dist/offline.html` 通过；三个 smoke 通过（Mock）。
+- 业务实验产物未进入交付分支；`dist/server/moowork-app.mjs` 已随重建清理。
+
+## 17. 明确未完成（由业务团队接手）
+
+- 五个功能页仍为视觉原型；全部数据为示例，无真实 API 调用。
+- 申请记录、简历版本历史在原始业务中不存在，需新契约。
+- 真实 AI 生成/实时搜岗未验证（缺 Key/外网配置）；真实 Safari.app 未验证。
+- 未 push、未创建远程 PR、未合并 main、未部署。
