@@ -33,12 +33,14 @@
       <p class="v2-page-lede">整理真实经历、事实与原始材料。只有本人确认或证据已核对的内容，才进入岗位匹配与简历生成。</p>
     </div>
     <div class="v2-page-actions">
-      <button class="v2-btn" type="button" data-toast="演示：上传原始材料。正式页面将解析文档并生成候选题录。">
+      <input type="file" accept=".pdf,.docx,.pptx,.md,.txt,.json" data-material-file hidden>
+      <button class="v2-btn" type="button" data-action="upload-material">
         <svg class="icon" aria-hidden="true"><use href="#i-upload"></use></svg>上传材料
       </button>
       <button class="v2-btn v2-btn--primary" type="button" data-action="new">
         <svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg>新建经历
       </button>
+      <button class="v2-btn" type="button" data-action="reset-device" style="color:#8A4439">初始化网站</button>
     </div>
   </header>
 
@@ -56,7 +58,7 @@
       <button type="button" data-type-filter="技能" aria-pressed="false">技能 <span class="n" data-count-for="技能">1</span></button>
     </div>
     <div class="v2-toolbar-end">
-      <span class="v2-count" data-exp-count>5 段经历 · 7 条已确认事实 · 10 份材料</span>
+      <span class="v2-count" data-exp-count>正在读取经历事实库…</span>
       <div class="v2-view" role="group" aria-label="切换视图">
         <button type="button" data-view="list" aria-pressed="true">
           <svg class="icon" aria-hidden="true"><use href="#i-list"></use></svg>列表
@@ -83,8 +85,8 @@
 <footer class="v2-footer">
   <div class="shell foot">
     <p><strong>MOOWORK</strong> · 经历库</p>
-    <nav aria-label="页脚导航"><a href="index.html">首页</a><a href="jobs.html">岗位探索</a><a href="resume.html">AI 简历</a><a href="versions.html">简历管理</a><a href="applications.html">申请记录</a></nav>
-    <p class="foot-note">示例数据 · 正式页面读取账号真实经历</p>
+    <nav aria-label="页脚导航"><a href="index.html">首页</a><a href="jobs.html">岗位探索</a><a href="resume.html">AI 简历</a><a href="versions.html">简历管理</a><a href="applications.html">申请记录</a><a href="/">旧版工作台</a></nav>
+    <p class="foot-note">已连接真实经历事实库（/api/career-profile）</p>
   </div>
 </footer>
 
@@ -108,6 +110,8 @@
   <symbol id="i-filter" viewBox="0 0 24 24"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon></symbol>
 </svg>
 
-<script src="shared/workspace-v2.js?v=20261210f"></script>
+<script src="shared/pdf-readers.js?v=20261210live"></script>
+<script src="shared/api-client.js?v=20261210live"></script>
+<script src="shared/workspace-v2.js?v=20261210live"></script>
 </body>
 </html>

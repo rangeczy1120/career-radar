@@ -7,9 +7,22 @@ const otherHeading = /^(?:(?:比赛|竞赛|实习|工作|校园|组织|社会实
 const month = '20\\d{2}\\s*[.年/\\-]\\s*(?:1[0-2]|0?[1-9])(?:月)?';
 const datePrefix = new RegExp('^(' + month + '(?:\\s*(?:[-—–~～]|至)\\s*(?:' + month + '|至今|今|Present))?)\\s*', 'i');
 const dateEnd = new RegExp('(?:\\s+|[（(])(' + month + '(?:\\s*(?:[-—–~～]|至)\\s*(?:' + month + '|至今|今|Present))?)[）)]?$', 'i');
-const bullet = /^[•●▪▸◆·]|^[-–—*]\s/;
+const puaBullet = /^[\uE000-\uF8FF\u25A0-\u25FF\u2022\u2023\u25E6\u2043\u2219]+\s*/u;
+const strayPua = /[\uE000-\uF8FF]/gu;
+const bullet = /^(?:[•●▪▸◆·]|[-–—*]\s)/;
 const emailPattern = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/ig;
 const mobilePattern = /(?<!\d)(?:(?:\+?86)[\s-]*)?1[3-9](?:[\s-]*\d){9}(?!\d)/g;
+
+export function cleanPdfLine(raw) {
+  let line = String(raw || '')
+    .normalize('NFKC')
+    .replace(/[\u200B-\u200D\uFEFF\u00AD]/gu, '')
+    .replace(/\u00A0/g, ' ')
+    .trim()
+    .replace(/\s+/g, ' ');
+  if (puaBullet.test(line)) line = '• ' + line.replace(puaBullet, '').trim();
+  return line.replace(strayPua, '').replace(/\s+/g, ' ').trim();
+}
 
 function sectionType(line) {
   const label = line.replace(/\s+/g, '');
@@ -95,7 +108,7 @@ function groupedBullets(lines) {
 }
 
 export function parseResumeText(text) {
-  const lines = text.normalize('NFKC').split(/\r?\n/).map(line => line.trim().replace(/\s+/g, ' ')).filter(Boolean);
+  const lines = String(text || '').split(/\r?\n/).map(cleanPdfLine).filter(Boolean);
   const blocks = { header: [], education: [], projects: [], competitions: [], campus: [], skills: [], other: [] };
   let current = 'header';
   for (const line of lines) {

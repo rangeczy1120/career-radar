@@ -7,6 +7,13 @@ import { projectAsset } from './project-assets.mjs';
 import { jobDiscoveryEndpoint, supportedCities } from './job-discovery.mjs';
 
 const feedKey = 'career-feed.json';
+async function feedKeyFor(request) {
+  const userId = request?.headers?.get('oai-authenticated-user-id') || '';
+  if (!userId.startsWith('device:')) return feedKey;
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(userId));
+  const id = [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, '0')).join('');
+  return 'career-feed-' + id + '.json';
+}
 const datePattern = /^\d{4}-\d{2}-\d{2}$/;
 const cities = supportedCities;
 const eligibility = new Set(['待确认', '届别待核', '门槛不符', '可考虑']);
@@ -53,9 +60,9 @@ function json(body, status = 200) {
   return Response.json(body, { status, headers: noCache });
 }
 
-async function readFeed(bucket) {
+async function readFeed(bucket, key = feedKey) {
   if (!bucket) throw new Error('岗位存储未连接');
-  const object = await bucket.get(feedKey);
+  const object = await bucket.get(key);
   if (!object) return { feed: seed, etag: null };
   const stored = await object.json();
   if (stored.schema === seed.schema) {
@@ -130,8 +137,8 @@ const mcpTools = [
   { name: 'update_career_feed', description: '保存已核验的岗位及个性化分析，输入当天北京时间日期。保留未更新的岗位；可用空数组登记今日核验。', inputSchema: writerSchema },
 ];
 
-async function readRevision(bucket) {
-  const { feed, etag } = await readFeed(bucket);
+async function readRevision(bucket, key = feedKey) {
+  const { feed, etag } = await readFeed(bucket, key);
   return { ...feed, revision: etag || 'seed' };
 }
 
@@ -166,11 +173,12 @@ export default {
       return new Response(html, { headers: { ...noCache, 'content-type': 'text/html; charset=utf-8' } });
     }
     if (request.method === 'GET' && url.pathname === '/api/jobs') {
-      try { return json(await readRevision(env.BUCKET)); }
+      try { return json(await readRevision(env.BUCKET, await feedKeyFor(request))); }
       catch { return json({ error: '岗位存储暂不可用' }, 503); }
     }
     if (url.pathname === '/api/jobs/discover' || url.pathname === '/api/jobs/rematch' || url.pathname === '/api/jobs/remove') {
-      return jobDiscoveryEndpoint(env, request, url, { readFeed, feedKey, validateJob });
+      const key = await feedKeyFor(request);
+      return jobDiscoveryEndpoint(env, request, url, { readFeed: b => readFeed(b, key), feedKey: key, validateJob });
     }
     if (url.pathname === '/api/resume' || url.pathname === '/api/resume/file') {
       return resumeEndpoint(env.BUCKET, request, url);
@@ -179,8 +187,9 @@ export default {
       return careerProfileEndpoint(env, request, url);
     }
     if (url.pathname === '/api/resume-builder' || url.pathname.startsWith('/api/resume-builder/')) {
+      const key = await feedKeyFor(request);
       return resumeBuilderEndpoint(env, request, url, async id => {
-        const { feed } = await readFeed(env.BUCKET);
+        const { feed } = await readFeed(env.BUCKET, key);
         return feed.jobs.find(job => job.id === id);
       });
     }

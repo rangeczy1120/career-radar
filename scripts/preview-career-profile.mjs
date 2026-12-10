@@ -1,6 +1,8 @@
 import { createServer } from 'node:http';
-import { readFile, writeFile } from 'node:fs/promises';
-import { resolve, join } from 'node:path';
+import { createHash } from 'node:crypto';
+import { readFile, writeFile, stat } from 'node:fs/promises';
+import { resolve, join, extname, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { Readable } from 'node:stream';
 import worker from '../dist/server/index.js';
 import { createPreviewBucket } from './preview-storage.mjs';
@@ -243,6 +245,95 @@ globalThis.fetch = async (url, options) => {
   return Response.json({ error: 'Only HTTPS outbound requests are allowed' }, { status: 403 });
 };
 
+const mooworkRoot = resolve(fileURLToPath(new URL('../design-lab/site-mvp', import.meta.url)));
+const mimeTypes = {
+  '.html': 'text/html; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.gif': 'image/gif',
+  '.ico': 'image/x-icon',
+  '.mp4': 'video/mp4',
+  '.txt': 'text/plain; charset=utf-8',
+  '.woff2': 'font/woff2',
+  '.zip': 'application/zip',
+};
+
+async function serveMooworkApp(pathname, method, outgoing, extraHeaders = {}) {
+  if (pathname === '/app') {
+    outgoing.writeHead(302, { location: '/app/', ...extraHeaders }).end();
+    return;
+  }
+  let rel = pathname.slice('/app/'.length);
+  if (!rel || rel.endsWith('/')) rel += 'index.html';
+  let decoded;
+  try { decoded = decodeURIComponent(rel); } catch {
+    outgoing.writeHead(400).end('Bad path');
+    return;
+  }
+  const target = resolve(mooworkRoot, decoded);
+  if (target !== mooworkRoot && !target.startsWith(mooworkRoot + sep)) {
+    outgoing.writeHead(403).end('Forbidden');
+    return;
+  }
+  try {
+    const info = await stat(target);
+    const filePath = info.isDirectory() ? join(target, 'index.html') : target;
+    const data = await readFile(filePath);
+    const mime = mimeTypes[extname(filePath).toLowerCase()] || 'application/octet-stream';
+    outgoing.writeHead(200, {
+      'content-type': mime,
+      'cache-control': 'no-store, no-cache, must-revalidate, max-age=0',
+      'x-content-type-options': 'nosniff',
+      ...extraHeaders,
+    });
+    if (method === 'HEAD') outgoing.end();
+    else outgoing.end(data);
+  } catch {
+    outgoing.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' }).end('Not Found');
+  }
+}
+
+const deviceIdPattern = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
+function readDeviceCookie(cookieHeader) {
+  for (const part of String(cookieHeader || '').split(';')) {
+    const [k, ...rest] = part.trim().split('=');
+    if (k === 'cr_device_id') {
+      const val = rest.join('=').trim();
+      if (deviceIdPattern.test(val)) return val.toLowerCase();
+    }
+  }
+  return null;
+}
+function deviceCookieHeader(id) {
+  return `cr_device_id=${id}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Lax`;
+}
+async function wipeDeviceData(deviceId) {
+  const hash = createHash('sha256').update('device:' + deviceId).digest('hex');
+  const directKeys = [
+    `private-resumes/${hash}.json`,
+    `resume-templates/${hash}.json`,
+    `deepseek-settings/${hash}.json`,
+    `career-feed-${hash}.json`,
+  ];
+  for (const key of directKeys) await BUCKET.delete(key);
+  for (const prefix of [`project-sources/${hash}/`, `career-profile-backups/${hash}/`]) {
+    let cursor = '0';
+    while (true) {
+      const page = await BUCKET.list({ prefix, limit: 100, cursor });
+      for (const obj of page.objects) await BUCKET.delete(obj.key);
+      if (!page.truncated) break;
+      cursor = page.cursor;
+    }
+  }
+}
+
 async function serveReader(pathname, outgoing) {
   const scripts = { '/project-assets/pdf.mjs': 'build/pdf.min.mjs', '/project-assets/pdf.worker.mjs': 'build/pdf.worker.min.mjs' };
   const file = scripts[pathname] || pathname.match(/^\/project-assets\/((?:cmaps|standard_fonts|wasm|iccs)\/[a-z\d_.-]+\.(?:bcmap|pfb|ttf|wasm|icc|mjs|js))$/i)?.[1];
@@ -260,25 +351,53 @@ const server = createServer(async (incoming, outgoing) => {
     return;
   }
   try {
+    const existingDeviceId = readDeviceCookie(incoming.headers.cookie);
+    const deviceId = existingDeviceId || crypto.randomUUID();
+    const setCookieHeaders = existingDeviceId ? {} : { 'set-cookie': deviceCookieHeader(deviceId) };
+
     const headers = new Headers();
     for (const [name, value] of Object.entries(incoming.headers)) if (value) headers.set(name, value);
-    headers.set('oai-authenticated-user-id', 'synthetic-loopback-preview');
+    headers.set('oai-authenticated-user-id', 'device:' + deviceId);
     const init = { method: incoming.method, headers };
     if (!['GET', 'HEAD'].includes(incoming.method)) Object.assign(init, { body: Readable.toWeb(incoming), duplex: 'half' });
     const request = new Request(new URL(incoming.url, 'http://' + incoming.headers.host), init);
-    if (request.method === 'GET' && new URL(request.url).pathname.startsWith('/project-assets/')) {
-      return await serveReader(new URL(request.url).pathname, outgoing);
+    const reqUrl = new URL(request.url);
+    if (request.method === 'POST' && reqUrl.pathname === '/api/reset-device') {
+      if (request.headers.get('origin') !== reqUrl.origin) {
+        outgoing.writeHead(403, { 'content-type': 'application/json' }).end(JSON.stringify({ error: '请求必须来自本站' }));
+        return;
+      }
+      const payload = await request.json().catch(() => null);
+      if (payload?.confirm !== true) {
+        outgoing.writeHead(400, { 'content-type': 'application/json' }).end(JSON.stringify({ error: '请确认初始化本设备全部数据。' }));
+        return;
+      }
+      await wipeDeviceData(deviceId);
+      const freshId = crypto.randomUUID();
+      outgoing.writeHead(200, {
+        'content-type': 'application/json; charset=utf-8',
+        'cache-control': 'private, no-store',
+        'set-cookie': deviceCookieHeader(freshId),
+      }).end(JSON.stringify({ ok: true, reset: true }));
+      return;
+    }
+    if ((request.method === 'GET' || request.method === 'HEAD') && (reqUrl.pathname === '/app' || reqUrl.pathname.startsWith('/app/'))) {
+      return await serveMooworkApp(reqUrl.pathname, request.method, outgoing, setCookieHeaders);
+    }
+    if (request.method === 'GET' && reqUrl.pathname.startsWith('/project-assets/')) {
+      return await serveReader(reqUrl.pathname, outgoing);
     }
     const response = await worker.fetch(request, env);
-    outgoing.writeHead(response.status, Object.fromEntries(response.headers));
+    outgoing.writeHead(response.status, { ...Object.fromEntries(response.headers), ...setCookieHeaders });
     if (incoming.method === 'HEAD' || !response.body) outgoing.end();
-    else if (new URL(request.url).pathname === '/' && response.ok) {
+    else if (reqUrl.pathname === '/' && response.ok) {
       const text = await response.text();
       const aiBanner = hasEnvDeepSeekKey
         ? '已接入 DeepSeek API（' + env.DEEPSEEK_MODEL + '）'
         : '可在页面内配置个人 DeepSeek Key（未配置时使用演示模式）';
       outgoing.end(text.replace('<body>', '<body><div style="background:#f2eadc;color:#475d73;border-bottom:1px solid #e0d3bf;text-align:center;padding:6px 12px;font-size:12px;letter-spacing:.01em">本地部署 · ' +
-        aiBanner + ' · ' + (rawDirectory ? '资料已持久化到本机磁盘' : '内存模式') + '</div>'));
+        aiBanner + ' · ' + (rawDirectory ? '资料已持久化到本机磁盘' : '内存模式') +
+        ' · <a href="/app/" style="color:#1F3029;font-weight:600;text-decoration:underline">切换新版 MOOWORK 界面 →</a></div>'));
     } else Readable.fromWeb(response.body).pipe(outgoing);
   } catch {
     if (!outgoing.headersSent) outgoing.writeHead(500);
@@ -287,4 +406,5 @@ const server = createServer(async (incoming, outgoing) => {
 });
 server.listen(port, '127.0.0.1', () => {
   console.log('Career Radar local server available at ' + origin + '/#workbench');
+  console.log('MOOWORK integrated UI available at ' + origin + '/app/');
 });
