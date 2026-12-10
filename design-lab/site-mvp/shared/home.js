@@ -273,6 +273,11 @@
         industryWheelStage.style.transform = `translate3d(${(1 - content) * 5}vw, 0, 0) scale(${.97 + content * .03})`;
       }
       const rotP = Math.max(0, Math.min(1, (progress - .12) / .73));
+      const tintPos = Math.max(0, Math.min(4, rotP * 4));
+      const ti = Math.floor(tintPos), tj = Math.min(4, ti + 1), tt = tintPos - ti;
+      const tintColors = [[28,43,36],[28,36,45],[31,34,32],[42,35,29],[32,38,34]];
+      const tc = tintColors[ti].map((v, k) => Math.round(v + (tintColors[tj][k] - v) * tt));
+      if (industryLayer) industryLayer.style.setProperty('--ind-tint', `rgb(${tc[0]} ${tc[1]} ${tc[2]})`);
       const rotation = -288 * rotP;
       gsap.set(wheel, { rotation });
       wheel.style.setProperty('--wheel-rot', rotation + 'deg');
