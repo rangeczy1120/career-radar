@@ -148,3 +148,38 @@ python3 scripts/preview-server.py --port 4177 --root /Users/sansy/Desktop/career
 1. 将首页与五个功能页接入正式业务（`worker.mjs` / `app.js` 的既有接口），保持 `BUSINESS_BINDINGS.md` 的绑定契约。
 2. 业务接入前在真实 Safari.app 与移动端真机补充一轮验收。
 3. 若功能页视觉再变更，同步重拍 `assets/work/latest-*-20261210.jpg` 并更新缓存参数。
+
+---
+
+# STEP 04（2026-12-10）：真实业务审计与原始能力基线
+
+> 状态：**审计、映射与原始业务基线实跑完成；新版 UI 尚未开始接口接入。**
+> 业务文件仍与 `e13bac2` 逐字节一致；视觉恢复点 `integrated-visual-20261210` 未移动。
+
+## 10. 本轮新增文档
+
+| 文档 | 内容 |
+|---|---|
+| `BUSINESS_FUNCTION_INVENTORY.md` | 原始功能清单：入口、源码、数据、接口、环境依赖、实际结果 |
+| `UI_BUSINESS_MAP.md` | 五页每个视觉组件 → 真实 API/数据/难度/冲突；接入架构方案与分阶段计划 |
+| `BUSINESS_REGRESSION_REPORT.md` | 真实/Mock/未验证/不存在的逐项回归矩阵与证据 |
+
+## 11. 基线运行与实测结果
+
+- 本地真实业务入口：`node scripts/preview-career-profile.mjs 18778 /tmp/moowork-step04-data`（端口 18778；18777 属于其他工作树，未触碰）。
+- 干净实例：18779（`/tmp/moowork-export-data`）。
+- **真实通过**：岗位目录读取（3 条种子）、事实库建库/编辑/核验/导出、素材写入、PDF 上传/下载（逐字节一致）、重启后持久化、MCP 读岗位、模板上传、Word 导出（合法 DOCX）。
+- **Mock 通过**：三个既有 smoke；AI 草稿（预览器演示 Key）。
+- **因环境限制未验证**：真实 DeepSeek 生成、实时联网搜岗、重匹配（`DEEPSEEK_API_KEY` 与搜索 Key 均未配置）。
+- **原始不存在**：申请记录、独立简历版本历史、自动投递、Worker 定时任务。
+
+## 12. 待确认事项（未擅自实施）
+
+1. **接入架构**：建议在 `build.mjs` 打包新 UI 运行资源、`worker.mjs` 增加只读 `/app/*` 路由，保留 `/` 与全部现有 API；影响面仅新增分支。方案对比见 `UI_BUSINESS_MAP.md` §3。
+2. **真实 AI 验证**：需提供 `DEEPSEEK_API_KEY`（可放被忽略的 `.env` 或网页端保存个人 Key）；建议同时提供搜索 Key。
+3. **申请记录/版本历史**：原始业务无接口，需产品确认新契约后再开发，不在本轮伪造。
+
+## 13. 安全声明
+
+- 未修改 main、未 push、未部署、未写入生产数据；测试仅使用 `/tmp` 隔离目录与合成数据。
+- 未发送真实岗位申请，未输出任何 Key/令牌。
