@@ -1,0 +1,31 @@
+/* MOOWORK 功能页布局守卫 · 仅由五个功能页加载
+ * 目标：自然文档流 + 整页滚动；不改变已确认的视觉设计。
+ * 1) 明确根滚动为垂直自动，避免子容器/固定元素造成底部不可达。
+ * 2) 短视口下移除工作台/展台/文档的装饰性 min-height，减少无效空白。
+ * 3) 固定比较操作栏出现时，为主文档预留底部空间，避免遮挡最后操作。
+ * 不全局取消 overflow，不缩小页面，不要求最大化窗口。
+ */
+
+html{scroll-behavior:auto;overflow-y:auto}
+html,body{height:auto;max-height:none}
+body{overflow-x:clip} /* clip 不创建额外滚动容器；旧浏览器回退到 site.css 的 hidden */
+main{min-height:0}
+
+/* 短窗口：让内容自身决定高度，避免 740/660/640px 一类固定最小高度把底部推得过远 */
+@media (max-height:760px){
+  .doc-stage,
+  .exhibit-stage,
+  .editor-document,
+  .editor-document .resume-sheet,
+  .paper,
+  .resume-sheet,
+  .workbench-col{min-height:0}
+  .exhibit-stage{padding-top:24px;padding-bottom:24px}
+}
+
+/* 版本比较的固定操作栏：为页面保留可滚动缓冲，不覆盖最后一行/页脚 */
+body.compare-active{padding-bottom:96px}
+
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+}

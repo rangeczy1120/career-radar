@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>MOOWORK 轻量视觉预览 · 2D</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23506B42'/%3E%3C/svg%3E">
+<style>
+  :root{
+    --cream:#F2EFE6; --paper:#FBF8F1; --ink:#1F3029; --muted:#5D6B60;
+    --moss:#506B42; --leaf:#B7C99C; --sky:#8CB6D0; --fruit:#E89B50;
+    --line:rgb(80 107 66 / 18%); --line-strong:rgb(80 107 66 / 34%);
+    --radius:18px; --ease:cubic-bezier(.22,1,.36,1);
+    --font-display:"Bricolage Grotesque","Space Grotesk",system-ui,"PingFang SC","Microsoft YaHei",sans-serif;
+    --font-body:"Source Han Sans SC","Noto Sans SC","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+    --font-mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:var(--cream);color:var(--ink);font-family:var(--font-body);line-height:1.6}
+  a{color:var(--moss);text-underline-offset:3px}
+  .wrap{width:min(1240px,calc(100% - 48px));margin-inline:auto}
+  header{position:sticky;top:0;z-index:10;background:rgb(242 239 230 / 88%);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+  .bar{display:flex;align-items:center;gap:16px;min-height:62px}
+  .brand{display:flex;align-items:center;gap:10px;color:var(--ink);text-decoration:none;font-family:var(--font-display);font-weight:850;letter-spacing:-.02em}
+  .brand small{display:block;font-family:var(--font-body);font-size:10px;letter-spacing:.12em;color:var(--muted);font-weight:500}
+  .mark{width:34px;height:34px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fffdf8,#e4d3bd 62%,#c9b18f);border:1px solid var(--line-strong);display:grid;place-items:center;font-size:15px}
+  nav{margin-left:auto;display:flex;gap:4px;flex-wrap:wrap}
+  nav a{min-height:40px;display:inline-flex;align-items:center;padding:0 10px;border-radius:8px;color:var(--muted);text-decoration:none;font-size:13px}
+  nav a:hover{background:rgb(183 201 156 / 22%);color:var(--ink)}
+  .banner{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin-top:22px;padding:10px 14px;border:1px dashed var(--line-strong);border-radius:14px;background:rgb(255 255 255 / 45%);font-size:12px;color:var(--muted)}
+  .banner b{color:var(--ink)}
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--fruit)}
+  .hero{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:36px;align-items:center;padding:54px 0 46px;border-bottom:1px solid var(--line)}
+  .eyebrow{font-family:var(--font-mono);font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--moss);margin:0 0 8px}
+  h1,.display{font-family:var(--font-display);font-weight:850;letter-spacing:-.05em;line-height:.86;margin:0}
+  h1{font-size:clamp(58px,8vw,116px)}
+  .hero p{max-width:560px;color:var(--muted);font-size:16px;margin:18px 0 0}
+  .actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}
+  .btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--moss);background:var(--moss);color:var(--cream);text-decoration:none;font-size:14px}
+  .btn.secondary{background:transparent;color:var(--moss)}
+  .btn.ghost{background:transparent;border-color:var(--line-strong);color:var(--ink)}
+  .hero-art{position:relative;min-height:460px;border:1px solid var(--line);border-radius:26px;overflow:hidden;background:radial-gradient(70% 60% at 45% 35%,#FBF7EE,#EDE4D5 78%,#E3D8C6);box-shadow:0 34px 70px rgb(31 48 41 / 14%)}
+  .hero-art .slot{margin:22px;min-height:414px}
+  .slot{display:grid;place-items:center;text-align:center;padding:22px;border:1.5px dashed var(--line-strong);border-radius:14px;background:rgb(255 255 255 / 34%);color:var(--muted);font-size:13px}
+  .slot strong{display:block;color:var(--ink);font-size:14px;margin-bottom:4px}
+  .slot small{display:block;margin-top:6px;font-family:var(--font-mono);font-size:10px;letter-spacing:.05em;color:var(--muted)}
+  .section{padding:44px 0;border-bottom:1px solid var(--line)}
+  .section-head{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:14px;margin-bottom:18px}
+  .section-head h2{font-family:var(--font-display);font-size:clamp(26px,3.4vw,44px);letter-spacing:-.03em;margin:0}
+  .section-head p{max-width:620px;margin:0;color:var(--muted);font-size:13px}
+  .grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+  .grid5{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+  .card{padding:18px;border:1px solid var(--line);border-radius:var(--radius);background:rgb(255 255 255 / 58%)}
+  .card h3{font-family:var(--font-display);font-size:20px;letter-spacing:-.02em;margin:0 0 6px}
+  .card p{margin:0;color:var(--muted);font-size:13px}
+  .card .slot{min-height:120px;margin-bottom:12px}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+  .chip{display:inline-flex;align-items:center;min-height:24px;padding:2px 9px;border-radius:999px;border:1px solid var(--line-strong);background:rgb(255 255 255 / 60%);font-family:var(--font-mono);font-size:10px;color:var(--muted)}
+  .layers{position:relative;height:310px;border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;background:linear-gradient(180deg,#DCE8EE 0 40%,#E8D8C2 40% 58%,#8A6248 58%)}
+  .layer{position:absolute;left:6%;right:6%;border-radius:16px;border:1px dashed var(--line-strong);background:rgb(255 255 255 / 30%);display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--muted)}
+  .layer.back{top:8%;height:26%}
+  .layer.mid{top:36%;height:24%}
+  .layer.front{top:64%;height:22%}
+  .specimen{position:relative;min-height:320px;border:1px solid var(--line);border-radius:var(--radius);background:radial-gradient(60% 55% at 50% 40%,#fff,#EFE6D7 76%);display:grid;place-items:center}
+  .specimen .slot{width:70%;min-height:240px}
+  .hotspot{position:absolute;width:26px;height:26px;border-radius:50%;border:1px solid var(--moss);background:var(--cream);display:grid;place-items:center;font-family:var(--font-mono);font-size:10px;color:var(--moss)}
+  .hotspot::after{content:attr(data-label);position:absolute;left:30px;top:50%;transform:translateY(-50%);white-space:nowrap;background:var(--ink);color:var(--cream);font-family:var(--font-body);font-size:10px;padding:2px 7px;border-radius:999px}
+  .asset-table{width:100%;border-collapse:collapse;font-size:13px}
+  .asset-table th,.asset-table td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+  .asset-table th{font-family:var(--font-mono);font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--moss)}
+  .asset-table code{font-family:var(--font-mono);font-size:11px}
+  .colors{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:6px}
+  .color{display:grid;gap:4px;font-family:var(--font-mono);font-size:9px;text-align:center;color:var(--muted)}
+  .color i{display:block;height:42px;border-radius:7px;border:1px solid rgb(0 0 0 / 6%);background:var(--c)}
+  .type-demo{display:grid;gap:12px}
+  .type-demo .display{font-size:clamp(40px,6vw,76px);line-height:.9}
+  .type-demo .mono{font-family:var(--font-mono);font-size:11px;letter-spacing:.1em;color:var(--moss);text-transform:uppercase}
+  .type-demo .body{max-width:620px;color:var(--muted);font-size:14px}
+  .components{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+  .field{display:grid;gap:5px;font-size:13px}
+  .input{min-height:44px;border:1px solid var(--line-strong);border-radius:8px;background:#fff;padding:0 12px}
+  .empty{border:1px dashed var(--line-strong);border-radius:12px;padding:18px;color:var(--muted);font-size:13px}
+  footer{padding:30px 0 44px;color:var(--muted);font-size:12px}
+  .reveal{opacity:0;transform:translateY(14px);transition:opacity .6s var(--ease),transform .6s var(--ease)}
+  .reveal.in{opacity:1;transform:none}
+  @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.reveal{opacity:1;transform:none;transition:none}}
+  @media (max-width:980px){
+    .hero{grid-template-columns:1fr;gap:22px;padding-top:34px}
+    .grid3,.components{grid-template-columns:1fr 1fr}
+    .grid5{grid-template-columns:1fr 1fr 1fr}
+    .colors{grid-template-columns:repeat(5,minmax(0,1fr))}
+  }
+  @media (max-width:640px){
+    .wrap{width:calc(100% - 28px)}
+    .grid3,.components,.grid5{grid-template-columns:1fr}
+    .colors{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .hero-art{min-height:360px}
+    .hero-art .slot{min-height:314px}
+    nav{width:100%;overflow-x:auto;flex-wrap:nowrap;padding-bottom:2px}
+    nav a{flex:none;white-space:nowrap}
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap bar">
+    <a class="brand" href="../design-lab/">
+      <span class="mark" aria-hidden="true">M</span>
+      <span>MOOWORK <small>VISUAL PREVIEW · 2D</small></span>
+    </a>
+    <nav aria-label="预览导航">
+      <a href="#hero">首屏</a>
+      <a href="#core">核心能力</a>
+      <a href="#orchard">个人果园</a>
+      <a href="#assets">资产位</a>
+      <a href="#tokens">颜色/字体</a>
+      <a href="#rules">交付规则</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="banner">
+    <span class="dot" aria-hidden="true"></span>
+    <b>轻量二维视觉预览</b>
+    <span>所有图片均为可替换占位，不是最终插画；不继续做 3D/三视图/材质调参。</span>
+    <span>2026-12-09 方向：2D 艺术 15% · 功能体验 25% · 核心 AI 60%</span>
+  </div>
+
+  <section class="hero" id="hero">
+    <div>
+      <p class="eyebrow">MOOWORK · A LITTLE MOO. A BIG FUTURE.</p>
+      <h1>MOO<br>WORK</h1>
+      <p>让真实经历长成下一次机会。用 AI 整理经历、匹配岗位、生成并优化定制简历；首页保留品牌插画与自然世界观，功能保持高效直接。</p>
+      <div class="actions">
+        <a class="btn" href="#core">开始整理经历</a>
+        <a class="btn secondary" href="#orchard">探索岗位</a>
+        <a class="btn ghost" href="../moowork-kit/DESIGN_BASELINE.md">查看设计基线</a>
+      </div>
+      <div class="chips">
+        <span class="chip">2D illustration</span>
+        <span class="chip">no WebGL required</span>
+        <span class="chip">text navigation always</span>
+      </div>
+    </div>
+    <div class="hero-art">
+      <div class="slot">
+        <div><strong>角色主插画占位</strong>待替换：AI 生成小牛 2D 插画<br>透明底 PNG/WebP · @2x · 可带陶瓷雕塑感<br><small>assets/moowork/brand-character/hero-calf.png</small></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="core">
+    <div class="section-head reveal">
+      <h2>核心能力</h2>
+      <p>首页第二部分：三块核心能力，图文并排，全部可点击直达；不依赖滚动动画解锁。</p>
+    </div>
+    <div class="grid3">
+      <article class="card reveal">
+        <div class="slot"><div><strong>真实经历插画位</strong>种子/标本 2D 素材<br><small>plant-specimen/*.webp</small></div></div>
+        <h3>真实经历</h3>
+        <p>上传资料、AI 提取事实、证据核验；未确认内容不进入正式匹配。</p>
+      </article>
+      <article class="card reveal">
+        <div class="slot"><div><strong>岗位匹配插画位</strong>五城/生态切片 2D 素材<br><small>cities/*.webp</small></div></div>
+        <h3>岗位匹配</h3>
+        <p>JD 解析、硬条件与匹配依据、来源核验；未知与过期明确呈现。</p>
+      </article>
+      <article class="card reveal">
+        <div class="slot"><div><strong>简历生成插画位</strong>植物/果实 2D 素材<br><small>resume-fruit/*.webp</small></div></div>
+        <h3>AI 简历生成</h3>
+        <p>基于真实事实生成、局部编辑、前后对比、版本快照与导出。</p>
+      </article>
+    </div>
+  </section>
+
+  <section class="section" id="orchard">
+    <div class="section-head reveal">
+      <h2>个人果园</h2>
+      <p>首页第三部分：简历版本、机会与申请状态。没有数据时显示空位与行动入口，不画虚构成果。</p>
+    </div>
+    <div class="grid3">
+      <article class="card reveal">
+        <div class="slot"><div><strong>简历版本缩略图位</strong>不同种子构成<br><small>resume-fruit/versions/*.webp</small></div></div>
+        <h3>简历版本</h3>
+        <p>独立快照、比较、复制与适配新岗位。</p>
+      </article>
+      <article class="card reveal">
+        <div class="slot"><div><strong>机会/岗位位</strong>成熟度与来源标签<br><small>cities/jobs/*.webp</small></div></div>
+        <h3>求职机会</h3>
+        <p>来源、截止、资格与个人匹配分区展示。</p>
+      </article>
+      <article class="card reveal">
+        <div class="slot"><div><strong>申请状态图标位</strong>播种/萌芽/开花/结果/休眠<br><small>application-icons/*.svg</small></div></div>
+        <h3>申请状态</h3>
+        <p>真实事件驱动，允许跳级/重复/撤回；只有真实 Offer 成熟。</p>
+      </article>
+    </div>
+  </section>
+
+  <section class="section" id="assets">
+    <div class="section-head reveal">
+      <h2>二维资产位</h2>
+      <p>图片未提供前保留占位并继续功能；不得用几何占位图冒充最终插画。每个槽位可独立替换。</p>
+    </div>
+    <div class="grid3" style="margin-bottom:16px">
+      <div class="layers reveal" aria-label="首页分层占位">
+        <div class="layer back">远景层 · 天空/山丘</div>
+        <div class="layer mid">中景层 · 果园/植物</div>
+        <div class="layer front">前景层 · 角色/草叶</div>
+      </div>
+      <div class="specimen reveal" aria-label="植物标本与热点占位">
+        <div class="slot"><div><strong>植物标本图位</strong>高质量 2D 插画 + 可点击热点<br><small>plant-specimen/resume-tree.webp</small></div></div>
+        <button class="hotspot" type="button" data-label="花园=岗位" style="left:22%;top:26%">1</button>
+        <button class="hotspot" type="button" data-label="枝叶=经历" style="left:60%;top:34%">2</button>
+        <button class="hotspot" type="button" data-label="根系=事实库" style="left:38%;top:74%">3</button>
+      </div>
+      <div class="slot reveal" style="min-height:320px"><div><strong>首页角色/场景主图位</strong>AI 生成 2D 插画，可带雕塑感<br>PNG/WebP @2x，透明底或带背景二选一<br><small>homepage/hero/*.webp</small></div></div>
+    </div>
+    <div class="grid5">
+      <div class="slot reveal"><div><strong>广州</strong>红褐土/榕树/江河<small>cities/guangzhou.webp</small></div></div>
+      <div class="slot reveal"><div><strong>深圳</strong>花岗岩/海岸/蓝绿海水<small>cities/shenzhen.webp</small></div></div>
+      <div class="slot reveal"><div><strong>上海</strong>冲积土/芦苇/湿地<small>cities/shanghai.webp</small></div></div>
+      <div class="slot reveal"><div><strong>北京</strong>温带山原/松树/金草地<small>cities/beijing.webp</small></div></div>
+      <div class="slot reveal"><div><strong>武汉</strong>江湖/荷叶/湿润丘陵<small>cities/wuhan.webp</small></div></div>
+    </div>
+    <div class="grid5" style="margin-top:10px">
+      <div class="slot reveal"><div><strong>经历种子</strong><small>plant-specimen/seeds-*.svg</small></div></div>
+      <div class="slot reveal"><div><strong>简历果实</strong><small>resume-fruit/resume-*.webp</small></div></div>
+      <div class="slot reveal"><div><strong>Offer 果实</strong><small>resume-fruit/offer-*.webp</small></div></div>
+      <div class="slot reveal"><div><strong>播种/萌芽</strong><small>application-icons/stage-*.svg</small></div></div>
+      <div class="slot reveal"><div><strong>休眠种子</strong><small>application-icons/dormant.svg</small></div></div>
+    </div>
+  </section>
+
+  <section class="section" id="tokens">
+    <div class="section-head reveal">
+      <h2>颜色与字体</h2>
+      <p>沿用已确认十色与四种排版语言；2D 插画与 UI 共享同一套变量。</p>
+    </div>
+    <div class="colors" style="margin-bottom:18px">
+      <span class="color"><i style="--c:#F2EFE6"></i>#F2EFE6</span>
+      <span class="color"><i style="--c:#B7C99C"></i>#B7C99C</span>
+      <span class="color"><i style="--c:#506B42"></i>#506B42</span>
+      <span class="color"><i style="--c:#8CB6D0"></i>#8CB6D0</span>
+      <span class="color"><i style="--c:#E89B50"></i>#E89B50</span>
+      <span class="color"><i style="--c:#F2C94C"></i>#F2C94C</span>
+      <span class="color"><i style="--c:#E78978"></i>#E78978</span>
+      <span class="color"><i style="--c:#608CC8"></i>#608CC8</span>
+      <span class="color"><i style="--c:#C8ACC8"></i>#C8ACC8</span>
+      <span class="color"><i style="--c:#B0BDD5"></i>#B0BDD5</span>
+    </div>
+    <div class="type-demo reveal">
+      <div class="display">小牛马，大未来。</div>
+      <div class="mono">01 / SCIENTIFIC OBSERVATION · NO. 42</div>
+      <p class="body">正文使用清晰中文无衬线；英文只作品牌、辅助标签和视觉点缀。功能页优先信息密度与可读性；艺术页用巨型标题与大幅插画建立辨识度。</p>
+    </div>
+    <div class="components" style="margin-top:16px">
+      <div class="card reveal">
+        <h3>按钮</h3>
+        <div class="actions"><button class="btn" type="button">整理经历</button><button class="btn secondary" type="button">探索岗位</button><button class="btn ghost" type="button">查看来源</button></div>
+      </div>
+      <div class="card reveal">
+        <h3>输入</h3>
+        <div class="field"><label for="demo-name">姓名</label><input class="input" id="demo-name" placeholder="填写你的姓名"></div>
+      </div>
+      <div class="card reveal">
+        <h3>状态</h3>
+        <div class="chips"><span class="chip">已核对</span><span class="chip">待确认</span><span class="chip">来源未知</span></div>
+        <div class="empty" style="margin-top:10px">还没有记录。可以先新建经历，或上传一份带文本层的资料。</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="rules">
+    <div class="section-head reveal">
+      <h2>资产交付规则</h2>
+      <p>从 2026-12-09 起，艺术投入以 2D 插画与预渲染图片为主；核心功能优先。</p>
+    </div>
+    <table class="asset-table reveal">
+      <thead><tr><th>类别</th><th>目录</th><th>格式</th><th>验收</th></tr></thead>
+      <tbody>
+        <tr><td>品牌与角色</td><td><code>brand-character/</code></td><td>PNG/WebP @2x，SVG 可选</td><td>透明底、alt、来源/授权、可替换</td></tr>
+        <tr><td>首页图层</td><td><code>homepage/</code></td><td>WebP/PNG</td><td>前/中/远景可分层，移动端裁切</td></tr>
+        <tr><td>五城切片</td><td><code>cities/</code></td><td>WebP/PNG</td><td>统一风格；城市→土地，不地标主导</td></tr>
+        <tr><td>植物标本</td><td><code>plant-specimen/</code></td><td>WebP/PNG</td><td>一张高质量图 + 热点坐标</td></tr>
+        <tr><td>简历/Offer 果实</td><td><code>resume-fruit/</code></td><td>WebP/PNG/SVG</td><td>两类形态/标签/数据不同</td></tr>
+        <tr><td>申请状态</td><td><code>application-icons/</code></td><td>SVG</td><td>播种/萌芽/开花/结果/休眠；真实事件驱动</td></tr>
+      </tbody>
+    </table>
+    <p class="reveal" style="color:var(--muted);font-size:13px;margin-top:12px">缺高质量图片时保留占位并继续功能；不得用代码生成的低质量角色或简单几何图冒充最终美术成果。三维实验归档保留，不进入正式页面。</p>
+  </section>
+
+  <footer>
+    <p><strong>MOOWORK Visual Preview</strong> · 2D 轻量方向 · 占位预览，不是最终插画。基线：<a href="../moowork-kit/DESIGN_BASELINE.md">DESIGN_BASELINE</a> · 决策：<a href="../moowork-kit/docs/progress/DECISIONS.md">DECISIONS</a> · 路线：<a href="../moowork-kit/docs/progress/ROADMAP.md">ROADMAP</a></p>
+  </footer>
+</main>
+
+<script>
+(() => {
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+  if (!reduce.matches && 'IntersectionObserver' in window) {
+    const io = new IntersectionObserver((entries) => {
+      for (const e of entries) if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); }
+    }, { rootMargin: '0px 0px -8% 0px', threshold: .08 });
+    document.querySelectorAll('.reveal').forEach(el => io.observe(el));
+  } else {
+    document.querySelectorAll('.reveal').forEach(el => el.classList.add('in'));
+  }
+})();
+</script>
+</body>
+</html>

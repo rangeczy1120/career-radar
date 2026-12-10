@@ -1,0 +1,240 @@
+{
+  "schemaVersion": "0.6",
+  "project": "MOOWORK refined editorial photography / professional workspaces",
+  "direction": "low-saturation warm grey-green career photography, unified product UI, scroll-driven editorial motion",
+  "updatedAt": "2026-12-10",
+  "source": "StockSnap.io CC0 photography and screenshots of this project's demo pages",
+  "assets": [
+    {
+      "file": "industry/finance.webp",
+      "title": "Glass Building",
+      "source": "StockSnap.io",
+      "sourceId": "FWYEF6UNGZ",
+      "license": "CC0"
+    },
+    {
+      "file": "industry/office.webp",
+      "title": "Home Office",
+      "source": "StockSnap.io",
+      "sourceId": "D3OTBIDS9X",
+      "license": "CC0"
+    },
+    {
+      "file": "industry/technology.webp",
+      "title": "Circuit Chip",
+      "source": "StockSnap.io",
+      "sourceId": "JVXOVVIZYP",
+      "license": "CC0"
+    },
+    {
+      "file": "industry/internet.webp",
+      "title": "Code Coding",
+      "source": "StockSnap.io",
+      "sourceId": "FSPLFPQBCZ",
+      "license": "CC0"
+    },
+    {
+      "file": "industry/consumer.webp",
+      "title": "Coffee Beans",
+      "source": "StockSnap.io",
+      "sourceId": "X2JNLNHCT9",
+      "license": "CC0"
+    },
+    {
+      "file": "industry/consulting.webp",
+      "title": "Team Meeting",
+      "source": "StockSnap.io",
+      "sourceId": "JBW2PXDOL6",
+      "license": "CC0"
+    },
+    {
+      "file": "industry/nature.webp",
+      "title": "Orchard Tree",
+      "source": "StockSnap.io",
+      "sourceId": "EAH4WZ6XDN",
+      "license": "CC0"
+    },
+    {
+      "file": "industry/exploration.jpg",
+      "title": "People Walking in a Tiled Atrium",
+      "source": "Unsplash",
+      "sourceUrl": "https://unsplash.com/photos/several-people-walk-across-a-tiled-floor-lMCuz60RvW8",
+      "photographer": "Sebastian Schuster",
+      "license": "Unsplash License",
+      "note": "第二页职业探索序章；建筑中庭人流，无企业 Logo"
+    },
+    {
+      "file": "industry/backdrop.jpg",
+      "title": "Concrete and Glass Atrium",
+      "source": "Unsplash",
+      "sourceUrl": "https://unsplash.com/photos/modern-concrete-and-glass-atrium-with-geometric-patterns-dlkeNhRORP8",
+      "photographer": "Carter Bilawchuk",
+      "license": "Unsplash License",
+      "note": "第三页行业区摄影底图；低饱和混凝土/玻璃中庭，经环境色蒙层统一，不与转盘行业照片争抢主体"
+    },
+    {
+      "file": "work/experience.webp",
+      "title": "经历库界面演示",
+      "source": "本项目 experience.html 截图",
+      "license": "项目自有",
+      "note": "示例数据"
+    },
+    {
+      "file": "work/jobs.webp",
+      "title": "岗位探索界面演示",
+      "source": "本项目 jobs.html 截图",
+      "license": "项目自有",
+      "note": "示例数据"
+    },
+    {
+      "file": "work/resume.webp",
+      "title": "AI 简历编辑器演示",
+      "source": "本项目 resume.html 截图",
+      "license": "项目自有",
+      "note": "示例姓名与学校，非真实简历"
+    },
+    {
+      "file": "work/detail-experience.webp",
+      "title": "证据定位与核验状态细节",
+      "source": "work/experience.webp 局部裁切",
+      "license": "项目自有",
+      "note": "演示数据"
+    },
+    {
+      "file": "work/detail-jobs.webp",
+      "title": "岗位匹配依据细节",
+      "source": "work/jobs.webp 局部裁切",
+      "license": "项目自有",
+      "note": "演示数据"
+    },
+    {
+      "file": "work/detail-resume.webp",
+      "title": "简历正文与依据细节",
+      "source": "work/resume.webp 局部裁切",
+      "license": "项目自有",
+      "note": "演示数据"
+    },
+    {
+      "file": "home/final-road.webp",
+      "title": "Rural Road",
+      "source": "StockSnap.io",
+      "sourceId": "DVPLJN9UMB",
+      "license": "CC0"
+    },
+    {
+      "file": "home/grain.png",
+      "title": "纸张颗粒纹理",
+      "source": "本项目生成",
+      "license": "项目自有"
+    },
+    {
+      "file": "home/leaf-shadow.png",
+      "title": "抽象植物投影",
+      "source": "本项目生成",
+      "license": "项目自有"
+    },
+    {
+      "file": "home/library.jpg",
+      "title": "Modern Library Aisle",
+      "source": "Pexels",
+      "sourceUrl": "https://www.pexels.com/photo/19685635/",
+      "photographer": "Yunus Tuğ",
+      "license": "Pexels License",
+      "note": "第四页长幅摄影桥段；连续书架与纵向空间"
+    },
+    {
+      "file": "career-island/island.jpg",
+      "title": "Misty Mossy Rock and Forest",
+      "source": "Unsplash",
+      "sourceUrl": "https://unsplash.com/photos/mossy-rock-in-misty-autumn-forest-oSONrDn_sgI",
+      "photographer": "Robert Mertl",
+      "license": "Unsplash License",
+      "note": "Career Island 原型 C 浮空岛静帧；仅原型使用，不代表最终素材"
+    },
+    {
+      "file": "career-island/moss.jpg",
+      "title": "Mossy Rock Surface",
+      "source": "Unsplash",
+      "sourceUrl": "https://unsplash.com/photos/mossy-rock-in-misty-autumn-forest-oSONrDn_sgI",
+      "photographer": "Robert Mertl",
+      "license": "Unsplash License",
+      "note": "Career Island 内部苔藓地面裁切"
+    },
+    {
+      "file": "career-island/fern.jpg",
+      "title": "Fern Frond in Dark Forest",
+      "source": "Unsplash",
+      "sourceUrl": "https://unsplash.com/photos/vHl63wiSSnk",
+      "photographer": "Divyanshu Thapa",
+      "license": "Unsplash License",
+      "note": "Career Island 前景蕨类图层；静帧版，最终需透明前景素材"
+    },
+    {
+      "file": "career-island/small-rock.jpg",
+      "title": "Small Mossy Rock",
+      "source": "Unsplash",
+      "sourceUrl": "https://unsplash.com/photos/mossy-rock-in-misty-autumn-forest-oSONrDn_sgI",
+      "photographer": "Robert Mertl",
+      "license": "Unsplash License",
+      "note": "Career Island 小浮石裁切"
+    },
+    {
+      "file": "career-island/preview-versions.jpg",
+      "title": "简历管理界面预览",
+      "source": "本项目 versions.html 截图",
+      "license": "项目自有",
+      "note": "示例数据"
+    },
+    {
+      "file": "career-island/preview-applications.jpg",
+      "title": "申请记录界面预览",
+      "source": "本项目 applications.html 截图",
+      "license": "项目自有",
+      "note": "示例数据"
+    },
+    {
+      "file": "work/latest-experience.jpg",
+      "title": "经历库最新界面",
+      "source": "功能页工作树 4174 最新页面截图",
+      "license": "项目自有",
+      "note": "示例数据；用于首页拖拽画廊产品预览"
+    },
+    {
+      "file": "work/latest-jobs.jpg",
+      "title": "岗位探索最新界面",
+      "source": "功能页工作树 4174 最新页面截图",
+      "license": "项目自有",
+      "note": "示例数据；用于首页拖拽画廊产品预览"
+    },
+    {
+      "file": "work/latest-resume.jpg",
+      "title": "AI 简历最新界面",
+      "source": "功能页工作树 4174 最新页面截图",
+      "license": "项目自有",
+      "note": "示例数据；用于首页拖拽画廊产品预览"
+    },
+    {
+      "file": "work/latest-versions.jpg",
+      "title": "简历管理最新界面",
+      "source": "功能页工作树 4174 最新页面截图",
+      "license": "项目自有",
+      "note": "示例数据；用于首页拖拽画廊产品预览"
+    },
+    {
+      "file": "work/latest-applications.jpg",
+      "title": "申请记录最新界面",
+      "source": "功能页工作树 4174 最新页面截图",
+      "license": "项目自有",
+      "note": "示例数据；用于首页拖拽画廊产品预览"
+    }
+  ],
+  "notes": [
+    "摄影素材统一为自然光的轻调色：保留原始饱和度与明暗层次，只校准色温和对比，不使用厚重绿色蒙层。",
+    "行业图片仅作行业认知与职业方向示例，不使用企业 Logo，不暗示合作、授权推荐或当前招聘关系。",
+    "产品截图中的姓名、学校、岗位与状态均为演示数据；正式页面读取账号真实资料。",
+    "不复制参考站图片、专有字体或品牌素材。",
+    "更换图片后需复测遮罩揭示、视差、移动端与减少动态模式。",
+    "2026-12-10 新增 Unsplash/Pexels 摄影：仅作氛围与空间示例，不含企业 Logo；正式上线前复核团队第三方素材政策。",
+    "Career Island 原型 C 仅用于视觉验证；连续飞入视频、透明前景与完整岛屿底片未生成，需补充原创素材后再接入首页。"
+  ]
+}

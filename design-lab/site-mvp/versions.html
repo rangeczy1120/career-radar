@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>简历管理 · MOOWORK</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="shared/site.css?v=20261210f">
+<link rel="stylesheet" href="shared/workspace.css?v=20261210f">
+<link rel="stylesheet" href="shared/layout-guard.css?v=20261210f">
+</head>
+<body class="ws page-versions" data-ws-page="versions">
+<a class="skip" href="#main">跳到主要内容</a>
+<header class="site-header">
+  <div class="shell header-inner">
+    <a class="site-brand" href="index.html" aria-label="MOOWORK 首页"><span class="brand-word">MOOWORK</span><span class="brand-cn">哞工</span></a>
+    <nav class="site-nav" aria-label="主导航">
+      <a href="index.html">首页</a>
+      <a href="experience.html">经历库</a>
+      <a href="jobs.html">岗位探索</a>
+      <a href="resume.html">AI 简历</a>
+      <a href="versions.html" aria-current="page">简历管理</a>
+      <a href="applications.html">申请记录</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main" class="shell">
+  <div class="ws-ribbon">
+    <span class="crumb">MOOWORK <i>/</i> 工作台 <i>/</i> <b>简历管理</b></span>
+    <span class="privacy">示例数据 · 版本快照互不影响</span>
+  </div>
+
+  <header class="ws-head">
+    <div class="ws-head-main">
+      <p class="ws-kicker">Version library <span class="idx">04 / 05</span></p>
+      <h1 class="ws-title">简历管理<em>Curated snapshots · Compare & export</em></h1>
+      <p class="ws-lede">每次保存形成独立快照，记录目标岗位、经历事实与模板。事实库更新不会静默改动历史投递版本；在这里查看、比较、复制与继续编辑。</p>
+    </div>
+    <div class="ws-head-side">
+      <div class="ws-actions">
+        <button class="btn" type="button" data-toast="演示：新建简历版本。">新建版本</button>
+        <a class="btn secondary" href="resume.html">从 AI 简历继续</a>
+      </div>
+      <div class="ws-stats" aria-label="版本统计">
+        <div class="ws-stat"><b>04</b><span><i class="dot"></i>版本快照</span></div>
+        <div class="ws-stat"><b>02</b><span>已用于投递</span></div>
+        <div class="ws-stat"><b>01</b><span>依据待补</span></div>
+      </div>
+    </div>
+  </header>
+
+  <div class="versions-bar" role="search">
+    <label class="ws-search">
+      <input type="search" placeholder="搜索版本或目标岗位" aria-label="搜索简历版本" data-version-search>
+    </label>
+    <div class="ws-tabs" role="group" aria-label="版本状态">
+      <button class="ws-tab" type="button" aria-pressed="true" data-version-filter="all">全部<span class="count">4</span></button>
+      <button class="ws-tab" type="button" aria-pressed="false" data-version-filter="used">已投递<span class="count">2</span></button>
+      <button class="ws-tab" type="button" aria-pressed="false" data-version-filter="generated">已生成<span class="count">1</span></button>
+      <button class="ws-tab" type="button" aria-pressed="false" data-version-filter="incomplete">依据待补<span class="count">1</span></button>
+    </div>
+    <span class="sort">按最近更新 · <span data-version-count>4 个版本</span></span>
+  </div>
+
+  <div class="exhibit">
+    <section class="exhibit-stage" aria-label="版本展台">
+      <span class="exhibit-tag" data-exhibit-tag>Current · 第 2 稿</span>
+      <span class="exhibit-zoom">A4 · 快照只读</span>
+      <div data-exhibit-doc>
+        <div class="doc-page">
+          <div class="paper-name"><h2>林一</h2><div class="paper-contact">金融科技 · 2027 届<br>示例大学 · 示例城市<br>linyi@example.edu</div></div>
+          <p class="paper-role">目标岗位：AI 产品实习生 · 示例科技</p>
+          <h3>教育背景</h3>
+          <div class="work-head"><b>示例大学 · 金融科技</b><span>2023 – 2027</span></div>
+          <p>主修课程：数据分析、金融科技导论、产品设计基础。</p>
+          <h3>项目经历</h3>
+          <div class="work-head"><b>AI Agent 求职分析项目</b><span>2026 · 个人主导</span></div>
+          <ul><li>独立完成需求整理与验收用例；设计匹配与简历草稿流程。</li><li>复核 20 条岗位 JD，来源与核验时间可追溯。</li></ul>
+          <div class="work-head"><b>数据分析课程项目</b><span>2025 · 团队 3 人</span></div>
+          <ul><li>使用 Python 清洗公开数据，输出可复核的分析结论与图表。</li></ul>
+          <h3>技能</h3>
+          <p>Python · SQL · 数据分析 · AI Agent · 验收用例 · 英文阅读</p>
+          <h3>校园经历</h3>
+          <div class="work-head"><b>学生会职业发展部</b><span>2025 · 活动负责人</span></div>
+          <ul><li>策划并主持 2 场行业分享会，组织简历工作坊并联系校友嘉宾。</li></ul>
+          <p style="margin-top:14px;font-size:8.5px;color:#6C766E">示例简历 · 林一 / 示例大学 · 非真实数据；每句正文可追溯到已确认事实。</p>
+        </div>
+      </div>
+
+      <template data-doc-template="v2">
+        <div class="doc-page">
+          <div class="paper-name"><h2>林一</h2><div class="paper-contact">金融科技 · 2027 届<br>示例大学 · 示例城市<br>linyi@example.edu</div></div>
+          <p class="paper-role">目标岗位：数据分析实习生 · 示例金融</p>
+          <h3>教育背景</h3>
+          <div class="work-head"><b>示例大学 · 金融科技</b><span>2023 – 2027</span></div>
+          <p>主修课程：数据分析、统计学基础、金融科技导论。</p>
+          <h3>项目经历</h3>
+          <div class="work-head"><b>数据分析课程项目</b><span>2025 · 团队 3 人</span></div>
+          <ul><li>使用 Python 清洗公开数据，搭建可视化结论，输出可复核的分析报告。</li></ul>
+          <div class="work-head"><b>AI Agent 求职分析项目</b><span>2026 · 个人主导</span></div>
+          <ul><li>整理岗位 JD 与事实条目，设计匹配与草稿流程。</li><li>核对引用与关键数字，记录来源与核验时间。</li></ul>
+          <h3>技能</h3>
+          <p>Python · SQL · 数据清洗 · 可视化 · 英文阅读</p>
+          <h3>校园经历</h3>
+          <div class="work-head"><b>学生会职业发展部</b><span>2025 · 活动负责人</span></div>
+          <ul><li>组织简历工作坊与行业分享会，负责议程与现场执行。</li></ul>
+          <p style="margin-top:14px;font-size:8.5px;color:#6C766E">示例简历 · 非真实数据；数字口径与来源见事实库。</p>
+        </div>
+      </template>
+      <template data-doc-template="v3">
+        <div class="doc-page">
+          <div class="paper-name"><h2>林一</h2><div class="paper-contact">金融科技 · 2027 届<br>示例大学 · 示例城市<br>linyi@example.edu</div></div>
+          <p class="paper-role">目标岗位：商业分析实习生 · 示例咨询</p>
+          <h3>教育背景</h3>
+          <div class="work-head"><b>示例大学 · 金融科技</b><span>2023 – 2027</span></div>
+          <p>主修课程：数据分析、市场研究、商业案例分析。</p>
+          <h3>项目经历</h3>
+          <div class="work-head"><b>商业分析挑战赛</b><span>2025 · 团队 4 人</span></div>
+          <ul><li>以消费品牌为案例完成市场与渠道分析，输出汇报方案。</li></ul>
+          <div class="work-head"><b>数据分析课程项目</b><span>2025 · 团队 3 人</span></div>
+          <ul><li>清洗公开经营数据并输出图表结论。</li></ul>
+          <h3>技能</h3>
+          <p>结构化分析 · 桌面研究 · Excel · Python · 英文阅读</p>
+          <h3>校园经历</h3>
+          <div class="work-head"><b>学生会职业发展部</b><span>2025 · 活动负责人</span></div>
+          <ul><li>组织行业分享与简历工作坊，负责嘉宾沟通与执行。</li></ul>
+          <p style="margin-top:14px;font-size:8.5px;color:#6C766E">示例简历 · 获奖证书待补，奖项表述暂不写入正文。</p>
+        </div>
+      </template>
+      <template data-doc-template="v4">
+        <div class="doc-page">
+          <div class="paper-name"><h2>林一</h2><div class="paper-contact">金融科技 · 2027 届<br>示例大学 · 示例城市</div></div>
+          <p class="paper-role">目标岗位：综合实习（未指定岗位）</p>
+          <h3>教育背景</h3>
+          <div class="work-head"><b>示例大学 · 金融科技</b><span>2023 – 2027</span></div>
+          <p>主修课程：数据分析、金融科技导论。</p>
+          <h3>经历概述</h3>
+          <div class="work-head"><b>项目与校园经历</b><span>2023 – 2026</span></div>
+          <ul><li>参与 AI Agent 项目与数据分析课程项目，负责部分记录与整理。</li><li>参与学生会职业发展部活动执行。</li></ul>
+          <h3>技能</h3>
+          <p>Python · SQL · 英文阅读</p>
+          <p style="margin:14px 0 0;font-size:9px;color:#8A4439;border:1px dashed rgb(231 137 120 / 55%);border-radius:4px;padding:6px 8px">依据不完整：部分经历的证据与个人贡献待确认，此版本不建议直接投递。</p>
+        </div>
+      </template>
+    </section>
+
+    <aside class="version-meta" aria-label="版本信息">
+      <p class="ws-kicker">Version snapshot</p>
+      <h2 data-vm-title>产品方向简历 / 第 2 稿</h2>
+      <p class="sub" data-vm-sub>AI 产品实习生 · 示例科技 · 更新 2026-12-09</p>
+      <dl class="meta-list">
+        <div><dt>状态</dt><dd><span class="chip ok" data-vm-status>已投递</span></dd></div>
+        <div><dt>目标岗位</dt><dd data-vm-target>AI 产品实习生 · 示例科技</dd></div>
+        <div><dt>模板</dt><dd data-vm-template>专业单页 · 中文</dd></div>
+        <div><dt>事实来源</dt><dd data-vm-facts>F-102 · F-108 · F-111</dd></div>
+        <div><dt>绑定申请</dt><dd data-vm-app>AI 产品助理 · 二面</dd></div>
+      </dl>
+      <div class="version-actions">
+        <a class="btn sm" href="resume.html">继续编辑</a>
+        <button class="btn sm secondary" type="button" data-toast="演示：复制为新版本。">复制</button>
+        <button class="btn sm secondary" type="button" data-toast="演示：导出 Word。">导出</button>
+        <button class="btn sm ghost" type="button" data-toast="演示：用此版本投递需要用户明确操作。">用此版本投递</button>
+      </div>
+      <div class="ws-note" data-vm-note>快照绑定资料、事实、证据定位、模板与生成规则；事实库后续更新不会改动此版本，也不会改写已投递内容。</div>
+      <div class="version-timeline">
+        <div><span>生成快照</span><b data-vm-created>2026-12-09 14:20</b></div>
+        <div><span>用于投递</span><b data-vm-used>2026-12-09 · AI 产品助理</b></div>
+        <div><span>事实库更新</span><b>2026-12-10 · 不影响快照</b></div>
+      </div>
+    </aside>
+  </div>
+
+  <div class="version-wall-head">
+    <h2>版本陈列</h2>
+    <p>SELECT 1–2 TO COMPARE</p>
+  </div>
+  <section class="version-wall" aria-label="版本陈列" data-version-wall>
+    <article class="v-card" data-version="v1" data-status="used" aria-current="true">
+      <div class="v-thumb">
+        <div class="doc-mini" aria-hidden="true">
+          <div class="mini-name"><b>林一</b><span>金融科技 · 2027 届<br>linyi@example.edu</span></div>
+          <p class="mini-work">AI 产品实习生 · 示例科技</p>
+          <h4>教育背景</h4><p>示例大学 · 金融科技 · 2023–2027</p>
+          <h4>项目经历</h4><p>AI Agent 求职分析项目：需求整理、验收用例与匹配流程。</p><p>数据分析课程项目：Python 清洗与可视化。</p>
+          <h4>技能</h4><p>Python · SQL · 数据分析 · AI Agent · 验收用例</p>
+          <h4>校园经历</h4><p>学生会职业发展部 · 活动负责人</p>
+        </div>
+      </div>
+      <div class="v-body">
+        <div class="v-foot" style="justify-content:flex-start"><span class="chip ok">已投递</span><span class="chip">绑定申请</span></div>
+        <h3>产品方向简历 / 第 2 稿</h3>
+        <p>AI 产品实习生 · 更新 12-09</p>
+        <div class="v-foot">
+          <button class="mini-btn" type="button" data-open="v1">展台查看</button>
+          <button class="pick" type="button" data-pick="v1" aria-pressed="false">比较</button>
+        </div>
+      </div>
+    </article>
+
+    <article class="v-card" data-version="v2" data-status="used">
+      <div class="v-thumb">
+        <div class="doc-mini" aria-hidden="true">
+          <div class="mini-name"><b>林一</b><span>金融科技 · 2027 届<br>linyi@example.edu</span></div>
+          <p class="mini-work">数据分析实习生 · 示例金融</p>
+          <h4>教育背景</h4><p>示例大学 · 金融科技 · 2023–2027</p>
+          <h4>项目经历</h4><p>数据分析课程项目：数据清洗、可视化与分析报告。</p><p>AI Agent 项目：事实条目与来源核对。</p>
+          <h4>技能</h4><p>Python · SQL · 数据清洗 · 可视化</p>
+          <h4>校园经历</h4><p>学生会职业发展部 · 工作坊执行</p>
+        </div>
+      </div>
+      <div class="v-body">
+        <div class="v-foot" style="justify-content:flex-start"><span class="chip ok">已投递</span><span class="chip">绑定申请</span></div>
+        <h3>数据分析简历 / 第 1 稿</h3>
+        <p>数据分析实习生 · 更新 12-08</p>
+        <div class="v-foot">
+          <button class="mini-btn" type="button" data-open="v2">展台查看</button>
+          <button class="pick" type="button" data-pick="v2" aria-pressed="false">比较</button>
+        </div>
+      </div>
+    </article>
+
+    <article class="v-card" data-version="v3" data-status="generated">
+      <div class="v-thumb">
+        <div class="doc-mini" aria-hidden="true">
+          <div class="mini-name"><b>林一</b><span>金融科技 · 2027 届<br>linyi@example.edu</span></div>
+          <p class="mini-work">商业分析实习生 · 示例咨询</p>
+          <h4>教育背景</h4><p>示例大学 · 金融科技 · 2023–2027</p>
+          <h4>项目经历</h4><p>商业分析挑战赛：市场与渠道分析、方案汇报。</p><p>数据分析课程项目：经营数据图表。</p>
+          <h4>技能</h4><p>结构化分析 · 桌面研究 · Excel · Python</p>
+          <h4>校园经历</h4><p>学生会职业发展部 · 嘉宾沟通</p>
+        </div>
+      </div>
+      <div class="v-body">
+        <div class="v-foot" style="justify-content:flex-start"><span class="chip info">已生成</span><span class="chip">未绑定</span></div>
+        <h3>商业分析简历 / 第 1 稿</h3>
+        <p>商业分析实习生 · 更新 12-06</p>
+        <div class="v-foot">
+          <button class="mini-btn" type="button" data-open="v3">展台查看</button>
+          <button class="pick" type="button" data-pick="v3" aria-pressed="false">比较</button>
+        </div>
+      </div>
+    </article>
+
+    <article class="v-card" data-version="v4" data-status="incomplete">
+      <div class="v-thumb">
+        <div class="doc-mini" aria-hidden="true">
+          <div class="mini-name"><b>林一</b><span>金融科技 · 2027 届<br>示例大学</span></div>
+          <p class="mini-work">综合实习 · 未指定岗位</p>
+          <h4>教育背景</h4><p>示例大学 · 金融科技 · 2023–2027</p>
+          <h4>经历概述</h4><p>AI Agent 项目与数据课程项目：部分记录与整理。</p><p>学生会活动执行。</p>
+          <h4>技能</h4><p>Python · SQL · 英文阅读</p>
+          <h4>提示</h4><p>依据不完整，不建议直接投递。</p>
+        </div>
+      </div>
+      <div class="v-body">
+        <div class="v-foot" style="justify-content:flex-start"><span class="chip warn">依据待补</span><span class="chip">未绑定</span></div>
+        <h3>通用实习 / 第 1 稿</h3>
+        <p>综合实习 · 更新 12-03</p>
+        <div class="v-foot">
+          <button class="mini-btn" type="button" data-open="v4">展台查看</button>
+          <button class="pick" type="button" data-pick="v4" aria-pressed="false">比较</button>
+        </div>
+      </div>
+    </article>
+
+    <p class="ws-empty" data-version-empty hidden style="grid-column:1/-1">没有匹配的版本。换一个关键词或状态试试。</p>
+  </section>
+</main>
+
+<div class="compare-dock" data-compare-dock aria-hidden="true">
+  <span class="dock-count" data-dock-count>已选 0 / 2</span>
+  <button class="btn on-dark" type="button" data-compare-run disabled>比较所选版本</button>
+  <button class="dock-clear" type="button" data-compare-clear>清空</button>
+</div>
+
+<dialog class="compare-dialog" data-compare-dialog aria-labelledby="compare-title">
+  <div class="dialog-head">
+    <h2 id="compare-title">版本比较</h2>
+    <button class="tool-btn" type="button" data-dialog-close>关闭 ✕</button>
+  </div>
+  <div class="dialog-body" data-dialog-body></div>
+  <div class="dialog-diff">
+    <h3>差异摘要 · 示例</h3>
+    <ul>
+      <li><span class="tag add">新增</span> 较新版本补充了 AI 项目中的验收用例表述。</li>
+      <li><span class="tag edit">修改</span> 目标岗位与项目排序按投递方向调整。</li>
+      <li><span class="tag del">移除</span> 与目标岗位无关的课程细节被精简。</li>
+    </ul>
+  </div>
+</dialog>
+
+<footer class="ws-footer">
+  <div class="shell foot-grid">
+    <p><strong>MOOWORK</strong> · 哞工 · AI 智能求职平台</p>
+    <div class="foot-links"><a href="index.html">首页</a><a href="experience.html">经历库</a><a href="jobs.html">岗位探索</a><a href="resume.html">AI 简历</a><a href="applications.html">申请记录</a></div>
+    <p class="foot-note">示例数据 · 历史版本独立快照，不因事实库更新而改变</p>
+  </div>
+</footer>
+<script src="shared/site.js?v=20261210f"></script>
+<script src="shared/workspace.js?v=20261210f"></script>
+</body>
+</html>
