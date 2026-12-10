@@ -42,7 +42,29 @@ function parseXml(files, name) {
 }
 
 const nodes = (node, name) => [...node.getElementsByTagNameNS('*', name)];
-const paragraph = node => nodes(node, 't').map(text => text.textContent).join('');
+const paragraph = node => {
+  const parts = [];
+  for (const el of nodes(node, '*')) {
+    if (el.localName === 't') parts.push(el.textContent || '');
+    else if (el.localName === 'tab' || el.localName === 'br') parts.push(' ');
+  }
+  return parts.join('');
+};
+
+function sanitizePlainText(text) {
+  return String(text || '')
+    .normalize('NFKC')
+    .replace(/[\u200B-\u200D\uFEFF\u00AD]/gu, '')
+    .replace(/\u00A0/g, ' ')
+    .split(/\r?\n/)
+    .map(line => line
+      .replace(/^[\s]*[\uE000-\uF8FF\u25A0-\u25FF\u2022\u2023\u25E6\u2043\u2219]+\s*/u, '• ')
+      .replace(/[\uE000-\uF8FF]/gu, '')
+      .replace(/[ \t]+/g, ' ')
+      .trim())
+    .filter(Boolean)
+    .join('\n');
+}
 
 function word(files) {
   const parts = [];
@@ -98,8 +120,9 @@ async function pdf(buffer, visualOrder = false) {
     for (let number = 1; number <= doc.numPages; number++) {
       const page = await doc.getPage(number);
       const content = await page.getTextContent();
-      const text = visualOrder ? pdfVisualLines(content.items) :
+      const rawText = visualOrder ? pdfVisualLines(content.items) :
         content.items.map(item => 'str' in item ? item.str + (item.hasEOL ? '\n' : ' ') : '').join('');
+      const text = sanitizePlainText(rawText);
       append(parts, '第 ' + number + ' 页', text, number);
       page.cleanup();
     }
@@ -155,8 +178,17 @@ export async function readMaterials(file) {
 }
 
 export async function readResumeSnapshot(file) {
-  const pages = await pdf(await file.arrayBuffer(), true);
-  return parseResumeText(pages.map(part => part.text).join('\n'));
+  const name = String(file?.name || '').toLowerCase();
+  const buffer = await file.arrayBuffer();
+  const bytes = new Uint8Array(buffer);
+  const isDocx = name.endsWith('.docx') || (bytes[0] === 0x50 && bytes[1] === 0x4b && bytes[2] === 0x03 && bytes[3] === 0x04);
+  if (isDocx) {
+    const files = unpack(buffer);
+    const paragraphs = nodes(parseXml(files, 'word/document.xml'), 'p').map(paragraph);
+    return parseResumeText(sanitizePlainText(paragraphs.join('\n')));
+  }
+  const pages = await pdf(buffer, true);
+  return parseResumeText(sanitizePlainText(pages.map(part => part.text).join('\n')));
 }
 
 const md = value => String(value ?? '').replace(/[\r\n]+/g, ' ').replace(/[\\`*_{}\[\]<>#|]/g, match => '\\' + match);

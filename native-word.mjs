@@ -7,7 +7,13 @@ const ns = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
 const xmlNs = 'http://www.w3.org/XML/1998/namespace';
 const mainPart = 'word/document.xml';
 const sections = /^(?:个人简历|求职简历|教育(?:背景|经历|情况|与课程)?|工作(?:经历|经验)|实习(?:经历|经验)|学工[／/与及]校园活动|学生工作|(?:科研|项目|培训|社会实践|实践|志愿服务|志愿者|校园|比赛|竞赛|活动|课外活动|研究|社团|任职)(?:经历|经验)?|(?:专业|个人|相关|技术|语言|职业|其他|核心)?技能(?:(?:与|及)证书)?|(?:荣誉|所获荣誉|荣誉奖项|奖项|获奖情况|证书|技能证书|资质|自我评价|个人总结|个人简介|职业概述|个人优势|其他(?:信息)?)|education|(?:internship|work|project|research|competition) (?:experience|projects)|experience|projects|activities|skills|awards|certifications|summary|profile)[:：]?$/i;
-const checkedContent = text => text.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, '').replace(/\r\n?/g, '\n');
+const checkedContent = text => String(text ?? '')
+  .normalize('NFKC')
+  .replace(/[\u200B-\u200D\uFEFF\u00AD]/gu, '')
+  .replace(/\u00A0/g, ' ')
+  .replace(/[\uE000-\uF8FF]/gu, '')
+  .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, '')
+  .replace(/\r\n?/g, '\n');
 const list = (element, name) => Array.from(element.getElementsByTagNameNS(ns, name));
 const contactLabel = /邮箱|电话|手机|联系方式|e-?mail|phone|contact|[\w.+-]+@[\w.-]+\./i;
 const contactParts = /^((?:电话|手机|Phone|Tel)[:：]\s*)(.*?)(\s*[|｜]\s*(?:邮箱|Email|E-mail)[:：]\s*)(.*)$/i;
@@ -268,11 +274,22 @@ function setBold(run, enabled) {
 }
 
 function fillPoint(row, point) {
-  const { keyword, text } = splitResumePoint(point);
-  replaceSpans(row, [text]);
+  const cleaned = checkedContent(point).replace(/^[•●▪▸◆·]\s*/, '').trim();
+  const hasBulletPrefix = /^[•●▪▸◆]\s/.test(row.text);
+  const { keyword, text } = splitResumePoint(cleaned);
+  replaceSpans(row, [hasBulletPrefix && !keyword ? '• ' + text : text]);
+  // 统一剥离该段落中残留的空 run，确保整行严格沿用模板规范字体与字号
+  for (const r of list(row.p, 'r')) {
+    if (!owned(r, row.p)) continue;
+    const hasText = list(r, 't').some(t => (t.textContent || '').length > 0);
+    const hasTabOrBr = list(r, 'tab').length > 0 || list(r, 'br').length > 0;
+    if (!hasText && !hasTabOrBr) r.parentNode?.removeChild(r);
+  }
   if (!keyword) return;
   const { start, end } = row.columns[0];
-  const original = row.runs.find(run => run.end > start && run.start < end).node.parentNode;
+  const targetRun = row.runs.find(run => run.end > start && run.start < end && run.node.parentNode?.parentNode === row.p);
+  if (!targetRun) return;
+  const original = targetRun.node.parentNode;
   const doc = original.ownerDocument;
   const prefix = original.cloneNode(false);
   const properties = Array.from(original.childNodes).find(node => node.localName === 'rPr');
@@ -280,7 +297,7 @@ function fillPoint(row, point) {
   setBold(prefix, true);
   setBold(original, false);
   const lead = doc.createElementNS(ns, 'w:t');
-  lead.textContent = keyword + '：';
+  lead.textContent = (hasBulletPrefix ? '• ' : '') + keyword + '：';
   prefix.appendChild(lead);
   original.parentNode.insertBefore(prefix, original);
 }
@@ -330,7 +347,7 @@ export function fillNativeResume(bytes, sections, identity) {
       replaceSpans(heading, [section.title]);
     }
     const styles = layout?.lines || content;
-    const isBullet = row => list(row.p, 'numPr').some(node => owned(node, row.p));
+    const isBullet = row => list(row.p, 'numPr').some(node => owned(node, row.p)) || /^[•●▪▸◆]\s/.test(row.text);
     const titleStyle = styles.find(row => row.columns.length > 1 && !isBullet(row)) ||
       styles.find(row => !isBullet(row)) || styles[0];
     const bulletStyle = styles.find(row => row.columns.length === 1 && isBullet(row)) ||

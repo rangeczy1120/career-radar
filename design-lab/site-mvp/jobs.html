@@ -34,8 +34,24 @@
     </div>
     <div class="v2-page-actions">
       <span class="v2-saved">已收藏 <b data-saved-count>0</b></span>
+      <button class="v2-btn v2-btn--sm" type="button" data-action="rematch-jobs">AI 重新匹配</button>
+      <button class="v2-btn v2-btn--sm v2-btn--primary" type="button" data-action="toggle-discover-panel">AI 全网搜岗</button>
     </div>
   </header>
+
+  <section class="v2-discover-panel" data-discover-panel hidden style="margin:0 0 18px;padding:16px 18px;border:1px solid var(--v2-line, #dcd7ca);border-radius:8px;background:var(--v2-surface, #fbf9f4)">
+    <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end">
+      <label class="v2-field" style="flex:1 1 220px;margin:0">关键词（可选，留空自动按简历规划）
+        <input type="text" placeholder="如：AI Agent、量化、产品实习生、数据分析" data-discover-keywords>
+      </label>
+      <label class="v2-field" style="flex:1 1 200px;margin:0">目标城市（空格分隔，最多 5 个）
+        <input type="text" value="北京 上海 深圳 广州 武汉" placeholder="北京 上海 深圳 广州" data-discover-cities>
+      </label>
+      <button class="v2-btn v2-btn--primary" type="button" data-action="run-discover">开始实时检索</button>
+      <button class="v2-btn" type="button" data-action="toggle-discover-panel">收起</button>
+    </div>
+    <p class="v2-note" data-discover-status style="margin:10px 0 0">基于已上传简历调用 DeepSeek + 全网招聘通道实时检索并计算三维匹配分。</p>
+  </section>
 
   <nav class="v2-mode-tabs" role="tablist" aria-label="岗位浏览模式">
     <button type="button" role="tab" data-mode="discover" aria-selected="true" aria-controls="jobs-discover">发现</button>
@@ -56,7 +72,7 @@
     <div class="v2-directions">
       <span class="v2-directions-label">精选方向</span>
       <div data-industry-links style="display:flex;flex-wrap:wrap;gap:7px 16px"></div>
-      <p class="v2-note">五个示例方向，不代表全部行业覆盖。无真实企业摄影时，使用明确标注的行业示意图片，不伪装为企业办公实景。</p>
+      <p class="v2-note" data-directions-note>点击任一方向直接按该方向筛选实时岗位目录。无真实企业摄影时，使用明确标注的行业示意图片。</p>
     </div>
   </section>
 
@@ -105,8 +121,8 @@
 <footer class="v2-footer">
   <div class="shell foot">
     <p><strong>MOOWORK</strong> · 岗位探索</p>
-    <nav aria-label="页脚导航"><a href="index.html">首页</a><a href="experience.html">经历库</a><a href="resume.html">AI 简历</a><a href="versions.html">简历管理</a><a href="applications.html">申请记录</a></nav>
-    <p class="foot-note">示例数据 · 不使用企业 Logo · 不暗示合作关系</p>
+    <nav aria-label="页脚导航"><a href="index.html">首页</a><a href="experience.html">经历库</a><a href="resume.html">AI 简历</a><a href="versions.html">简历管理</a><a href="applications.html">申请记录</a><a href="/">旧版工作台</a></nav>
+    <p class="foot-note" data-jobs-feed-note>已连接真实岗位目录（/api/jobs）</p>
   </div>
 </footer>
 
@@ -125,6 +141,7 @@
   <symbol id="i-file-text" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" x2="8" y1="13" y2="13"></line><line x1="16" x2="8" y1="17" y2="17"></line><line x1="10" x2="8" y1="9" y2="9"></line></symbol>
 </svg>
 
-<script src="shared/workspace-v2.js?v=20261210f"></script>
+<script src="shared/api-client.js?v=20261210live"></script>
+<script src="shared/workspace-v2.js?v=20261210live"></script>
 </body>
 </html>

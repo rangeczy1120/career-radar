@@ -29,7 +29,7 @@
 <main id="main" class="shell">
   <div class="ws-ribbon">
     <span class="crumb">MOOWORK <i>/</i> 工作台 <i>/</i> <b>简历管理</b></span>
-    <span class="privacy">示例数据 · 版本快照互不影响</span>
+    <span class="privacy">已连接真实当前简历（/api/resume）与本机版本快照</span>
   </div>
 
   <header class="ws-head">
@@ -40,13 +40,14 @@
     </div>
     <div class="ws-head-side">
       <div class="ws-actions">
-        <button class="btn" type="button" data-toast="演示：新建简历版本。">新建版本</button>
-        <a class="btn secondary" href="resume.html">从 AI 简历继续</a>
+        <a class="btn" href="resume.html">去 AI 简历生成新版本</a>
+        <a class="btn secondary" href="/api/resume/file" data-download-pdf hidden>下载原上传简历</a>
+        <button class="btn ghost" type="button" data-action="reset-device" style="color:#8A4439">初始化网站</button>
       </div>
       <div class="ws-stats" aria-label="版本统计">
-        <div class="ws-stat"><b>04</b><span><i class="dot"></i>版本快照</span></div>
-        <div class="ws-stat"><b>02</b><span>已用于投递</span></div>
-        <div class="ws-stat"><b>01</b><span>依据待补</span></div>
+        <div class="ws-stat"><b data-stat-total>00</b><span><i class="dot"></i>版本快照</span></div>
+        <div class="ws-stat"><b data-stat-used>00</b><span>已绑定投递</span></div>
+        <div class="ws-stat"><b data-stat-materials>00</b><span>后台素材数</span></div>
       </div>
     </div>
   </header>
@@ -158,10 +159,10 @@
         <div><dt>绑定申请</dt><dd data-vm-app>AI 产品助理 · 二面</dd></div>
       </dl>
       <div class="version-actions">
-        <a class="btn sm" href="resume.html">继续编辑</a>
-        <button class="btn sm secondary" type="button" data-toast="演示：复制为新版本。">复制</button>
-        <button class="btn sm secondary" type="button" data-toast="演示：导出 Word。">导出</button>
-        <button class="btn sm ghost" type="button" data-toast="演示：用此版本投递需要用户明确操作。">用此版本投递</button>
+        <a class="btn sm" href="resume.html" data-vm-edit-link>继续编辑</a>
+        <button class="btn sm secondary" type="button" data-vm-copy>复制版本</button>
+        <button class="btn sm secondary" type="button" data-vm-export>导出 Word</button>
+        <button class="btn sm ghost" type="button" data-vm-apply>用此版本记录投递</button>
       </div>
       <div class="ws-note" data-vm-note>快照绑定资料、事实、证据定位、模板与生成规则；事实库后续更新不会改动此版本，也不会改写已投递内容。</div>
       <div class="version-timeline">
@@ -281,24 +282,21 @@
     <button class="tool-btn" type="button" data-dialog-close>关闭 ✕</button>
   </div>
   <div class="dialog-body" data-dialog-body></div>
-  <div class="dialog-diff">
-    <h3>差异摘要 · 示例</h3>
-    <ul>
-      <li><span class="tag add">新增</span> 较新版本补充了 AI 项目中的验收用例表述。</li>
-      <li><span class="tag edit">修改</span> 目标岗位与项目排序按投递方向调整。</li>
-      <li><span class="tag del">移除</span> 与目标岗位无关的课程细节被精简。</li>
-    </ul>
+  <div class="dialog-diff" data-dialog-diff>
+    <h3>差异摘要</h3>
+    <ul></ul>
   </div>
 </dialog>
 
 <footer class="ws-footer">
   <div class="shell foot-grid">
     <p><strong>MOOWORK</strong> · 哞工 · AI 智能求职平台</p>
-    <div class="foot-links"><a href="index.html">首页</a><a href="experience.html">经历库</a><a href="jobs.html">岗位探索</a><a href="resume.html">AI 简历</a><a href="applications.html">申请记录</a></div>
-    <p class="foot-note">示例数据 · 历史版本独立快照，不因事实库更新而改变</p>
+    <div class="foot-links"><a href="index.html">首页</a><a href="experience.html">经历库</a><a href="jobs.html">岗位探索</a><a href="resume.html">AI 简历</a><a href="applications.html">申请记录</a><a href="/">旧版工作台</a></div>
+    <p class="foot-note">已连接真实后台简历与 Word 导出；历史版本保存在本机浏览器</p>
   </div>
 </footer>
+<script src="shared/api-client.js?v=20261210live"></script>
 <script src="shared/site.js?v=20261210f"></script>
-<script src="shared/workspace.js?v=20261210f"></script>
+<script src="shared/workspace.js?v=20261210live"></script>
 </body>
 </html>

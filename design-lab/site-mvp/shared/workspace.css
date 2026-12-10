@@ -898,3 +898,94 @@ button.cal-day:hover{background:#FFFDF7}
   .mc-hotspot,.mc-arrow,.exp-card,.exp-cover img{transition:none}
   .mc-arrow{transform:none!important}
 }
+
+/* Classic Word single-column resume preview (matches finance-classic .docx) */
+.paper.word-classic,.doc-page.word-classic{
+  background:#FFFFFF;
+  color:#111827;
+  font-family:"Times New Roman","Songti SC","SimSun","Microsoft YaHei","PingFang SC",serif;
+  padding:34px 40px;
+  border:1px solid #D8D8D8;
+  box-shadow:0 8px 26px rgb(0 0 0 / 8%);
+}
+.paper.word-classic .paper-name,.doc-page.word-classic .paper-name{
+  display:block;
+  text-align:center;
+  border-bottom:none;
+  padding-bottom:0;
+  margin-bottom:8px;
+}
+.paper.word-classic .paper-name h2,.doc-page.word-classic .paper-name h2{
+  font-family:"Times New Roman","Microsoft YaHei","PingFang SC",sans-serif;
+  font-size:21px;
+  font-weight:700;
+  letter-spacing:.04em;
+  color:#111827;
+  margin:0 0 4px;
+}
+.paper.word-classic .paper-contact,.doc-page.word-classic .paper-contact{
+  text-align:center;
+  font-size:11px;
+  color:#374151;
+  line-height:1.5;
+}
+.paper.word-classic .paper-role,.doc-page.word-classic .paper-role{
+  text-align:center;
+  font-size:10.5px;
+  color:#4B5563;
+  margin:2px 0 12px;
+}
+.paper.word-classic h3,.doc-page.word-classic h3{
+  font-family:"Times New Roman","Microsoft YaHei","PingFang SC",sans-serif;
+  font-size:12.5px;
+  font-weight:700;
+  color:#111827;
+  letter-spacing:.03em;
+  border-bottom:1.5px solid #1F2937;
+  padding-bottom:3px;
+  margin:14px 0 7px;
+}
+.paper.word-classic .work-head,.doc-page.word-classic .work-head{
+  display:grid;
+  grid-template-columns:1.25fr 1fr auto;
+  gap:8px;
+  align-items:baseline;
+  font-size:11px;
+  color:#111827;
+  margin:7px 0 3px;
+}
+.paper.word-classic .work-head b,.doc-page.word-classic .work-head b{
+  font-weight:700;
+  color:#111827;
+}
+.paper.word-classic .work-head .wh-mid,.doc-page.word-classic .work-head .wh-mid{
+  font-weight:700;
+  text-align:center;
+  color:#111827;
+}
+.paper.word-classic .work-head .wh-right,.doc-page.word-classic .work-head .wh-right{
+  font-weight:700;
+  text-align:right;
+  color:#111827;
+  white-space:nowrap;
+}
+.paper.word-classic ul,.doc-page.word-classic ul{
+  margin:2px 0 6px;
+  padding-left:16px;
+  list-style:disc;
+}
+.paper.word-classic li,.doc-page.word-classic li{
+  font-size:10.5px;
+  line-height:1.56;
+  color:#1F2937;
+  margin-bottom:3px;
+}
+.paper.word-classic li strong,.doc-page.word-classic li strong{
+  color:#111827;
+  font-weight:700;
+}
+.paper.word-classic.compact li,.doc-page.word-classic.compact li{
+  font-size:9.8px;
+  line-height:1.45;
+  margin-bottom:2px;
+}

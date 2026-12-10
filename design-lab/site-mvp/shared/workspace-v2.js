@@ -1,16 +1,18 @@
-/* MOOWORK 功能页 V2 · 内容优先交互
- * 纯静态演示：不调用业务 API、不写入正式事实库或申请数据。
- * 仅 experience.html / jobs.html 加载。
+/* MOOWORK 功能页 V2 · 真实业务接口接入版
+ * 负责 experience.html（经历库）与 jobs.html（岗位探索）。
+ * 通过 shared/api-client.js 与同源 /api/career-profile、/api/jobs 通信。
  * Icons: Lucide (ISC) inline paths — see shared/LUCIDE_LICENSE.txt.
  */
 (() => {
   'use strict';
 
+  const api = window.MooworkAPI;
   const $ = (sel, root = document) => root.querySelector(sel);
   const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const isMobile = () => matchMedia('(max-width: 920px)').matches;
-  const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({
+  const cleanPua = value => String(value ?? '').replace(/[\uE000-\uF8FF]+\s*/gu, '').replace(/\s+/g, ' ').trim();
+  const esc = value => String(value ?? '').replace(/[\uE000-\uF8FF]/gu, '').replace(/[&<>"']/g, ch => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
   }[ch]));
   const icon = name => `<svg class="icon" aria-hidden="true"><use href="#i-${name}"></use></svg>`;
@@ -25,257 +27,19 @@
     toast.textContent = message;
     toast.classList.add('is-on');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => toast.classList.remove('is-on'), 2800);
+    toastTimer = setTimeout(() => toast.classList.remove('is-on'), 3200);
   }
   document.addEventListener('click', event => {
     const trigger = event.target.closest('[data-toast]');
     if (!trigger) return;
     if (trigger.tagName === 'A' && /^https?:/i.test(trigger.getAttribute('href') || '')) return;
     event.preventDefault();
-    showToast(trigger.getAttribute('data-toast') || '演示操作，不写入正式数据。');
+    showToast(trigger.getAttribute('data-toast') || '提示');
   });
 
   /* =========================================================
-     经历库
+     经历库（真实接入 /api/career-profile）
      ========================================================= */
-  const EXPERIENCES = [
-    {
-      id: 'agent', title: 'AI Agent 求职分析项目', type: '项目经历',
-      group: '2026', start: '2026.03', end: '2026.06', dates: '2026.03 – 2026.06', sort: 202606,
-      org: '个人项目', role: '产品设计与流程整理',
-      status: '证据已核对', statusKind: 'ok',
-      summary: '围绕岗位信息整理与简历草稿流程完成的一次独立项目：把零散岗位与真实经历放到同一条可核对的流程里。',
-      contributions: [
-        '整理 20 条岗位 JD，记录来源、抓取时间与核验时间，按岗位方向分组。',
-        '设计岗位匹配与简历草稿流程，明确哪些事实可以引用、哪些仍需确认。',
-        '建立验收用例，核对引用与关键数字，保留可复核的交付记录。'
-      ],
-      outcomes: [
-        '形成一套可复核的经历整理与简历草稿流程，覆盖岗位筛选、事实引用和验收三个环节。',
-        '交付 1 份项目文档、1 份验收记录和 1 个演示原型。'
-      ],
-      facts: [
-        { id: 'F-102', text: '整理 20 条岗位 JD，记录来源与核验时间', source: '项目文档 · 第 2 页', material: 'agent-doc', status: '已核对', kind: 'ok' },
-        { id: 'F-108', text: '设计岗位匹配与简历草稿流程', source: '项目文档 · 第 3 页', material: 'agent-doc', status: '已核对', kind: 'ok' },
-        { id: 'F-111', text: '建立验收用例，引用与关键数字可追溯', source: '验收记录 · 2026.06', material: 'agent-accept', status: '已核对', kind: 'ok' }
-      ],
-      materials: [
-        {
-          id: 'agent-doc', name: '项目文档.pdf', meta: '12 页 · 2026.06', status: '已核对', kind: 'ok',
-          preview: {
-            title: '项目文档 · 第 2 页', subtitle: '岗位来源与事实整理',
-            lines: [
-              '目标：把岗位要求、真实经历与可引用事实放在同一条流程里。',
-              '方法：按岗位方向分组，逐条记录 20 条 JD 的来源、抓取时间与核验时间。',
-              '交付：匹配流程、简历草稿和一页验收用例；未确认的数字不进入正文。'
-            ],
-            highlight: '逐条记录 20 条 JD 的来源与核验时间'
-          }
-        },
-        {
-          id: 'agent-accept', name: '验收记录.xlsx', meta: '4 个工作表 · 2026.06', status: '已核对', kind: 'ok',
-          preview: {
-            title: '验收记录 · 第 1 页', subtitle: '流程与引用检查',
-            lines: [
-              '检查项：岗位来源、事实引用、简历草稿的对应关系。',
-              '结果：3 项流程通过；2 处数字口径仍待确认。',
-              '结论：可以演示流程，但对外投递前需要再次核对数字。'
-            ],
-            highlight: '2 处数字口径仍待确认'
-          }
-        },
-        {
-          id: 'agent-demo', name: '演示截图.png', meta: '1 张 · 2026.06', status: '本人补充', kind: 'info',
-          preview: {
-            title: '演示截图', subtitle: '流程演示',
-            lines: [
-              '页面：经历筛选、岗位详情、简历草稿。',
-              '用途：向同学说明事实如何被引用。',
-              '备注：截图中的姓名与学校为示例数据。'
-            ],
-            highlight: '截图中的姓名与学校为示例数据'
-          }
-        }
-      ]
-    },
-    {
-      id: 'data', title: '数据分析实习', type: '实习经历',
-      group: '2026', start: '2026.07', end: '2026.08', dates: '2026.07 – 2026.08', sort: 202608,
-      org: '示例金融 · 数据团队', role: '数据清洗与分析支持',
-      status: '待确认', statusKind: 'warn',
-      summary: '在数据团队完成公开经营数据的清洗与周度看板维护，参与两次复盘；关键指标口径仍待最后确认。',
-      contributions: [
-        '清洗 3 份公开经营数据表，整理字段说明、异常值与缺失值。',
-        '维护周度经营看板，参与 2 次复盘并记录待确认指标。',
-        '与团队核对指标口径，保留来源与待确认项。'
-      ],
-      outcomes: [
-        '形成可复用的周度看板结构与字段说明。',
-        '关键数字与口径尚未确认，暂不写入对外简历。'
-      ],
-      facts: [
-        { id: 'F-201', text: '清洗 3 份公开经营数据表', source: '看板截图 · 2026.08', material: 'data-board', status: '待确认', kind: 'warn' },
-        { id: 'F-202', text: '搭建周度经营看板并输出 2 次复盘', source: '实习记录 · 2026.08', material: 'data-doc', status: '待确认', kind: 'warn' },
-        { id: 'F-203', text: '记录指标口径与待确认项', source: '看板截图 · 2026.08', material: 'data-board', status: '待确认', kind: 'warn' }
-      ],
-      materials: [
-        {
-          id: 'data-doc', name: '实习证明.pdf', meta: '扫描件 · 待补充', status: '待补充', kind: 'warn',
-          preview: {
-            title: '实习证明 · 待补充', subtitle: '在职信息',
-            lines: [
-              '实习单位：示例金融；岗位：数据实习生。',
-              '在职时间：2026.07 – 2026.08。',
-              '备注：扫描件与关键数字尚未上传，暂不作为已核对事实。'
-            ],
-            highlight: '扫描件与关键数字尚未上传'
-          }
-        },
-        {
-          id: 'data-board', name: '看板截图.png', meta: '1 张 · 2026.08', status: '本人确认', kind: 'info',
-          preview: {
-            title: '周度经营看板 · 示例', subtitle: '复盘材料',
-            lines: [
-              '页面：周度经营数据与异常值标记。',
-              '用途：复盘会展示；关键指标口径待确认。',
-              '备注：截图中的数值为合成演示数据。'
-            ],
-            highlight: '关键指标口径待确认'
-          }
-        }
-      ]
-    },
-    {
-      id: 'campus', title: '学生会职业发展部', type: '校园活动',
-      group: '2025', start: '2025.09', end: '2025.12', dates: '2025.09 – 2025.12', sort: 202512,
-      org: '示例大学 · 学生会', role: '活动负责人',
-      status: '本人确认', statusKind: 'ok',
-      summary: '策划并主持行业分享与简历工作坊，负责议程、嘉宾沟通和现场执行。',
-      contributions: [
-        '策划 2 场行业分享会，设计议程与互动环节。',
-        '组织 1 场简历工作坊，联系 3 位校友嘉宾。',
-        '负责现场分工、物料与活动记录。'
-      ],
-      outcomes: [
-        '两场活动按计划完成，保留海报与工作群记录。',
-        '参与人数口径仍待与报名记录核对。'
-      ],
-      facts: [
-        { id: 'F-301', text: '策划并主持 2 场行业分享会', source: '活动海报 · 2025.10', material: 'campus-poster', status: '已确认', kind: 'ok' },
-        { id: 'F-302', text: '组织简历工作坊，联系 3 位校友嘉宾', source: '工作群记录 · 2025.11', material: 'campus-chat', status: '已确认', kind: 'ok' },
-        { id: 'F-303', text: '设计议程与现场分工', source: '活动海报 · 2025.10', material: 'campus-poster', status: '已确认', kind: 'ok' },
-        { id: 'F-304', text: '参与人数口径', source: '报名记录 · 待核', status: '待核', kind: 'warn' }
-      ],
-      materials: [
-        {
-          id: 'campus-poster', name: '活动海报.png', meta: '1 张 · 2025.10', status: '已确认', kind: 'ok',
-          preview: {
-            title: '行业分享会 · 主视觉', subtitle: '活动海报',
-            lines: [
-              '主题：从校园到职场的第一份简历。',
-              '形式：2 场分享会 + 1 场工作坊。',
-              '备注：参与人数待与报名记录核对。'
-            ],
-            highlight: '参与人数待与报名记录核对'
-          }
-        },
-        {
-          id: 'campus-chat', name: '工作群记录.txt', meta: '摘录 · 2025.11', status: '本人确认', kind: 'info',
-          preview: {
-            title: '工作群记录 · 摘录', subtitle: '沟通与分工',
-            lines: [
-              '嘉宾沟通：3 位校友确认出席。',
-              '现场分工：签到、物料、摄影、记录。',
-              '备注：聊天记录已脱敏，仅保留工作安排。'
-            ],
-            highlight: '3 位校友确认出席'
-          }
-        }
-      ]
-    },
-    {
-      id: 'competition', title: '商业分析挑战赛', type: '比赛经历',
-      group: '2025', start: '2025.10', end: '2025.11', dates: '2025.10 – 2025.11', sort: 202511,
-      org: '示例大学 · 4 人团队', role: '市场分析',
-      status: '证据待补', statusKind: 'err',
-      summary: '以消费品牌为案例完成市场与渠道分析，参与方案汇报；获奖证书尚未上传。',
-      contributions: [
-        '负责消费品牌的市场与渠道分析。',
-        '与 3 位队友协作完成案例结构与汇报。',
-        '整理数据来源与分析假设。'
-      ],
-      outcomes: [
-        '完成一份市场分析稿件与团队汇报。',
-        '获奖证书未上传，奖项暂不写入简历。'
-      ],
-      facts: [
-        { id: 'F-401', text: '完成消费品牌市场与渠道分析', source: '分析稿件 · 2025.11', material: 'comp-doc', status: '本人确认', kind: 'ok' },
-        { id: 'F-402', text: '获得团队奖项', source: '获奖证书 · 未上传', status: '证据待补', kind: 'err' }
-      ],
-      materials: [
-        {
-          id: 'comp-doc', name: '分析稿件.pdf', meta: '示例稿件 · 2025.11', status: '本人确认', kind: 'info',
-          preview: {
-            title: '消费品牌市场分析 · 摘录', subtitle: '案例稿件',
-            lines: [
-              '对象：消费品牌与渠道结构分析。',
-              '方法：桌面研究、竞品对比与渠道假设。',
-              '备注：稿件中的品牌与数据均为示例。'
-            ],
-            highlight: '品牌与数据均为示例'
-          }
-        },
-        {
-          id: 'comp-award', name: '获奖证书', meta: '原件 · 未上传', status: '证据待补', kind: 'err',
-          preview: {
-            title: '获奖证书 · 未上传', subtitle: '待补原件',
-            lines: [
-              '当前只有口头记录，没有证书或主办方文件。',
-              '补证前，奖项不作为已具备能力写入简历。',
-              '下一步：上传证书原件并记录核验时间。'
-            ],
-            highlight: '补证前，奖项不作为已具备能力写入简历'
-          }
-        }
-      ]
-    },
-    {
-      id: 'skill', title: '技能与证书', type: '技能',
-      group: '持续', start: '持续', end: '', dates: '持续更新', sort: 0,
-      org: '个人维护', role: '本人补充',
-      status: '本人补充', statusKind: 'info',
-      summary: '本人维护的技能清单；证书与考试日期仍需补充原件。',
-      contributions: [
-        'Python · 数据分析：课程项目与 AI Agent 项目使用。',
-        'SQL · 数据查询：课程练习与实习任务使用。',
-        '英文阅读：用于行业材料与文档阅读。'
-      ],
-      outcomes: [
-        '技能熟练度由本人补充，不参与匹配评分。',
-        '证书类事实需原件定位。'
-      ],
-      facts: [
-        { id: 'F-501', text: 'Python · 数据分析', source: '本人补充', status: '本人补充', kind: 'info' },
-        { id: 'F-502', text: 'SQL · 数据查询', source: '本人补充', status: '本人补充', kind: 'info' },
-        { id: 'F-503', text: '英文阅读 · 行业材料', source: '本人补充', status: '本人补充', kind: 'info' }
-      ],
-      materials: [
-        {
-          id: 'skill-cert', name: '证书清单.pdf', meta: '待补充', status: '待补充', kind: 'warn',
-          preview: {
-            title: '证书清单 · 待补充', subtitle: '技能材料',
-            lines: [
-              '已列技能：Python、SQL、英文阅读。',
-              '证书原件与考试日期尚未上传。',
-              '备注：自评熟练度不作为已核对事实。'
-            ],
-            highlight: '证书原件与考试日期尚未上传'
-          }
-        }
-      ]
-    }
-  ];
-
   function initExperience() {
     const listEl = $('[data-exp-list]');
     const detailEl = $('[data-exp-detail]');
@@ -283,31 +47,267 @@
     const browserEl = $('[data-exp-browser]');
     const searchEl = $('[data-exp-search]');
     const countEl = $('[data-exp-count]');
+    const fileInput = $('[data-material-file]');
     if (!listEl || !detailEl) return;
 
+    const TYPE_TO_UI = {
+      project: '项目经历',
+      internship: '实习经历',
+      employment: '实习经历',
+      organization: '校园活动',
+      competition: '比赛经历',
+      research: '比赛经历',
+      skill: '技能',
+      education: '技能',
+      other: '项目经历',
+    };
+    const UI_TO_TYPE = {
+      '项目经历': 'project',
+      '实习经历': 'internship',
+      '校园活动': 'organization',
+      '比赛经历': 'competition',
+      '技能': 'skill',
+    };
+    const FACT_STATUS_META = {
+      evidence_checked: { label: '已核对', kind: 'ok' },
+      user_confirmed: { label: '本人确认', kind: 'ok' },
+      pending: { label: '待确认', kind: 'warn' },
+      disputed: { label: '有争议', kind: 'err' },
+      rejected: { label: '已否决', kind: 'err' },
+    };
+    const FACT_KIND_LABELS = {
+      background: '背景', affiliation: '单位', period: '时间', responsibility: '职责',
+      method: '方法', contribution: '贡献', outcome: '成果', skill: '技能', credential: '证书', legacy_note: '原素材',
+    };
+
     const state = {
+      raw: null,
+      revision: 'new',
+      records: [],
+      projectSources: new Map(), // projectId -> { loaded, sources: [], detailCache: Map }
       selected: null,
       query: '',
       type: 'all',
       view: 'list',
       mode: 'view',
       previewMaterial: null,
-      mobileDetail: false
+      mobileDetail: false,
+      busy: false,
     };
 
     const typeButtons = $$('[data-type-filter]');
     const viewButtons = $$('[data-view]');
-    const statusKinds = {
-      '证据已核对': 'ok', '本人确认': 'ok', '已确认': 'ok', '待确认': 'warn',
-      '证据待补': 'err', '本人补充': 'info', '待核': 'warn', '待补充': 'warn'
-    };
-    const countVerified = () => EXPERIENCES.reduce((sum, record) =>
-      sum + record.facts.filter(fact => ['已核对', '已确认', '本人确认'].includes(fact.status)).length, 0);
-    const countMaterials = () => EXPERIENCES.reduce((sum, record) => sum + record.materials.length, 0);
+
+    function formatDate(val) {
+      return val ? String(val).replace(/-/g, '.') : '';
+    }
+
+    function parseSchemaDate(raw) {
+      const cleaned = String(raw || '').trim().replace(/[./]/g, '-');
+      if (!cleaned) return null;
+      if (/^\d{4}$/.test(cleaned)) return { value: cleaned, precision: 'year' };
+      const ym = cleaned.match(/^(\d{4})-(\d{1,2})$/);
+      if (ym) return { value: `${ym[1]}-${ym[2].padStart(2, '0')}`, precision: 'month' };
+      const ymd = cleaned.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+      if (ymd) return { value: `${ymd[1]}-${ymd[2].padStart(2, '0')}-${ymd[3].padStart(2, '0')}`, precision: 'day' };
+      throw new Error('时间格式请填写如 2026、2026.03 或 2026-03-15');
+    }
+
+    function buildRecord(exp, evidenceMap) {
+      const uiType = TYPE_TO_UI[exp.type] || '项目经历';
+      const startVal = exp.period?.start?.value || '';
+      const endVal = exp.period?.status === 'ongoing' ? '至今' : (exp.period?.end?.value || '');
+      const startFmt = formatDate(startVal);
+      const endFmt = endVal === '至今' ? '至今' : formatDate(endVal);
+      const dates = startFmt && endFmt ? `${startFmt} – ${endFmt}` : (startFmt || (exp.type === 'skill' ? '持续更新' : '未填写时间'));
+      const yearMatch = /^(\d{4})/.exec(startVal);
+      const group = yearMatch ? yearMatch[1] : (exp.type === 'skill' ? '持续' : '未分年');
+      const sort = Number(startVal.replace(/-/g, '').slice(0, 6)) || 0;
+
+      const brief = exp.brief || {};
+      const activeFacts = (exp.facts || []).filter(f => f.verification?.status !== 'rejected');
+      const verifiedCount = activeFacts.filter(f => ['user_confirmed', 'evidence_checked'].includes(f.verification?.status)).length;
+      const hasBrief = Boolean(brief.overview || brief.contribution || brief.methods || brief.outcomes || brief.notes);
+
+      let status = '待确认';
+      let statusKind = 'warn';
+      if (activeFacts.some(f => f.verification?.status === 'evidence_checked')) {
+        status = '证据已核对'; statusKind = 'ok';
+      } else if (verifiedCount > 0 && verifiedCount === activeFacts.length) {
+        status = '本人确认'; statusKind = 'ok';
+      } else if (verifiedCount > 0 || hasBrief) {
+        status = hasBrief && !verifiedCount ? '已有简介' : '部分已确认';
+        statusKind = hasBrief ? 'info' : 'warn';
+      } else if (!activeFacts.length) {
+        status = '待补充'; statusKind = 'warn';
+      }
+
+      const summary = brief.overview?.trim()
+        || brief.notes?.trim().split(/\r?\n/)[0]
+        || activeFacts.find(f => f.kind === 'background' || f.kind === 'legacy_note')?.text
+        || activeFacts[0]?.text
+        || '暂无概括描述，点击「编辑」补充。';
+
+      const contributions = [];
+      if (brief.contribution?.trim()) contributions.push(...brief.contribution.split(/\r?\n/).map(s => s.trim()).filter(Boolean));
+      if (brief.methods?.trim()) contributions.push('技术与方法：' + brief.methods.trim());
+      if (!contributions.length) {
+        activeFacts
+          .filter(f => !['outcome', 'credential'].includes(f.kind))
+          .forEach(f => contributions.push(f.text));
+      }
+      if (!contributions.length && brief.notes?.trim()) {
+        contributions.push(...brief.notes.split(/\r?\n/).map(s => s.trim()).filter(Boolean));
+      }
+
+      const outcomes = [];
+      if (brief.outcomes?.trim()) outcomes.push(...brief.outcomes.split(/\r?\n/).map(s => s.trim()).filter(Boolean));
+      if (!outcomes.length) {
+        activeFacts
+          .filter(f => ['outcome', 'credential'].includes(f.kind))
+          .forEach(f => outcomes.push(f.text));
+      }
+
+      const facts = (exp.facts || []).map((f, idx) => {
+        const meta = FACT_STATUS_META[f.verification?.status] || FACT_STATUS_META.pending;
+        const evList = (f.evidenceIds || []).map(id => evidenceMap.get(id)).filter(Boolean);
+        return {
+          id: f.id,
+          code: `F-${String(idx + 1).padStart(2, '0')}`,
+          kindCode: f.kind,
+          kindLabel: FACT_KIND_LABELS[f.kind] || '事实',
+          text: f.text,
+          scope: f.scope,
+          rawStatus: f.verification?.status || 'pending',
+          status: meta.label,
+          kind: meta.kind,
+          source: evList.length ? evList.map(e => e.label).join(' · ') : '手动记录',
+          material: evList[0]?.id || null,
+        };
+      });
+
+      // 合并引用的证据片段 + 已加载的项目原件
+      const evIds = new Set();
+      (exp.facts || []).forEach(f => (f.evidenceIds || []).forEach(id => evIds.add(id)));
+      const materials = [];
+      for (const id of evIds) {
+        const ev = evidenceMap.get(id);
+        if (!ev) continue;
+        materials.push({
+          id: ev.id,
+          isProjectSource: false,
+          name: ev.label || '证据记录',
+          meta: ev.kind === 'resume_excerpt' ? '简历同步摘录' : ev.kind === 'legacy_material' ? '历史素材' : '证据片段',
+          status: ev.missing ? '缺失' : '已关联',
+          kind: ev.missing ? 'err' : 'info',
+          preview: ev.excerpt ? {
+            title: ev.label || '证据摘录',
+            subtitle: ev.location?.section || ev.kind || '原文片段',
+            lines: ev.excerpt.split(/\r?\n/).filter(Boolean),
+            url: ev.url || null,
+          } : null,
+        });
+      }
+
+      const psState = state.projectSources.get(exp.id);
+      if (psState?.sources?.length) {
+        for (const src of psState.sources) {
+          const detail = psState.detailCache.get(src.id);
+          materials.unshift({
+            id: 'src:' + src.id,
+            sourceId: src.id,
+            isProjectSource: true,
+            name: src.name || src.id,
+            meta: [src.format ? src.format.toUpperCase() : '', src.sections ? `${src.sections} 段` : '', src.addedAt ? src.addedAt.slice(0, 10) : ''].filter(Boolean).join(' · '),
+            status: '项目原件',
+            kind: 'ok',
+            downloadUrl: api.projectSourceDownloadUrl(exp.id, src.id),
+            preview: detail ? {
+              title: detail.name,
+              subtitle: `${(detail.format || '').toUpperCase()} · ${(detail.sections || []).length} 个可读片段`,
+              lines: (detail.sections || []).slice(0, 6).map(s => `[${s.label}] ${s.text.slice(0, 320)}${s.text.length > 320 ? '…' : ''}`),
+              url: detail.url || null,
+            } : null,
+          });
+        }
+      }
+
+      const roleFact = activeFacts.find(f => f.kind === 'affiliation' || f.kind === 'responsibility');
+      return {
+        id: exp.id,
+        rawExp: exp,
+        isProject: exp.type === 'project' || exp.type === 'competition',
+        title: exp.title,
+        type: uiType,
+        rawType: exp.type,
+        group,
+        start: startFmt,
+        end: endFmt,
+        dates,
+        sort,
+        org: exp.organization || (exp.type === 'project' ? '个人 / 团队项目' : '未填写组织'),
+        role: (exp.tags && exp.tags.length ? exp.tags.slice(0, 3).join(' · ') : (roleFact ? roleFact.text.slice(0, 24) : uiType)),
+        status,
+        statusKind,
+        summary,
+        contributions: contributions.length ? contributions : ['暂无详细职责，点击「编辑」补充。'],
+        outcomes: outcomes.length ? outcomes : ['暂无成果记录，点击「编辑」补充。'],
+        facts,
+        materials,
+      };
+    }
+
+    function syncFromProfile(data) {
+      state.raw = data;
+      state.revision = data.revision || 'new';
+      const profile = data.profile || { experiences: [], evidence: [] };
+      const evidenceMap = new Map((profile.evidence || []).map(e => [e.id, e]));
+      state.records = (profile.experiences || [])
+        .filter(exp => exp.state !== 'archived')
+        .map(exp => buildRecord(exp, evidenceMap));
+    }
+
+    async function loadProjectSourcesFor(expId) {
+      const rec = state.records.find(r => r.id === expId);
+      if (!rec || !rec.isProject) return;
+      if (state.projectSources.get(expId)?.loaded) return;
+      try {
+        const res = await api.getProjectSources(expId);
+        const existing = state.projectSources.get(expId) || { loaded: false, sources: [], detailCache: new Map() };
+        existing.loaded = true;
+        existing.sources = res.sources || [];
+        state.projectSources.set(expId, existing);
+        if (state.raw) {
+          syncFromProfile(state.raw);
+          renderToolbar();
+          renderList();
+          if (state.selected === expId && state.mode === 'view') renderDetail();
+        }
+      } catch {}
+    }
+
+    async function loadSourceDetail(expId, sourceId) {
+      const ps = state.projectSources.get(expId);
+      if (!ps) return;
+      if (!ps.detailCache.has(sourceId)) {
+        try {
+          const res = await api.getProjectSourceDetail(expId, sourceId);
+          if (res.source) ps.detailCache.set(sourceId, res.source);
+          if (state.raw) syncFromProfile(state.raw);
+        } catch (err) {
+          showToast(err.message || '读取原件内容失败');
+        }
+      }
+      renderDetail();
+    }
+
+    const countVerified = () => state.records.reduce((sum, r) =>
+      sum + r.facts.filter(f => ['user_confirmed', 'evidence_checked'].includes(f.rawStatus)).length, 0);
+    const countMaterials = () => state.records.reduce((sum, r) => sum + r.materials.length, 0);
 
     function filtered() {
       const query = state.query.trim().toLowerCase();
-      return EXPERIENCES.filter(record => {
+      return state.records.filter(record => {
         const typeOk = state.type === 'all' || record.type === state.type;
         if (!typeOk) return false;
         if (!query) return true;
@@ -330,10 +330,12 @@
     }
 
     function renderToolbar() {
-      countEl.textContent = `${EXPERIENCES.length} 段经历 · ${countVerified()} 条已确认事实 · ${countMaterials()} 份材料`;
+      if (countEl) {
+        countEl.textContent = `${state.records.length} 段经历 · ${countVerified()} 条已确认事实 · ${countMaterials()} 份材料`;
+      }
       typeButtons.forEach(button => {
         const type = button.dataset.typeFilter;
-        const count = type === 'all' ? EXPERIENCES.length : EXPERIENCES.filter(r => r.type === type).length;
+        const count = type === 'all' ? state.records.length : state.records.filter(r => r.type === type).length;
         const slot = $(`[data-count-for="${type}"]`, button);
         if (slot) slot.textContent = count;
       });
@@ -341,8 +343,8 @@
 
     function renderList(list = filtered()) {
       if (!list.length) {
-        listEl.innerHTML = `<div class="v2-empty"><strong>没有匹配的经历</strong>换一个关键词或类型，或者清除筛选。</div>
-          <div style="padding:12px 20px"><button class="v2-textbtn" type="button" data-reset-filters>清除筛选</button></div>`;
+        listEl.innerHTML = `<div class="v2-empty"><strong>${state.records.length ? '没有匹配的经历' : '经历库暂时为空'}</strong>${state.records.length ? '换一个关键词或类型，或者清除筛选。' : '点击右上角「新建经历」开始录入，或在旧版工作台上传 PDF 简历自动同步。'}</div>
+          ${state.records.length ? '<div style="padding:12px 20px"><button class="v2-textbtn" type="button" data-reset-filters>清除筛选</button></div>' : ''}`;
         return;
       }
       const groups = [];
@@ -354,7 +356,7 @@
       listEl.innerHTML = groups.map(group => `
         <div class="v2-year">${esc(group.name)}<span>${group.records.length} 段</span></div>
         ${group.records.map(record => `
-          <button class="v2-row" type="button" data-select="${record.id}" aria-current="${String(record.id === state.selected)}">
+          <button class="v2-row" type="button" data-select="${esc(record.id)}" aria-current="${String(record.id === state.selected)}">
             <span class="v2-row-top"><span class="v2-row-type">${esc(record.type)}</span><span>${esc(record.dates)}</span></span>
             <span class="v2-row-title">${esc(record.title)}</span>
             <span class="v2-row-org">${esc(record.org)} · ${esc(record.role)}</span>
@@ -375,24 +377,26 @@
       });
     }
 
-    function docLine(line, highlight) {
-      const safe = esc(line);
-      if (!highlight || !line.includes(highlight)) return safe;
-      return safe.replace(esc(highlight), `<mark>${esc(highlight)}</mark>`);
-    }
-
     function renderView(record) {
       const facts = record.facts.length ? `
         <table class="v2-facts">
-          <thead><tr><th>事实</th><th>来源</th><th>状态</th><th></th></tr></thead>
-          <tbody>${record.facts.map(fact => `
+          <thead><tr><th>事实</th><th>来源</th><th>状态</th><th>核验操作</th></tr></thead>
+          <tbody>${record.facts.map(fact => {
+            const isApproved = ['user_confirmed', 'evidence_checked'].includes(fact.rawStatus);
+            const nextStatus = isApproved ? 'pending' : 'user_confirmed';
+            const btnLabel = isApproved ? '设为待核' : '本人确认';
+            return `
             <tr>
-              <td class="fact-main"><span class="fact-id">${esc(fact.id)}</span><span class="fact-text">${esc(fact.text)}</span></td>
+              <td class="fact-main"><span class="fact-id">${esc(fact.code)}</span><span class="fact-text">${esc(fact.text)}</span></td>
               <td class="fact-source">${esc(fact.source)}</td>
               <td class="fact-status"><span class="v2-status" data-kind="${fact.kind}">${esc(fact.status)}</span></td>
-              <td class="fact-action">${fact.material ? `<button class="v2-textbtn" type="button" data-material="${esc(fact.material)}">查看</button>` : '<span class="v2-note">—</span>'}</td>
-            </tr>`).join('')}</tbody>
-        </table>` : `<p class="v2-note">尚未添加事实。添加材料或事实后，才能被简历与岗位匹配引用。</p>`;
+              <td class="fact-action" style="white-space:nowrap">
+                <button class="v2-textbtn" type="button" data-review-fact="${esc(fact.id)}" data-next-status="${nextStatus}">${btnLabel}</button>
+                ${fact.material ? ` · <button class="v2-textbtn" type="button" data-material="${esc(fact.material)}">查看</button>` : ''}
+              </td>
+            </tr>`;
+          }).join('')}</tbody>
+        </table>` : `<p class="v2-note">尚未添加结构化事实。点击右上角「编辑」补充职责与成果后，确认事实即可供 AI 简历引用。</p>`;
 
       const materials = record.materials.length ? `
         <div class="v2-materials">${record.materials.map(material => `
@@ -400,18 +404,23 @@
             ${icon('file-text')}
             <span class="v2-material-main"><span class="v2-material-name">${esc(material.name)}</span><span class="v2-material-meta">${esc(material.meta)}</span></span>
             <span class="v2-status" data-kind="${material.kind}">${esc(material.status)}</span>
-            <button class="v2-textbtn" type="button" data-material="${esc(material.id)}">查看</button>
-          </div>`).join('')}</div>` : `<p class="v2-note">尚未添加材料。示例页面中，原始材料会在这里提供预览与定位。</p>`;
+            ${(material.preview || material.isProjectSource) ? `<button class="v2-textbtn" type="button" data-material="${esc(material.id)}">查看</button>` : ''}
+            ${material.downloadUrl ? `<a class="v2-textbtn" href="${esc(material.downloadUrl)}" download>下载</a>` : ''}
+          </div>`).join('')}</div>` : `<p class="v2-note">${record.isProject ? '尚未上传项目原件。点击右上角「上传材料」即可把文档挂载到此项目。' : '当前经历暂无关联文档摘录。'}</p>`;
 
-      const previewMaterial = record.materials.find(material => material.id === state.previewMaterial && material.preview);
+      const previewMaterial = record.materials.find(material => material.id === state.previewMaterial);
       const preview = previewMaterial ? `
         <div class="v2-material-preview" data-material-preview>
+          ${previewMaterial.preview ? `
           <div class="v2-doc">
             <div class="v2-doc-head"><h3>${esc(previewMaterial.preview.title)}</h3><span>${esc(previewMaterial.preview.subtitle)}</span></div>
-            ${previewMaterial.preview.lines.map(line => `<p>${docLine(line, previewMaterial.preview.highlight)}</p>`).join('')}
-            <div class="v2-doc-foot">示例材料 · 已脱敏 · 仅用于演示事实定位</div>
+            ${previewMaterial.preview.lines.map(line => `<p>${esc(line)}</p>`).join('')}
+            <div class="v2-doc-foot">已连接真实资料库 · 支持原件追溯</div>
+          </div>` : `<div class="v2-doc"><p>正在读取原件内容…</p></div>`}
+          <div class="v2-preview-meta">
+            <span>${esc(previewMaterial.name)} · ${esc(previewMaterial.meta)}</span>
+            ${previewMaterial.downloadUrl ? `<a class="v2-textbtn" href="${esc(previewMaterial.downloadUrl)}" download>下载原件</a>` : previewMaterial.preview?.url ? `<a class="v2-textbtn" href="${esc(previewMaterial.preview.url)}" target="_blank" rel="noopener noreferrer">打开链接</a>` : ''}
           </div>
-          <div class="v2-preview-meta"><span>${esc(previewMaterial.name)} · ${esc(previewMaterial.meta)}</span><button class="v2-textbtn" type="button" data-toast="演示：打开原始材料。正式页面将定位到原件页码。">打开原文</button></div>
         </div>` : '';
 
       return `
@@ -425,6 +434,7 @@
           <div class="v2-detail-actions">
             <span class="v2-status" data-kind="${record.statusKind}">${esc(record.status)}</span>
             <button class="v2-btn v2-btn--sm" type="button" data-action="edit">${icon('pencil')}编辑</button>
+            <button class="v2-btn v2-btn--sm" type="button" data-action="archive">归档</button>
           </div>
         </div>
         <p class="v2-detail-summary">${esc(record.summary)}</p>
@@ -445,13 +455,17 @@
           ${materials}
           ${preview}
         </section>
-        <p class="v2-note" style="margin-top:18px">修改标题、时间、归属或证据会使既有核验失效，并保留审计历史。本页为演示，不写入正式事实库。</p>
+        <p class="v2-note" style="margin-top:18px">已连接真实经历事实库（revision: ${esc(String(state.raw?.profileRevision ?? 0))}）。将事实设为「本人确认」或完善项目简介后，即可在 <a href="resume.html">AI 简历</a> 中选用。</p>
       `;
     }
 
     function renderForm(record, isNew) {
-      const value = key => esc(record?.[key] ?? '');
-      const textValue = key => esc((record?.[key] ?? []).join('\n'));
+      const raw = record?.rawExp;
+      const brief = raw?.brief || {};
+      const defaultSummary = isNew ? '' : (brief.overview || record.summary || '');
+      const defaultContrib = isNew ? '' : (brief.contribution || record.facts.filter(f => !['outcome', 'credential'].includes(f.kindCode)).map(f => f.text).join('\n'));
+      const defaultOutcomes = isNew ? '' : (brief.outcomes || record.facts.filter(f => ['outcome', 'credential'].includes(f.kindCode)).map(f => f.text).join('\n'));
+      const defaultMethods = isNew ? '' : (brief.methods || '');
       return `
         <button class="v2-detail-back" type="button" data-back>${icon('chevron-left')}返回列表</button>
         <div class="v2-detail-head">
@@ -462,31 +476,31 @@
         </div>
         <form class="v2-form" data-exp-form novalidate>
           <div class="v2-form-grid">
-            <label class="v2-field">经历名称<input name="title" type="text" value="${isNew ? '' : value('title')}" required></label>
+            <label class="v2-field">经历名称<input name="title" type="text" value="${isNew ? '' : esc(record.title)}" required></label>
             <label class="v2-field">类型
               <select name="type">
                 ${['项目经历', '实习经历', '校园活动', '比赛经历', '技能'].map(type => `<option${record?.type === type ? ' selected' : ''}>${type}</option>`).join('')}
               </select>
             </label>
-            <label class="v2-field">开始时间<input name="start" type="text" placeholder="如 2026.03" value="${isNew ? '' : value('start')}"></label>
-            <label class="v2-field">结束时间<input name="end" type="text" placeholder="如 2026.06" value="${isNew ? '' : value('end')}"></label>
-            <label class="v2-field">组织 / 项目<input name="org" type="text" value="${isNew ? '' : value('org')}"></label>
-            <label class="v2-field">个人角色<input name="role" type="text" value="${isNew ? '' : value('role')}"></label>
+            <label class="v2-field">开始时间（如 2026-03）<input name="start" type="text" placeholder="2026-03" value="${isNew ? '' : esc(record.start)}"></label>
+            <label class="v2-field">结束时间（留空或填 至今）<input name="end" type="text" placeholder="2026-06 或 至今" value="${isNew ? '' : esc(record.end)}"></label>
+            <label class="v2-field">组织 / 单位<input name="org" type="text" value="${isNew ? '' : esc(raw?.organization || '')}"></label>
+            <label class="v2-field">标签 / 关键词（顿号分隔）<input name="tags" type="text" placeholder="Python、AI Agent、数据分析" value="${isNew ? '' : esc((raw?.tags || []).join('、'))}"></label>
           </div>
-          <label class="v2-field">状态
-            <select name="status">
-              ${['证据已核对', '本人确认', '待确认', '证据待补', '本人补充'].map(status => `<option${(record?.status || '待确认') === status ? ' selected' : ''}>${status}</option>`).join('')}
-            </select>
-          </label>
-          <label class="v2-field">一句话概括<textarea name="summary" rows="3">${isNew ? '' : value('summary')}</textarea></label>
+          <label class="v2-field">一句话概括 / 项目背景<textarea name="summary" rows="3">${esc(defaultSummary)}</textarea></label>
           <div class="v2-form-grid">
-            <label class="v2-field">职责与贡献（每行一条）<textarea name="contributions" rows="5">${isNew ? '' : textValue('contributions')}</textarea></label>
-            <label class="v2-field">成果摘要（每行一条）<textarea name="outcomes" rows="5">${isNew ? '' : textValue('outcomes')}</textarea></label>
+            <label class="v2-field">职责与贡献（每行一条事实）<textarea name="contributions" rows="5">${esc(defaultContrib)}</textarea></label>
+            <label class="v2-field">成果摘要（每行一条成果）<textarea name="outcomes" rows="5">${esc(defaultOutcomes)}</textarea></label>
           </div>
+          <label class="v2-field">技术栈 / 方法（项目/比赛推荐填写）<input name="methods" type="text" value="${esc(defaultMethods)}" placeholder="如：Python、DeepSeek API、SQL"></label>
+          <label style="display:flex;align-items:center;gap:8px;font-size:13px;margin:4px 0 8px">
+            <input type="checkbox" name="autoConfirm" checked>
+            保存后将本次填写的事实标记为「本人确认」（可直接用于 AI 简历生成）
+          </label>
           <div class="v2-form-actions">
-            <button class="v2-btn v2-btn--primary" type="button" data-save-exp>保存</button>
+            <button class="v2-btn v2-btn--primary" type="button" data-save-exp>保存到事实库</button>
             <button class="v2-btn" type="button" data-cancel>取消</button>
-            <span class="v2-form-note">演示：仅保存在当前页面，不写入事实库；事实与材料保持原样。</span>
+            <span class="v2-form-note">将真实写入本地存储（/api/career-profile/edit），刷新不丢失。</span>
           </div>
         </form>`;
     }
@@ -496,9 +510,9 @@
         detailEl.innerHTML = `<div class="v2-detail v2-detail-edit">${renderForm(null, true)}</div>`;
         return;
       }
-      const record = EXPERIENCES.find(item => item.id === state.selected);
+      const record = state.records.find(item => item.id === state.selected);
       if (!record) {
-        detailEl.innerHTML = `<div class="v2-detail"><div class="v2-empty"><strong>选择一段经历</strong>左侧列表按时间分组展示你的经历、事实与材料。</div></div>`;
+        detailEl.innerHTML = `<div class="v2-detail"><div class="v2-empty"><strong>选择一段经历</strong>左侧列表展示真实经历事实库中的经历、事实与材料。</div></div>`;
         return;
       }
       if (state.mode === 'edit') {
@@ -506,6 +520,7 @@
         return;
       }
       detailEl.innerHTML = `<div class="v2-detail">${renderView(record)}</div>`;
+      if (record.isProject) loadProjectSourcesFor(record.id);
     }
 
     function renderGallery(list = filtered()) {
@@ -515,10 +530,10 @@
       }
       galleryEl.innerHTML = list.map(record => {
         const material = record.materials.find(item => item.preview);
-        const excerpt = material?.preview.lines[0] || '';
+        const excerpt = material?.preview.lines[0] || record.contributions[0] || '';
         return `
-          <button class="v2-gcard" type="button" data-gallery-select="${record.id}">
-            ${material ? `<span class="v2-gdoc"><span class="doc-title">${esc(material.preview.title)}</span><span class="g-excerpt">${esc(excerpt)}</span></span>` : ''}
+          <button class="v2-gcard" type="button" data-gallery-select="${esc(record.id)}">
+            ${excerpt ? `<span class="v2-gdoc"><span class="doc-title">${esc(material?.preview?.title || record.type)}</span><span class="g-excerpt">${esc(excerpt)}</span></span>` : ''}
             <span class="v2-gbody">
               <span class="v2-gmeta"><span>${esc(record.type)}</span><span>${esc(record.dates)}</span></span>
               <span class="v2-gtitle">${esc(record.title)}</span>
@@ -567,11 +582,11 @@
       if (isMobile()) {
         window.scrollTo({ top: browserEl.getBoundingClientRect().top + window.scrollY - 78, behavior: reduceMotion.matches ? 'auto' : 'smooth' });
       }
-      const field = $('[data-exp-form] [name="title"]', detailEl);
-      field?.focus();
+      $('[data-exp-form] [name="title"]', detailEl)?.focus();
     }
 
-    function saveForm() {
+    async function saveForm() {
+      if (state.busy) return;
       const form = $('[data-exp-form]', detailEl);
       if (!form) return;
       const title = form.elements.title.value.trim();
@@ -580,53 +595,174 @@
         showToast('请填写经历名称。');
         return;
       }
-      const record = {
-        title,
-        type: form.elements.type.value,
-        start: form.elements.start.value.trim(),
-        end: form.elements.end.value.trim(),
-        org: form.elements.org.value.trim() || '未填写组织',
-        role: form.elements.role.value.trim() || '未填写角色',
-        status: form.elements.status.value,
-        summary: form.elements.summary.value.trim(),
-        contributions: form.elements.contributions.value.split('\n').map(item => item.trim()).filter(Boolean),
-        outcomes: form.elements.outcomes.value.split('\n').map(item => item.trim()).filter(Boolean)
-      };
-      record.dates = record.end ? `${record.start} – ${record.end}` : (record.start || '未填写时间');
-      const year = /^(\d{4})/.exec(record.start);
-      record.group = year ? year[1] : '持续';
-      record.sort = Number(record.start.replace('.', '')) || 0;
-      record.statusKind = statusKinds[record.status] || 'warn';
 
-      if (state.mode === 'new') {
-        record.id = `exp-${Date.now()}`;
-        record.facts = [];
-        record.materials = [];
-        EXPERIENCES.push(record);
-        state.selected = record.id;
-        state.type = 'all';
-        state.query = '';
-        if (searchEl) searchEl.value = '';
-        typeButtons.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.typeFilter === 'all')));
-      } else {
-        const current = EXPERIENCES.find(item => item.id === state.selected);
-        if (current) {
-          Object.assign(current, record, { facts: current.facts, materials: current.materials, id: current.id });
+      let startObj = null;
+      let endObj = null;
+      let periodStatus = 'unknown';
+      try {
+        startObj = parseSchemaDate(form.elements.start.value);
+        const endRaw = form.elements.end.value.trim();
+        if (endRaw === '至今' || endRaw.toLowerCase() === 'ongoing') {
+          periodStatus = 'ongoing';
+          endObj = null;
+        } else if (endRaw) {
+          endObj = parseSchemaDate(endRaw);
+          periodStatus = 'ended';
         }
+      } catch (err) {
+        showToast(err.message);
+        return;
       }
-      state.mode = 'view';
-      state.previewMaterial = null;
-      state.view = 'list';
-      browserEl.hidden = false;
-      galleryEl.hidden = true;
-      viewButtons.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.view === 'list')));
-      renderToolbar();
-      renderList();
-      renderDetail();
-      state.mobileDetail = true;
-      browserEl.classList.add('is-detail-open');
-      $('.v2-detail-title', detailEl)?.focus();
-      showToast(state.mode === 'view' ? '已保存草稿（演示）。' : '已保存。');
+
+      const uiType = form.elements.type.value;
+      const schemaType = UI_TO_TYPE[uiType] || 'project';
+      const org = form.elements.org.value.trim();
+      const tags = [...new Set(form.elements.tags.value.split(/[、,，;；\s]+/).map(s => s.trim().slice(0, 80)).filter(Boolean))].slice(0, 32);
+      const summary = form.elements.summary.value.trim();
+      const contribLines = form.elements.contributions.value.split('\n').map(s => s.trim()).filter(Boolean);
+      const outcomeLines = form.elements.outcomes.value.split('\n').map(s => s.trim()).filter(Boolean);
+      const methods = form.elements.methods.value.trim();
+      const autoConfirm = form.elements.autoConfirm?.checked;
+
+      const isNew = state.mode === 'new';
+      const existing = isNew ? null : state.records.find(r => r.id === state.selected)?.rawExp;
+      const id = existing?.id || crypto.randomUUID();
+
+      // 构建事实列表：保留已有事实 ID（如果文本未变则保留其核验状态），新增行生成新事实
+      const oldByText = new Map((existing?.facts || []).map(f => [f.text, f]));
+      const facts = [];
+      const pushFact = (kind, text) => {
+        if (!text) return;
+        const old = oldByText.get(text);
+        if (old) {
+          facts.push({ ...old, kind: old.kind });
+        } else {
+          facts.push({
+            id: crypto.randomUUID(),
+            revision: 1,
+            kind,
+            text: text.slice(0, 2000),
+            scope: 'individual',
+            provenance: 'manual',
+            evidenceIds: [],
+            verification: { status: 'pending' },
+          });
+        }
+      };
+      contribLines.forEach(line => pushFact('contribution', line));
+      outcomeLines.forEach(line => pushFact('outcome', line));
+      if (!facts.length && summary) pushFact('background', summary);
+      if (!facts.length) pushFact('background', title);
+
+      const experience = {
+        id,
+        type: schemaType,
+        title: title.slice(0, 120),
+        state: 'active',
+        period: { start: startObj, end: endObj, status: periodStatus },
+        facts,
+        ...(org ? { organization: org.slice(0, 120) } : {}),
+        ...(tags.length ? { tags } : {}),
+      };
+
+      if (schemaType === 'project' || schemaType === 'competition') {
+        const oldBrief = existing?.brief || {};
+        experience.brief = {
+          overview: summary.slice(0, 600),
+          contribution: contribLines.join('\n').slice(0, 600),
+          methods: methods.slice(0, 600),
+          outcomes: outcomeLines.join('\n').slice(0, 600),
+          notes: oldBrief.notes || '',
+          sourceIds: oldBrief.sourceIds || [],
+          manualFields: ['overview', 'contribution', 'methods', 'outcomes'],
+          updatedAt: new Date().toISOString(),
+        };
+      }
+
+      state.busy = true;
+      showToast('正在保存到经历事实库…');
+      try {
+        let updated = await api.postCareerProfile('/edit', {
+          revision: state.revision,
+          experience,
+          evidence: [],
+        });
+
+        if (autoConfirm) {
+          const savedExp = (updated.profile?.experiences || []).find(e => e.id === id);
+          const pendingFacts = (savedExp?.facts || []).filter(f => f.verification?.status === 'pending');
+          for (const pf of pendingFacts) {
+            updated = await api.postCareerProfile('/review', {
+              revision: updated.revision,
+              experience: id,
+              fact: pf.id,
+              status: 'user_confirmed',
+            });
+          }
+        }
+
+        syncFromProfile(updated);
+        state.selected = id;
+        state.mode = 'view';
+        state.previewMaterial = null;
+        state.view = 'list';
+        browserEl.hidden = false;
+        galleryEl.hidden = true;
+        viewButtons.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.view === 'list')));
+        renderToolbar();
+        renderList();
+        renderDetail();
+        showToast(isNew ? '已新增经历并写入本地事实库。' : '已保存修改到本地事实库。');
+      } catch (err) {
+        showToast(err.message || '保存失败，请重试。');
+      } finally {
+        state.busy = false;
+      }
+    }
+
+    async function handleReviewFact(factId, nextStatus) {
+      if (state.busy || !state.selected) return;
+      state.busy = true;
+      try {
+        const updated = await api.postCareerProfile('/review', {
+          revision: state.revision,
+          experience: state.selected,
+          fact: factId,
+          status: nextStatus,
+        });
+        syncFromProfile(updated);
+        renderToolbar();
+        renderList();
+        renderDetail();
+        showToast(nextStatus === 'user_confirmed' ? '已标记为「本人确认」，可用于 AI 简历。' : '已设为「待确认」。');
+      } catch (err) {
+        showToast(err.message || '更新核验状态失败。');
+      } finally {
+        state.busy = false;
+      }
+    }
+
+    async function handleArchive() {
+      if (state.busy || !state.selected) return;
+      const rec = state.records.find(r => r.id === state.selected);
+      if (!rec || !confirm(`确定归档经历「${rec.title}」吗？（可在旧版工作台恢复）`)) return;
+      state.busy = true;
+      try {
+        const updated = await api.postCareerProfile('/archive', {
+          revision: state.revision,
+          id: state.selected,
+        });
+        syncFromProfile(updated);
+        ensureSelection();
+        renderToolbar();
+        renderList();
+        renderDetail();
+        showToast('已归档该经历。');
+      } catch (err) {
+        showToast(err.message || '归档失败。');
+      } finally {
+        state.busy = false;
+      }
     }
 
     function resetFilters() {
@@ -639,7 +775,6 @@
       renderDetail();
     }
 
-    // events
     if (searchEl) {
       searchEl.addEventListener('input', () => {
         state.query = searchEl.value;
@@ -665,9 +800,54 @@
       button.addEventListener('click', () => setView(button.dataset.view || 'list'));
     });
 
-    document.addEventListener('click', event => {
-      const newButton = event.target.closest('[data-action="new"]');
-      if (newButton) {
+    fileInput?.addEventListener('change', async () => {
+      const file = fileInput.files?.[0];
+      fileInput.value = '';
+      if (!file) return;
+      const rec = state.records.find(r => r.id === state.selected);
+      if (!rec || !rec.isProject) {
+        showToast('请先选中一条「项目经历」或「比赛经历」后再上传原件。');
+        return;
+      }
+      showToast(`正在上传「${file.name}」…`);
+      try {
+        const res = await api.uploadProjectSource(rec.id, file);
+        const ps = state.projectSources.get(rec.id) || { loaded: true, sources: [], detailCache: new Map() };
+        ps.loaded = false;
+        if (res.source) ps.detailCache.set(res.source.id, res.source);
+        state.projectSources.set(rec.id, ps);
+        await loadProjectSourcesFor(rec.id);
+        if (res.source) state.previewMaterial = 'src:' + res.source.id;
+        renderDetail();
+        showToast(`原件「${file.name}」已上传并关联到项目。`);
+      } catch (err) {
+        showToast(err.message || '上传原件失败。');
+      }
+    });
+
+    document.addEventListener('click', async event => {
+      if (event.target.closest('[data-action="reset-device"]')) {
+        if (!confirm('确定要初始化网站并清空本设备上的全部数据吗？\n\n将彻底删除已上传简历、经历库、简历版本快照、申请记录与收藏，恢复为全新空白状态。')) return;
+        showToast('正在清空本设备全部数据…');
+        try {
+          await api.resetDevice();
+          showToast('网站已初始化完成，即将刷新…');
+          setTimeout(() => location.reload(), 400);
+        } catch (err) {
+          showToast(err.message || '初始化失败。');
+        }
+        return;
+      }
+      if (event.target.closest('[data-action="upload-material"]')) {
+        const rec = state.records.find(r => r.id === state.selected);
+        if (!rec || !rec.isProject) {
+          showToast('项目原件支持挂载到「项目经历」或「比赛经历」，请先在左侧选择一个项目。');
+          return;
+        }
+        fileInput?.click();
+        return;
+      }
+      if (event.target.closest('[data-action="new"]')) {
         state.view = 'list';
         browserEl.hidden = false;
         galleryEl.hidden = true;
@@ -675,9 +855,17 @@
         openDetailMode('new');
         return;
       }
-      const editButton = event.target.closest('[data-action="edit"]');
-      if (editButton) {
+      if (event.target.closest('[data-action="edit"]')) {
         openDetailMode('edit');
+        return;
+      }
+      if (event.target.closest('[data-action="archive"]')) {
+        handleArchive();
+        return;
+      }
+      const reviewBtn = event.target.closest('[data-review-fact]');
+      if (reviewBtn) {
+        handleReviewFact(reviewBtn.dataset.reviewFact, reviewBtn.dataset.nextStatus);
         return;
       }
       const row = event.target.closest('[data-select]');
@@ -698,26 +886,16 @@
         renderDetail();
         state.mobileDetail = true;
         browserEl.classList.add('is-detail-open');
-        if (isMobile()) {
-          window.scrollTo({ top: browserEl.getBoundingClientRect().top + window.scrollY - 78, behavior: reduceMotion.matches ? 'auto' : 'smooth' });
-          $('.v2-detail-back', detailEl)?.focus();
-        } else {
-          $('.v2-detail-title', detailEl)?.focus();
-        }
         return;
       }
-      const back = event.target.closest('[data-back]');
-      if (back) {
+      if (event.target.closest('[data-back]')) {
         if (state.mode !== 'view') state.mode = 'view';
         state.mobileDetail = false;
         browserEl.classList.remove('is-detail-open');
         renderDetail();
-        window.scrollTo({ top: browserEl.getBoundingClientRect().top + window.scrollY - 78, behavior: reduceMotion.matches ? 'auto' : 'smooth' });
-        $('.v2-row[aria-current="true"]', listEl)?.focus();
         return;
       }
-      const cancel = event.target.closest('[data-cancel]');
-      if (cancel) {
+      if (event.target.closest('[data-cancel]')) {
         const wasNew = state.mode === 'new';
         state.mode = 'view';
         state.previewMaterial = null;
@@ -729,159 +907,49 @@
         renderDetail();
         return;
       }
-      const save = event.target.closest('[data-save-exp]');
-      if (save) {
+      if (event.target.closest('[data-save-exp]')) {
         saveForm();
         return;
       }
       const material = event.target.closest('[data-material]');
       if (material) {
-        state.previewMaterial = material.dataset.material;
-        renderDetail();
+        const matId = material.dataset.material;
+        state.previewMaterial = matId;
+        if (matId.startsWith('src:') && state.selected) {
+          loadSourceDetail(state.selected, matId.slice(4));
+        } else {
+          renderDetail();
+        }
         requestAnimationFrame(() => {
           $('[data-material-preview]', detailEl)?.scrollIntoView({ block: 'nearest', behavior: reduceMotion.matches ? 'auto' : 'smooth' });
         });
         return;
       }
-      const reset = event.target.closest('[data-reset-filters]');
-      if (reset) {
+      if (event.target.closest('[data-reset-filters]')) {
         resetFilters();
       }
     });
 
-    ensureSelection();
-    renderToolbar();
-    renderList();
-    renderDetail();
+    // 初始化：读取真实经历事实库
+    (async () => {
+      listEl.innerHTML = '<div class="v2-empty"><strong>正在加载真实经历事实库…</strong></div>';
+      try {
+        const data = await api.ensureCareerProfile(false);
+        syncFromProfile(data);
+        ensureSelection();
+        renderToolbar();
+        renderList();
+        renderDetail();
+      } catch (err) {
+        listEl.innerHTML = `<div class="v2-empty"><strong>无法连接本地经历库</strong>${esc(err.message || '请通过本地服务 http://127.0.0.1:18777/app/ 访问。')}</div>`;
+        detailEl.innerHTML = '';
+      }
+    })();
   }
 
   /* =========================================================
-     岗位探索
+     岗位探索（真实接入 /api/jobs, /discover, /rematch, /remove）
      ========================================================= */
-  const JOBS = [
-    {
-      id: 'ai-pm', title: 'AI 产品实习生', company: '示例科技', city: '深圳', type: '实习', duration: '3 个月',
-      direction: 'AI / 数据', industry: '科技', status: '招聘中', statusKind: 'ok', featured: true,
-      published: '2026-12-07', verified: '2026-12-09', deadline: '待确认',
-      sourceState: '已核验', sourceKind: 'ok',
-      photo: 'assets/industry/technology.webp', photoLabel: '行业示意摄影 · 科技，非企业实景',
-      summary: '参与 AI 产品需求整理、Agent 交互流程与验收用例，协作推进功能落地。',
-      work: ['整理 AI 产品需求与竞品信息。', '协助设计 Agent 交互流程与验收用例。', '跟进功能验收与用户反馈，记录可复核的问题。'],
-      requirements: ['本科及以上，能连续实习 3 个月。', '具备数据分析与清晰表达能力。', '对 AI 产品与 Agent 方向有持续兴趣。'],
-      conditions: ['每周到岗 4 天，连续实习 3 个月。', '完整任职资格以发布方原文为准。'],
-      match: [
-        { req: '连续实习 3 个月', state: 'met', evidence: '个人时间安排', note: '可按要求安排。' },
-        { req: '数据分析与清晰表达', state: 'met', evidence: 'F-102 / F-108 · AI Agent 项目', note: '项目文档与验收记录可追溯。' },
-        { req: 'AI 产品 / Agent 相关经验', state: 'partial', evidence: 'F-102 · AI Agent 项目', note: '有项目实践，但非正式产品岗位。' },
-        { req: '正式产品实习经历', state: 'gap', evidence: '—', note: '暂无已核对证据；建议补充正式产品实习或可核验的产品交付。' }
-      ],
-      sourceNote: '公开列表摘要 · 核验 2026-12-09。完整 JD 以发布方原文为准；未知资格不推断。'
-    },
-    {
-      id: 'data', title: '数据分析实习生', company: '示例金融', city: '上海', type: '实习', duration: '每周 4 天',
-      direction: 'AI / 数据', industry: '金融', status: '招聘中', statusKind: 'ok',
-      published: '2026-12-07', verified: '2026-12-08', deadline: '2026-12-18',
-      sourceState: '仅摘要', sourceKind: 'info',
-      summary: '清洗业务数据、维护周度报表，并协助搭建指标看板。',
-      work: ['清洗业务数据，维护周度分析报表。', '协助搭建指标看板并输出复盘结论。', '与团队核对指标口径与数据来源。'],
-      requirements: ['熟悉 SQL 与 Python 数据处理。', '能说明指标口径与数据来源。', '每周可到岗 4 天，连续 3 个月。'],
-      conditions: ['公开摘要未包含完整任职资格。', '截止时间 2026-12-18，以发布方原文为准。'],
-      match: [
-        { req: 'SQL / Python 数据处理', state: 'partial', evidence: 'F-201 · 数据分析实习（待确认）', note: '课程与实习中均有使用，但实习事实仍待确认。' },
-        { req: '指标口径与数据来源', state: 'gap', evidence: '—', note: '实习记录中标注为待确认；建议先核对数字与指标口径，再补齐来源。' },
-        { req: '每周 4 天到岗', state: 'met', evidence: '个人时间安排', note: '可按要求安排。' }
-      ],
-      sourceNote: '公开摘要 · 核验 2026-12-08。完整 JD 以发布方原文为准；指标口径未被写作已具备能力。'
-    },
-    {
-      id: 'product-ops', title: '用户研究实习生', company: '示例互联网', city: '上海', type: '实习', duration: '3 个月',
-      direction: '产品 / 运营', industry: '互联网', status: '招聘中', statusKind: 'ok',
-      published: '2026-12-06', verified: '2026-12-08', deadline: '2026-12-19',
-      sourceState: '已核验', sourceKind: 'ok',
-      summary: '协助用户访谈、问卷与可用性测试，整理研究结论并跟进产品反馈。',
-      work: ['协助用户访谈与问卷执行。', '整理访谈纪要、可用性测试记录与研究结论。', '跟进产品反馈并维护研究材料。'],
-      requirements: ['有访谈、问卷或可用性测试经验。', '能结构化整理研究结论。', '每周可到岗 3 天，连续 3 个月。'],
-      conditions: ['完整任职资格以发布方原文为准。', '截止时间 2026-12-19。'],
-      match: [
-        { req: '访谈 / 问卷执行', state: 'partial', evidence: 'F-301 · 学生会活动（已确认）', note: '有组织与嘉宾沟通经验，但非正式用户研究。' },
-        { req: '结构化整理研究结论', state: 'met', evidence: 'F-108 · AI Agent 项目', note: '项目中有结构化文档与验收用例。' },
-        { req: '正式用户研究项目', state: 'gap', evidence: '—', note: '暂无已核对证据；建议补充正式用户研究项目或访谈记录。' }
-      ],
-      sourceNote: '公开列表摘要 · 核验 2026-12-08。完整 JD 以发布方原文为准。'
-    },
-    {
-      id: 'ai-asst', title: 'AI 产品助理 · 校招', company: '示例互联网', city: '深圳', type: '校招', duration: '2027 届',
-      direction: 'AI / 数据', industry: '互联网', status: '招聘中', statusKind: 'ok',
-      published: '2026-12-05', verified: '2026-12-07', deadline: '2026-12-20',
-      sourceState: '已核验', sourceKind: 'ok',
-      summary: '协助产品经理整理需求、跟进原型与功能验收。',
-      work: ['整理需求与原型反馈。', '跟进功能验收与用户反馈。', '维护产品文档与会议记录。'],
-      requirements: ['2027 届本科及以上。', '对 AI 产品与用户体验有兴趣。', '能连续实习 3 个月。'],
-      conditions: ['校招届别与时间要求以发布方原文为准。', '截止时间 2026-12-20。'],
-      match: [
-        { req: '2027 届本科及以上', state: 'met', evidence: '个人档案 · 2027 届', note: '示例档案中的届别信息。' },
-        { req: 'AI 产品 / 用户体验兴趣', state: 'met', evidence: 'F-102 · AI Agent 项目', note: '项目方向与岗位相关。' },
-        { req: '正式产品实习', state: 'gap', evidence: '—', note: '暂无已核对证据；建议补充正式产品实习或校招作品集。' }
-      ],
-      sourceNote: '公开校招信息 · 核验 2026-12-07。投递前请核对届别与时间要求。'
-    },
-    {
-      id: 'invest', title: '投研助理', company: '示例资管', city: '北京', type: '校招', duration: '研究支持',
-      direction: '金融 / 投研', industry: '金融', status: '资格待确认', statusKind: 'warn',
-      published: '2026-12-05', verified: '2026-12-06', deadline: '待确认',
-      sourceState: '资格待确认', sourceKind: 'warn',
-      summary: '收集行业与公司数据，整理研究底稿，协助撰写行业简报。',
-      work: ['收集行业与公司数据，整理研究底稿。', '协助撰写行业跟踪简报。', '维护数据来源与更新记录。'],
-      requirements: ['金融、经济或相关专业。', '完整任职资格尚未核验。'],
-      conditions: ['岗位资格与截止时间待核验。', '请先阅读来源原文，再决定是否生成简历。'],
-      match: [],
-      sourceNote: '公开摘要 · 核验 2026-12-06。资格未知时不纳入匹配计算。'
-    },
-    {
-      id: 'consult', title: '商业分析实习生', company: '示例咨询', city: '北京', type: '实习', duration: '项目制',
-      direction: '咨询 / 商业分析', industry: '咨询', status: '招聘中', statusKind: 'ok',
-      published: '2026-12-03', verified: '2026-12-05', deadline: '2026-12-15',
-      sourceState: '已核验', sourceKind: 'ok',
-      summary: '参与访谈纪要与桌面研究，整理数据与案例，支持方案撰写。',
-      work: ['参与访谈纪要与桌面研究。', '整理数据和案例，支持方案撰写。', '维护项目资料与版本。'],
-      requirements: ['有案例研究或商业分析经验。', '结构化表达与快速学习能力。', '熟练使用表格与演示工具。'],
-      conditions: ['项目制，具体周期以发布方原文为准。', '截止时间 2026-12-15。'],
-      match: [
-        { req: '案例研究 / 商业分析经验', state: 'partial', evidence: 'F-401 · 商业分析挑战赛（证书待补）', note: '有比赛案例经验，但获奖证书未上传。' },
-        { req: '结构化表达', state: 'met', evidence: 'F-108 · AI Agent 项目', note: '项目文档与验收记录可追溯。' },
-        { req: '正式咨询项目', state: 'gap', evidence: '—', note: '暂无已核对证据；建议补充正式咨询项目或案例成果。' }
-      ],
-      sourceNote: '公开列表摘要 · 核验 2026-12-05。完整 JD 以发布方原文为准。'
-    },
-    {
-      id: 'ops', title: '用户运营实习生', company: '示例消费', city: '广州', type: '实习', duration: '3 个月',
-      direction: '消费 / 品牌', industry: '消费', status: '已截止', statusKind: 'err',
-      published: '2026-11-28', verified: '2026-12-04', deadline: '2026-12-04',
-      sourceState: '已核验', sourceKind: 'ok',
-      summary: '维护用户社群与内容排期，整理活动数据与反馈。',
-      work: ['维护用户社群与内容排期。', '整理活动数据与用户反馈。'],
-      requirements: ['完整 JD 仍在公开页面历史存档中。'],
-      conditions: ['岗位已截止，不再接受投递。'],
-      match: [],
-      sourceNote: '历史岗位 · 核验 2026-12-04。记录不会自动删除。'
-    },
-    {
-      id: 'brand', title: '品牌内容实习生', company: '示例品牌', city: '广州', type: '实习', duration: '3 个月',
-      direction: '消费 / 品牌', industry: '消费', status: '招聘中', statusKind: 'ok',
-      published: '2026-12-04', verified: '2026-12-06', deadline: '2026-12-22',
-      sourceState: '已核验', sourceKind: 'ok',
-      summary: '协助品牌内容策划、社交媒体排期与素材整理。',
-      work: ['协助品牌内容策划与选题整理。', '维护社交媒体排期与素材库。', '整理内容表现与反馈。'],
-      requirements: ['有内容策划或社交媒体经验。', '能持续产出并校对文字。', '每周可到岗 3 天。'],
-      conditions: ['完整任职资格以发布方原文为准。', '截止时间 2026-12-22。'],
-      match: [
-        { req: '品牌内容 / 社交媒体经验', state: 'partial', evidence: 'F-401 · 商业分析挑战赛（证书待补）', note: '有消费品牌案例，但缺少内容运营记录。' },
-        { req: '持续产出与校对', state: 'gap', evidence: '—', note: '暂无已核对证据；建议补充内容运营记录或作品集。' }
-      ],
-      sourceNote: '公开列表摘要 · 核验 2026-12-06。完整 JD 以发布方原文为准。'
-    }
-  ];
-
   function initJobs() {
     const leadEl = $('[data-discovery-lead]');
     const recentEl = $('[data-recent-list]');
@@ -896,9 +964,15 @@
     const directionSelect = $('[data-direction]');
     const sourceSelect = $('[data-source]');
     const countEl = $('[data-job-count]');
+    const feedNoteEl = $('[data-jobs-feed-note]');
+    const discoverPanel = $('[data-discover-panel]');
+    const discoverKeywords = $('[data-discover-keywords]');
+    const discoverCities = $('[data-discover-cities]');
+    const discoverStatus = $('[data-discover-status]');
     if (!leadEl || !recentEl || !listEl || !detailEl) return;
 
-    const saved = new Set();
+    let JOBS = [];
+    const saved = api ? api.readSavedJobs() : new Set();
     const state = {
       mode: 'discover',
       selected: null,
@@ -906,18 +980,108 @@
       city: 'all',
       direction: 'all',
       source: 'all',
-      mobileDetail: false
+      mobileDetail: false,
+      busy: false,
     };
     const tabs = $$('[data-mode]');
-    const matchLabels = { met: '有相关证据', partial: '部分相关', gap: '待确认' };
-    const matchKinds = { met: 'ok', partial: 'warn', gap: 'muted' };
+
+    function pickIndustryPhoto(tracks, title) {
+      const text = [...(tracks || []), title || ''].join(' ').toLowerCase();
+      if (/金融|投研|证券|基金|量化|银行|资管|风控/.test(text)) return { src: 'assets/industry/finance.webp', label: '行业示意摄影 · 金融，非企业实景' };
+      if (/咨询|战略|商业分析|行研/.test(text)) return { src: 'assets/industry/consulting.webp', label: '行业示意摄影 · 咨询，非企业实景' };
+      if (/消费|品牌|零售|快消|电商/.test(text)) return { src: 'assets/industry/consumer.webp', label: '行业示意摄影 · 消费，非企业实景' };
+      if (/互联网|产品|运营|增长|社交/.test(text)) return { src: 'assets/industry/internet.webp', label: '行业示意摄影 · 互联网，非企业实景' };
+      return { src: 'assets/industry/technology.webp', label: '行业示意摄影 · 科技，非企业实景' };
+    }
+
+    function mapBackendJob(raw) {
+      const scores = Array.isArray(raw.scores) && raw.scores.length === 3 ? raw.scores : [0, 0, 0];
+      const totalScore = scores[0] + scores[1] + scores[2];
+      const statusMap = {
+        listed: { text: '招聘中', kind: 'ok' },
+        closed: { text: '已截止', kind: 'err' },
+        unknown: { text: '状态待核', kind: 'warn' },
+      };
+      const st = statusMap[raw.status] || statusMap.unknown;
+      const hasFullDetail = Boolean(raw.detail?.duties?.length);
+      let sourceState = hasFullDetail ? '已核验' : '仅摘要';
+      let sourceKind = hasFullDetail ? 'ok' : 'info';
+      if (['待确认', '届别待核', '门槛不符'].includes(raw.eligibility)) {
+        sourceState = '资格待确认';
+        sourceKind = 'warn';
+      }
+      const photo = pickIndustryPhoto(raw.tracks, raw.title);
+      const conditions = raw.detail?.conditions?.length
+        ? [...raw.detail.conditions]
+        : [`资格评估：${raw.eligibility || '待确认'}`, `核验日期：${raw.checked || '—'}`];
+      if (raw.salary?.label) {
+        conditions.unshift(`薪资参考：${raw.salary.label}${raw.salary.note ? '（' + raw.salary.note + '）' : ''}`);
+      }
+      return {
+        raw,
+        id: raw.id,
+        title: raw.title,
+        company: raw.company,
+        cities: raw.cities || ['全国'],
+        city: (raw.cities || ['全国']).join(' / '),
+        type: raw.type || '招聘岗位',
+        duration: raw.salary?.label || raw.eligibility || '详见原文',
+        tracks: raw.tracks || ['综合方向'],
+        direction: raw.tracks?.[0] || '综合方向',
+        industry: raw.tracks?.[1] || raw.source || '公开来源',
+        status: st.text,
+        statusKind: st.kind,
+        score: totalScore,
+        scores,
+        published: raw.checked || '—',
+        verified: raw.checked || '—',
+        deadline: raw.deadline || '待确认',
+        eligibility: raw.eligibility || '待确认',
+        sourceState,
+        sourceKind,
+        photo: photo.src,
+        photoLabel: photo.label,
+        summary: raw.jd?.[0] || raw.requirement || '',
+        work: raw.detail?.duties?.length ? raw.detail.duties : (raw.jd || []),
+        requirements: raw.detail?.requirements?.length ? raw.detail.requirements : [raw.requirement].filter(Boolean),
+        extras: raw.detail?.extras || [],
+        conditions,
+        matchLines: raw.detail?.match || [],
+        evidence: raw.evidence || '',
+        gaps: raw.gaps || '',
+        resumeAdvice: raw.resume || '',
+        studyAdvice: raw.study || '',
+        url: raw.url,
+        apply: raw.apply,
+        sourceNote: `来源：${raw.source || '公开招聘'} · 核验 ${raw.checked || '—'} · 资格：${raw.eligibility || '待确认'}。完整 JD 以发布方原文为准。`,
+      };
+    }
+
+    function populateFilterSelects() {
+      if (citySelect) {
+        const cities = [...new Set(JOBS.flatMap(j => j.cities))];
+        const cur = state.city;
+        citySelect.innerHTML = `<option value="all">全部城市（${cities.length}）</option>` +
+          cities.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+        citySelect.value = cities.includes(cur) ? cur : 'all';
+        state.city = citySelect.value;
+      }
+      if (directionSelect) {
+        const dirs = [...new Set(JOBS.flatMap(j => j.tracks))];
+        const cur = state.direction;
+        directionSelect.innerHTML = `<option value="all">全部方向（${dirs.length}）</option>` +
+          dirs.map(d => `<option value="${esc(d)}">${esc(d)}</option>`).join('');
+        directionSelect.value = dirs.includes(cur) ? cur : 'all';
+        state.direction = directionSelect.value;
+      }
+    }
 
     function bookmarkButton(job, text = false) {
       const on = saved.has(job.id);
       if (text) {
-        return `<button class="v2-btn v2-btn--sm${on ? ' is-saved' : ''}" type="button" data-save="${job.id}" aria-pressed="${on}">${icon('bookmark')}${on ? '已收藏' : '收藏'}</button>`;
+        return `<button class="v2-btn v2-btn--sm${on ? ' is-saved' : ''}" type="button" data-save="${esc(job.id)}" aria-pressed="${on}">${icon('bookmark')}${on ? '已收藏' : '收藏'}</button>`;
       }
-      return `<button class="v2-bookmark${on ? ' is-saved' : ''}" type="button" data-save="${job.id}" aria-pressed="${on}" aria-label="${on ? '取消收藏' : '收藏岗位'}">${icon('bookmark')}</button>`;
+      return `<button class="v2-bookmark${on ? ' is-saved' : ''}" type="button" data-save="${esc(job.id)}" aria-pressed="${on}" aria-label="${on ? '取消收藏' : '收藏岗位'}">${icon('bookmark')}</button>`;
     }
 
     function syncSaved() {
@@ -937,13 +1101,13 @@
     function filteredJobs() {
       const query = state.query.trim().toLowerCase();
       return JOBS.filter(job => {
-        if (state.city !== 'all' && job.city !== state.city) return false;
-        if (state.direction !== 'all' && job.direction !== state.direction) return false;
+        if (state.city !== 'all' && !job.cities.includes(state.city)) return false;
+        if (state.direction !== 'all' && !job.tracks.includes(state.direction)) return false;
         if (state.source !== 'all' && job.sourceState !== state.source) return false;
         if (!query) return true;
-        return [job.title, job.company, job.city, job.type, job.direction, job.industry, job.summary,
+        return [job.title, job.company, job.city, job.type, ...job.tracks, job.summary,
           ...job.work, ...job.requirements].join(' ').toLowerCase().includes(query);
-      }).sort((a, b) => b.verified.localeCompare(a.verified));
+      }).sort((a, b) => b.score - a.score || b.verified.localeCompare(a.verified));
     }
 
     function featureHtml(job) {
@@ -951,7 +1115,7 @@
         <article class="v2-feature">
           ${job.photo ? `<figure><img src="${esc(job.photo)}" alt="${esc(job.photoLabel)}"><figcaption>${esc(job.photoLabel)}</figcaption></figure>` : ''}
           <div class="v2-feature-body">
-            <p class="v2-industry-label">${esc(job.direction)} · ${esc(job.industry)}</p>
+            <p class="v2-industry-label">${esc(job.direction)} · ${esc(job.industry)} · 匹配 ${job.score} 分</p>
             <h2>${esc(job.title)}</h2>
             <p class="v2-company">${esc(job.company)} · ${esc(job.city)}</p>
             <div class="v2-job-meta">
@@ -961,11 +1125,12 @@
             </div>
             <p class="v2-job-work">${esc(job.summary)}</p>
             <dl class="v2-qual">
-              <div><dt>核心工作</dt><dd>${esc(job.work[0])}</dd></div>
-              <div><dt>必要资格</dt><dd>${esc(job.requirements.slice(0, 2).map(item => item.replace(/[。；;]$/, '')).join('；') + '。')}</dd></div>
+              <div><dt>核心工作</dt><dd>${esc(job.work[0] || '详见岗位详情')}</dd></div>
+              <div><dt>匹配依据</dt><dd>${esc(job.evidence || job.requirements[0] || '查看详情核对')}</dd></div>
             </dl>
             <div class="v2-feature-actions">
-              <button class="v2-btn v2-btn--primary" type="button" data-open-job="${job.id}">查看详情</button>
+              <button class="v2-btn v2-btn--primary" type="button" data-open-job="${esc(job.id)}">查看详情</button>
+              <a class="v2-btn" href="resume.html?job=${encodeURIComponent(job.id)}">生成简历 ${icon('arrow-up-right')}</a>
               ${bookmarkButton(job)}
             </div>
           </div>
@@ -975,9 +1140,9 @@
     function recentRow(job) {
       return `
         <div class="v2-recent-row">
-          <button class="v2-recent-main" type="button" data-open-job="${job.id}">
+          <button class="v2-recent-main" type="button" data-open-job="${esc(job.id)}">
             <span class="t">${esc(job.title)}</span>
-            <span class="c">${esc(job.company)} · ${esc(job.city)}</span>
+            <span class="c">${esc(job.company)} · ${esc(job.city)} · 匹配 ${job.score} 分</span>
             <span class="m"><span>${esc(job.type)}</span><span class="v2-status" data-kind="${job.statusKind}">${esc(job.status)}</span><span>核验 ${esc(job.verified)}</span></span>
           </button>
           ${bookmarkButton(job)}
@@ -985,16 +1150,23 @@
     }
 
     function renderDiscovery() {
-      const lead = JOBS.find(job => job.featured) || JOBS[0];
+      if (!JOBS.length) {
+        leadEl.innerHTML = `<div class="v2-empty"><strong>当前岗位目录为空</strong>点击右上角「AI 全网搜岗」立即根据你的简历实时检索岗位。</div>`;
+        recentEl.innerHTML = '';
+        directionsEl.innerHTML = '';
+        return;
+      }
+      const sorted = [...JOBS].sort((a, b) => b.score - a.score || b.verified.localeCompare(a.verified));
+      const lead = sorted[0];
       leadEl.innerHTML = featureHtml(lead);
-      const recent = JOBS.filter(job => job.id !== lead.id)
-        .sort((a, b) => b.verified.localeCompare(a.verified)).slice(0, 4);
+      const recent = sorted.filter(job => job.id !== lead.id).slice(0, 5);
       recentEl.innerHTML = recent.map(recentRow).join('');
-      const directions = [...new Set(JOBS.map(job => job.direction))];
-      directionsEl.innerHTML = directions.map(direction => {
-        const count = JOBS.filter(job => job.direction === direction).length;
-        return `<button class="v2-direction-link" type="button" data-direction-link="${esc(direction)}">${esc(direction)}<span class="n">${count}</span></button>`;
-      }).join('');
+      const trackCounts = new Map();
+      JOBS.forEach(job => job.tracks.forEach(t => trackCounts.set(t, (trackCounts.get(t) || 0) + 1)));
+      const topDirs = [...trackCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8);
+      directionsEl.innerHTML = topDirs.map(([direction, count]) =>
+        `<button class="v2-direction-link" type="button" data-direction-link="${esc(direction)}">${esc(direction)}<span class="n">${count}</span></button>`
+      ).join('');
       syncSaved();
     }
 
@@ -1006,9 +1178,9 @@
       }
       listEl.innerHTML = list.map(job => `
         <div class="v2-job-row${job.id === state.selected ? ' is-selected' : ''}">
-          <button class="v2-job-main" type="button" data-select-job="${job.id}">
+          <button class="v2-job-main" type="button" data-select-job="${esc(job.id)}">
             <span class="title">${esc(job.title)}</span>
-            <span class="company">${esc(job.company)}</span>
+            <span class="company">${esc(job.company)} · 匹配 ${job.score} 分</span>
             <span class="meta"><span>${esc(job.city)} · ${esc(job.type)}</span><span class="v2-status" data-kind="${job.statusKind}">${esc(job.status)}</span><span>核验 ${esc(job.verified)}</span></span>
           </button>
           ${bookmarkButton(job)}
@@ -1016,65 +1188,69 @@
       syncSaved();
     }
 
-    function matchSummary(match) {
-      if (!match.length) return '';
-      const met = match.filter(item => item.state === 'met').length;
-      const partial = match.filter(item => item.state === 'partial').length;
-      const gap = match.filter(item => item.state === 'gap').length;
-      return `${match.length} 项要求中，${met} 项有相关证据，${partial} 项部分相关，${gap} 项待确认。`;
-    }
-
     function renderJobDetail() {
       const job = JOBS.find(item => item.id === state.selected);
       if (!job) {
-        detailEl.innerHTML = `<div class="v2-job-detail"><div class="v2-empty"><strong>没有匹配的岗位</strong>调整关键词或来源条件后重新浏览。左侧列表也提供清除筛选入口。</div></div>`;
+        detailEl.innerHTML = `<div class="v2-job-detail"><div class="v2-empty"><strong>没有匹配的岗位</strong>调整关键词或来源条件后重新浏览，或点击右上角「AI 全网搜岗」。</div></div>`;
         return;
       }
-      const match = job.match.length ? `
-        <p class="match-summary">${esc(matchSummary(job.match))}</p>
+      const existingApps = api.readApplications();
+      const alreadyApplied = existingApps.some(a => a.jobId === job.id);
+
+      const matchRows = [
+        job.evidence && { label: '匹配依据', state: 'ok', tag: '有证据', text: job.evidence },
+        ...job.matchLines.map(line => ({ label: '匹配要点', state: 'ok', tag: '命中', text: line })),
+        job.gaps && { label: '短板与缺口', state: 'warn', tag: '待补强', text: job.gaps },
+        job.resumeAdvice && { label: '简历改写建议', state: 'info', tag: '改写建议', text: job.resumeAdvice },
+        job.studyAdvice && { label: '面试/准备建议', state: 'info', tag: '准备建议', text: job.studyAdvice },
+      ].filter(Boolean);
+
+      const matchHtml = `
+        <p class="match-summary">综合匹配 <strong>${job.score} / 100</strong>（JD 技能 ${job.scores[0]}/40 · 简历证据 ${job.scores[1]}/35 · 可迁移性 ${job.scores[2]}/25）</p>
         <div class="match-list">
-          ${job.match.map(item => `
+          ${matchRows.map(row => `
             <div class="match-row">
-              <span class="match-req">${esc(item.req)}</span>
-              <span class="v2-status" data-kind="${matchKinds[item.state]}">${matchLabels[item.state]}</span>
-              <span class="match-evidence">${esc(item.evidence)}<span class="v2-note" style="display:block">${esc(item.note)}</span></span>
+              <span class="match-req">${esc(row.label)}</span>
+              <span class="v2-status" data-kind="${row.state}">${esc(row.tag)}</span>
+              <span class="match-evidence">${esc(row.text)}</span>
             </div>`).join('')}
         </div>
-        <p class="match-note">匹配结果只引用已确认事实；待确认与缺口不折算为百分比。可到 <a href="experience.html">经历库</a> 查看事实与材料。</p>` : `
-        <p>尚未生成个人匹配分析。岗位资格与截止时间待核验；请先阅读 JD 与来源原文。</p>
-        <p class="match-note">待确认的条件不会被折算为匹配分数。</p>`;
+        <p class="match-note">评分基于你当前的个人简历与经历事实库。更新简历后可点击页面顶部「AI 重新匹配」刷新评分。</p>`;
 
       detailEl.innerHTML = `
         <div class="v2-job-detail">
         <button class="v2-job-detail-back" type="button" data-job-back>${icon('chevron-left')}返回岗位列表</button>
         <div class="v2-job-detail-head">
           <div class="v2-job-detail-head-main">
-            <p class="v2-industry-label">${esc(job.direction)} · ${esc(job.industry)}</p>
+            <p class="v2-industry-label">${esc(job.tracks.join(' · '))}</p>
             <h2 tabindex="-1">${esc(job.title)}</h2>
             <p class="company-line">${esc(job.company)}</p>
             <div class="meta-line">
               <span>${esc(job.city)}</span><span>${esc(job.type)}</span><span>${esc(job.duration)}</span>
               <span class="v2-status" data-kind="${job.statusKind}">${esc(job.status)}</span>
+              <span>匹配 ${job.score} 分</span>
               <span>核验 ${esc(job.verified)}</span>
             </div>
           </div>
           <div class="v2-job-actions">
             ${bookmarkButton(job, true)}
-            <button class="v2-btn v2-btn--sm" type="button" data-toast="演示：记录申请需要用户明确操作。正式页面将写入申请记录。">记录申请</button>
-            <a class="v2-btn v2-btn--sm v2-btn--primary" href="resume.html">生成简历 ${icon('arrow-up-right')}</a>
+            <button class="v2-btn v2-btn--sm" type="button" data-record-app="${esc(job.id)}">${alreadyApplied ? '已记录申请' : '记录申请'}</button>
+            <a class="v2-btn v2-btn--sm v2-btn--primary" href="resume.html?job=${encodeURIComponent(job.id)}">生成简历 ${icon('arrow-up-right')}</a>
           </div>
         </div>
         <section class="v2-job-section"><h3>岗位职责</h3><ul>${job.work.map(item => `<li>${esc(item)}</li>`).join('')}</ul></section>
-        <section class="v2-job-section"><h3>任职资格</h3><ul>${job.requirements.map(item => `<li>${esc(item)}</li>`).join('')}</ul></section>
+        <section class="v2-job-section"><h3>任职资格</h3><ul>${job.requirements.map(item => `<li>${esc(item)}</li>`).join('')}${job.extras.map(item => `<li>加分项：${esc(item)}</li>`).join('')}</ul></section>
         <section class="v2-job-section"><h3>申请条件</h3><ul>${job.conditions.map(item => `<li>${esc(item)}</li>`).join('')}</ul></section>
-        <section class="v2-job-section"><h3>与你经历的匹配</h3>${match}</section>
+        <section class="v2-job-section"><h3>与你经历的匹配</h3>${matchHtml}</section>
         <div class="source-block">
           <p><strong>来源与核验</strong> ${esc(job.sourceNote)}</p>
           <div class="source-actions">
             <span class="v2-status" data-kind="${job.sourceKind}">${esc(job.sourceState)}</span>
-            <span>发布 ${esc(job.published)}</span>
+            <span>核验 ${esc(job.verified)}</span>
             <span>截止 ${esc(job.deadline)}</span>
-            <button class="v2-textbtn" type="button" data-toast="演示：打开岗位来源原文。">查看来源</button>
+            <a class="v2-textbtn" href="${esc(job.url)}" target="_blank" rel="noopener noreferrer">查看原始招聘页 ${icon('external-link')}</a>
+            ${job.apply && job.apply !== job.url ? `<a class="v2-textbtn" href="${esc(job.apply)}" target="_blank" rel="noopener noreferrer">投递入口</a>` : ''}
+            <button class="v2-textbtn" type="button" data-remove-job="${esc(job.id)}" style="margin-left:auto;color:#8A4439">移除岗位</button>
           </div>
         </div>
         </div>`;
@@ -1085,7 +1261,9 @@
       const list = filteredJobs();
       if (!list.some(job => job.id === state.selected)) state.selected = list[0]?.id || null;
       const verifiedCount = list.filter(job => job.sourceState === '已核验').length;
-      countEl.textContent = list.length ? `${list.length} 个岗位${verifiedCount ? ` · ${verifiedCount} 个来源已核验` : ''}` : '0 个岗位';
+      if (countEl) {
+        countEl.textContent = list.length ? `${list.length} 个岗位${verifiedCount ? ` · ${verifiedCount} 个已核验` : ''}` : '0 个岗位';
+      }
       renderJobList(list);
       renderJobDetail();
     }
@@ -1118,8 +1296,6 @@
       setMode('search');
       if (state.mobileDetail) browserEl.classList.add('is-detail-open');
       window.scrollTo({ top: searchEl.getBoundingClientRect().top + window.scrollY - 78, behavior: reduceMotion.matches ? 'auto' : 'smooth' });
-      if (isMobile()) $('[data-job-back]', detailEl)?.focus();
-      else $('.v2-job-detail h2', detailEl)?.focus();
     }
 
     function enterDirection(direction) {
@@ -1150,8 +1326,113 @@
       renderSearch();
     }
 
-    // events
+    function applyFeed(feed) {
+      JOBS = (feed.jobs || []).map(mapBackendJob);
+      populateFilterSelects();
+      if (feedNoteEl) {
+        feedNoteEl.textContent = `已连接真实岗位目录 · 共 ${JOBS.length} 个岗位 · 更新 ${feed.updated || '—'}${feed.note ? ' · ' + feed.note : ''}`;
+      }
+      if (state.mode === 'discover') renderDiscovery();
+      else renderSearch();
+    }
+
+    async function runDiscover() {
+      if (state.busy) return;
+      state.busy = true;
+      const keywords = discoverKeywords?.value.trim() || '';
+      const cities = (discoverCities?.value || '').split(/[、,\s]+/).map(s => s.trim()).filter(Boolean).slice(0, 5);
+      if (discoverStatus) discoverStatus.textContent = '正在调用 DeepSeek 规划检索词并抓取全网招聘岗位，请稍候（约 15–40 秒）…';
+      showToast('正在全网检索岗位…');
+      try {
+        const res = await api.discoverJobs({ keywords, cities, replaceSeed: false, maxJobs: 8 });
+        if (res.feed) applyFeed(res.feed);
+        if (discoverStatus) {
+          discoverStatus.textContent = `检索完成：新增/匹配 ${res.discoveredCount || 0} 个真实岗位（通道：${(res.enginesUsed || []).join(' / ') || '公开检索'}）。`;
+        }
+        showToast(`已发现 ${res.discoveredCount || 0} 个真实岗位！`);
+        setMode('search');
+      } catch (err) {
+        if (discoverStatus) discoverStatus.textContent = '检索失败：' + (err.message || '请检查简历与网络连接。');
+        showToast(err.message || '全网搜岗失败。');
+      } finally {
+        state.busy = false;
+      }
+    }
+
+    async function runRematch() {
+      if (state.busy) return;
+      state.busy = true;
+      showToast('正在结合最新简历重新计算岗位匹配分…');
+      try {
+        const res = await api.rematchJobs();
+        if (res.feed) applyFeed(res.feed);
+        showToast(`重新匹配完成（已更新 ${res.updatedCount || 0} 个岗位）。`);
+      } catch (err) {
+        showToast(err.message || '重新匹配失败。');
+      } finally {
+        state.busy = false;
+      }
+    }
+
+    async function handleRemoveJob(id) {
+      if (state.busy) return;
+      const job = JOBS.find(j => j.id === id);
+      if (!job || !confirm(`确定从岗位目录移除「${job.company} · ${job.title}」？`)) return;
+      state.busy = true;
+      try {
+        const res = await api.removeJob(id);
+        saved.delete(id);
+        api.writeSavedJobs(saved);
+        if (res.feed) applyFeed(res.feed);
+        showToast('已移除该岗位。');
+      } catch (err) {
+        showToast(err.message || '移除失败。');
+      } finally {
+        state.busy = false;
+      }
+    }
+
+    function handleRecordApplication(jobId) {
+      const job = JOBS.find(j => j.id === jobId);
+      if (!job) return;
+      const today = api.todayIso();
+      api.upsertApplication({
+        id: 'app-' + job.id,
+        jobId: job.id,
+        title: job.title,
+        company: job.company,
+        city: job.city,
+        stage: 'applied',
+        versionTitle: '待绑定版本',
+        nextAction: job.deadline && job.deadline !== '待确认' ? `关注投递截止（${job.deadline}）` : '跟进简历筛选进度',
+        nextDate: job.deadline && /^\d{4}-\d{2}-\d{2}$/.test(job.deadline) ? job.deadline : today,
+        updated: today,
+        events: [
+          { date: today, type: 'follow', title: '已记录投递', note: `来自岗位探索 · ${job.company}` },
+          ...(job.deadline && /^\d{4}-\d{2}-\d{2}$/.test(job.deadline)
+            ? [{ date: job.deadline, type: 'deadline', title: `${job.title} · 投递截止`, note: '岗位来源截止日' }]
+            : []),
+        ],
+        comms: [{ date: today, channel: '记录', text: `已从岗位探索加入申请档案（来源：${job.raw.source || '公开招聘'}）`, status: '已记录' }],
+      });
+      renderJobDetail();
+      showToast('已写入「申请记录」（保存在本机浏览器），可前往申请记录页追踪进度。');
+    }
+
     document.addEventListener('click', event => {
+      if (event.target.closest('[data-action="toggle-discover-panel"]')) {
+        if (discoverPanel) discoverPanel.hidden = !discoverPanel.hidden;
+        if (discoverPanel && !discoverPanel.hidden) discoverKeywords?.focus();
+        return;
+      }
+      if (event.target.closest('[data-action="run-discover"]')) {
+        runDiscover();
+        return;
+      }
+      if (event.target.closest('[data-action="rematch-jobs"]')) {
+        runRematch();
+        return;
+      }
       const modeButton = event.target.closest('[data-mode]');
       if (modeButton) {
         setMode(modeButton.dataset.mode);
@@ -1176,9 +1457,6 @@
           state.mobileDetail = true;
           browserEl.classList.add('is-detail-open');
           window.scrollTo({ top: browserEl.getBoundingClientRect().top + window.scrollY - 78, behavior: reduceMotion.matches ? 'auto' : 'smooth' });
-          $('[data-job-back]', detailEl)?.focus();
-        } else {
-          $('.v2-job-detail h2', detailEl)?.focus();
         }
         return;
       }
@@ -1186,43 +1464,51 @@
       if (saveButton) {
         const id = saveButton.dataset.save;
         if (saved.has(id)) saved.delete(id); else saved.add(id);
+        api.writeSavedJobs(saved);
         syncSaved();
-        showToast(saved.has(id) ? '已收藏岗位（本地演示）。' : '已取消收藏（本地演示）。');
+        showToast(saved.has(id) ? '已收藏岗位（与旧版工作台同步）。' : '已取消收藏。');
         return;
       }
-      const backButton = event.target.closest('[data-job-back]');
-      if (backButton) {
+      const recordBtn = event.target.closest('[data-record-app]');
+      if (recordBtn) {
+        handleRecordApplication(recordBtn.dataset.recordApp);
+        return;
+      }
+      const removeBtn = event.target.closest('[data-remove-job]');
+      if (removeBtn) {
+        handleRemoveJob(removeBtn.dataset.removeJob);
+        return;
+      }
+      if (event.target.closest('[data-job-back]')) {
         state.mobileDetail = false;
         browserEl.classList.remove('is-detail-open');
-        window.scrollTo({ top: browserEl.getBoundingClientRect().top + window.scrollY - 78, behavior: reduceMotion.matches ? 'auto' : 'smooth' });
-        $('.v2-job-row.is-selected .v2-job-main', listEl)?.focus();
         return;
       }
-      const resetButton = event.target.closest('[data-reset-job-filters]');
-      if (resetButton) resetJobFilters();
+      if (event.target.closest('[data-reset-job-filters]')) {
+        resetJobFilters();
+      }
     });
 
-    if (searchInput) {
-      searchInput.addEventListener('input', () => {
-        state.query = searchInput.value;
-        renderSearch();
-      });
-    }
-    citySelect?.addEventListener('change', () => {
-      state.city = citySelect.value;
-      renderSearch();
-    });
-    directionSelect?.addEventListener('change', () => {
-      state.direction = directionSelect.value;
-      renderSearch();
-    });
-    sourceSelect?.addEventListener('change', () => {
-      state.source = sourceSelect.value;
-      renderSearch();
-    });
+    searchInput?.addEventListener('input', () => { state.query = searchInput.value; renderSearch(); });
+    citySelect?.addEventListener('change', () => { state.city = citySelect.value; renderSearch(); });
+    directionSelect?.addEventListener('change', () => { state.direction = directionSelect.value; renderSearch(); });
+    sourceSelect?.addEventListener('change', () => { state.source = sourceSelect.value; renderSearch(); });
 
-    renderDiscovery();
-    syncSaved();
+    // 初始化：读取真实岗位目录
+    (async () => {
+      leadEl.innerHTML = '<div class="v2-empty"><strong>正在加载真实岗位目录…</strong></div>';
+      try {
+        const feed = await api.getJobs();
+        applyFeed(feed);
+        const params = new URLSearchParams(location.search);
+        const targetId = params.get('job');
+        if (targetId && JOBS.some(j => j.id === targetId)) {
+          openJob(targetId);
+        }
+      } catch (err) {
+        leadEl.innerHTML = `<div class="v2-empty"><strong>无法连接本地岗位目录</strong>${esc(err.message || '请通过 http://127.0.0.1:18777/app/ 访问。')}</div>`;
+      }
+    })();
   }
 
   const page = document.body.dataset.v2Page;

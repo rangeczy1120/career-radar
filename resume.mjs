@@ -109,23 +109,33 @@ async function limitedForm(request) {
   }
 }
 
-async function pdfFile(file, now) {
-  if (!(file instanceof File) || !/\.pdf$/i.test(file.name) || file.size < 12) {
-    throw new ResumeError('请选择有效的 PDF 文件');
+const docxType = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+
+async function resumeUploadFile(file, now) {
+  if (!(file instanceof File) || !/\.(?:pdf|docx)$/i.test(file.name) || file.size < 12) {
+    throw new ResumeError('请选择有效的 PDF 或 Word（.docx）简历文件');
   }
-  if (file.size > pdfLimit) throw new ResumeError('PDF 超过 5 MB', 413);
+  if (file.size > pdfLimit) throw new ResumeError('简历文件超过 5 MB', 413);
   const bytes = new Uint8Array(await file.arrayBuffer());
-  if (String.fromCharCode(...bytes.subarray(0, 5)) !== '%PDF-' ||
-      !String.fromCharCode(...bytes.subarray(Math.max(0, bytes.length - 1024))).includes('%%EOF')) {
-    throw new ResumeError('文件内容不是可识别的 PDF');
+  const isDocx = /\.docx$/i.test(file.name);
+  if (isDocx) {
+    if (bytes[0] !== 0x50 || bytes[1] !== 0x4b || bytes[2] !== 0x03 || bytes[3] !== 0x04) {
+      throw new ResumeError('文件内容不是可识别的 Word（.docx）文件');
+    }
+  } else {
+    if (String.fromCharCode(...bytes.subarray(0, 5)) !== '%PDF-' ||
+        !String.fromCharCode(...bytes.subarray(Math.max(0, bytes.length - 1024))).includes('%%EOF')) {
+      throw new ResumeError('文件内容不是可识别的 PDF');
+    }
   }
   const chunks = [];
   for (let start = 0; start < bytes.length; start += 0x8000) {
     chunks.push(String.fromCharCode(...bytes.subarray(start, start + 0x8000)));
   }
   const safeName = file.name.replace(/[\x00-\x1f\x7f/\\]/g, '_');
-  const name = [...safeName.slice(0, -4)].slice(0, 110).join('') + '.pdf';
-  return { name, size: bytes.length, updated: now, data: btoa(chunks.join('')) };
+  const ext = isDocx ? '.docx' : '.pdf';
+  const name = [...safeName.slice(0, -ext.length)].slice(0, 110).join('') + ext;
+  return { name, size: bytes.length, updated: now, contentType: isDocx ? docxType : 'application/pdf', data: btoa(chunks.join('')) };
 }
 
 function saveMaterial(record, form) {
@@ -187,12 +197,22 @@ async function updateResume(bucket, key, request) {
       if (!bounded(summary, 8000)) throw new ResumeError('匹配资料最多 8000 字符');
       const now = new Date().toISOString();
       const file = form.get('file');
-      if (file !== null) record.file = await pdfFile(file, now);
+      if (file !== null) record.file = await resumeUploadFile(file, now);
       if (record.summary !== summary.trim()) {
         record.summary = summary.trim();
         record.summaryUpdated = now;
       }
       editResumeBasics(record, form);
+      break;
+    }
+    case 'delete-file': {
+      record.file = null;
+      record.resumeSync = null;
+      if (form.get('clearSummary') === 'true') {
+        record.summary = '';
+        record.summaryUpdated = null;
+        record.resumeBasics = null;
+      }
       break;
     }
     case 'sync-resume': {
@@ -239,12 +259,13 @@ export async function resumeEndpoint(bucket, request, url) {
     if (request.method !== 'GET') return json({ error: '操作不支持' }, 405);
     const { record, revision } = await readResume(bucket, key);
     if (url.pathname === '/api/resume') return json(publicRecord(record, revision));
-    if (!record.file) return json({ error: '尚未上传 PDF' }, 404);
+    if (!record.file) return json({ error: '尚未上传简历文件' }, 404);
     const file = record.file;
+    const isDocx = file.contentType === docxType || /\.docx$/i.test(file.name || '');
     return new Response(Uint8Array.from(atob(file.data), byte => byte.charCodeAt(0)), {
       headers: {
-        ...resumeHeaders, 'content-type': 'application/pdf', 'content-length': String(file.size),
-        'content-disposition': "attachment; filename=\"resume.pdf\"; filename*=UTF-8''" +
+        ...resumeHeaders, 'content-type': isDocx ? docxType : 'application/pdf', 'content-length': String(file.size),
+        'content-disposition': `attachment; filename="resume.${isDocx ? 'docx' : 'pdf'}"; filename*=UTF-8''` +
           encodeURIComponent(file.name).replace(/['()*]/g, char => '%' + char.charCodeAt(0).toString(16)),
       },
     });

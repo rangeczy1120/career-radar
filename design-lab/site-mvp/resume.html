@@ -29,7 +29,7 @@
 <main id="main" class="shell">
   <div class="ws-ribbon">
     <span class="crumb">MOOWORK <i>/</i> 工作台 <i>/</i> <b>AI 简历</b></span>
-    <span class="privacy">示例数据 · 编辑草稿，不写入事实库</span>
+    <span class="privacy" data-resume-ribbon>已连接本地真实简历与 DeepSeek 生成器（/api/resume-builder）</span>
   </div>
 
   <header class="studio-head">
@@ -40,9 +40,9 @@
       <div class="studio-meta"><span class="live">实时预览</span><span>A4 · 单页</span><span>草稿自动保存</span><span data-doc-status>AI 修改尚未应用</span></div>
     </div>
     <div class="studio-head-actions">
-      <button class="btn secondary" type="button" data-toast="演示：已保存草稿，未生成版本。">保存草稿</button>
-      <button class="btn" type="button" data-toast="演示：冻结岗位、事实与模板，保存为独立版本。">保存版本</button>
-      <button class="btn ghost" type="button" data-toast="演示：导出 Word；导出不等于投递。">导出 Word</button>
+      <button class="btn" type="button" data-action="generate-draft">DeepSeek 生成简历</button>
+      <button class="btn secondary" type="button" data-action="save-version">保存版本快照</button>
+      <button class="btn ghost" type="button" data-action="export-docx">导出 Word</button>
     </div>
   </header>
 
@@ -51,39 +51,64 @@
       <section class="rail-card">
         <div class="rail-head">01 · 目标岗位 <span class="step">Position</span></div>
         <div class="rail-body">
-          <select class="select" aria-label="目标岗位" style="width:100%"><option>AI 产品实习生 · 示例科技</option><option>数据分析实习生 · 示例金融</option><option>商业分析实习生 · 示例咨询</option></select>
+          <select class="select" aria-label="目标岗位" style="width:100%" data-job-select><option>正在加载真实岗位…</option></select>
           <div style="display:flex;gap:10px;align-items:center">
-            <span class="company-mark" data-tone="ink" style="width:38px;height:38px;font-size:16px">示</span>
+            <span class="company-mark" data-tone="ink" style="width:38px;height:38px;font-size:16px" data-job-mark>岗</span>
             <div style="min-width:0">
-              <strong style="display:block;font-size:13px">示例科技 · 深圳</strong>
-              <span class="mono" style="color:var(--faint);font-size:9px;letter-spacing:.04em">AI 产品实习生 · 匹配 72</span>
+              <strong style="display:block;font-size:13px" data-job-company>读取中…</strong>
+              <span class="mono" style="color:var(--faint);font-size:9px;letter-spacing:.04em" data-job-sub>—</span>
             </div>
           </div>
-          <p class="hint">已携带岗位 JD 与来源状态；更换岗位后可重新匹配。</p>
-          <button class="mini-btn" type="button" data-toast="演示：按当前岗位重新匹配经历。">重新匹配</button>
-        </div>
-      </section>
-
-      <section class="rail-card">
-        <div class="rail-head">02 · 经历素材 <span class="step" data-material-count>2 / 4 已选</span></div>
-        <div class="rail-body" data-materials>
-          <label class="ws-check"><input type="checkbox" checked data-material="agent"> AI Agent 项目经历 <span class="chip ok">已核对</span></label>
-          <label class="ws-check"><input type="checkbox" data-material="intern"> 数据分析实习 <span class="chip warn">待确认</span></label>
-          <label class="ws-check"><input type="checkbox" checked data-material="campus"> 校园组织 <span class="chip ok">本人确认</span></label>
-          <label class="ws-check"><input type="checkbox" data-material="award"> 竞赛获奖 <span class="chip err">证据待补</span></label>
-          <p class="hint">待确认或证据不足的内容不会作为已具备能力写入简历。</p>
-        </div>
-      </section>
-
-      <section class="rail-card">
-        <div class="rail-head">03 · 版式 <span class="step">Template</span></div>
-        <div class="rail-body">
-          <div class="template-pills">
-            <button class="template-pill" type="button" aria-pressed="true" data-template="classic"><b>专业单页</b>稳健投递</button>
-            <button class="template-pill" type="button" aria-pressed="false" data-template="compact"><b>紧凑单页</b>信息密集</button>
+          <p class="hint" data-job-hint>选择目标岗位后，勾选下方经历素材并点击「DeepSeek 生成简历」。</p>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <button class="mini-btn primary" type="button" data-action="generate-draft">AI 定制生成</button>
+            <button class="mini-btn" type="button" data-action="save-selection">保存素材组合</button>
           </div>
         </div>
-        <div class="studio-progress"><span>Completeness</span><span class="bar"><i></i></span><span>68%</span></div>
+      </section>
+
+      <section class="rail-card">
+        <div class="rail-head">02 · 经历素材 <span class="step" data-material-count>0 已选</span></div>
+        <div class="rail-body" data-materials>
+          <p class="hint">正在加载真实经历素材…</p>
+        </div>
+      </section>
+
+      <section class="rail-card">
+        <div class="rail-head">03 · 版式与模板 <span class="step">Template</span></div>
+        <div class="rail-body">
+          <select class="select" aria-label="Word 导出模板" style="width:100%" data-word-template><option value="finance-classic">内置 · 金融商科经典单栏（推荐）</option></select>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">
+            <a class="mini-btn" href="/api/resume-builder/sample?template=finance-classic" data-sample-link>下载 Word 模板</a>
+            <input type="file" accept=".docx" data-template-upload hidden>
+            <button class="mini-btn" type="button" data-action="upload-template">上传 .docx 模板</button>
+          </div>
+          <div class="template-pills" style="margin-top:8px">
+            <button class="template-pill" type="button" aria-pressed="true" data-template="classic"><b>经典单栏</b>Word 标准</button>
+            <button class="template-pill" type="button" aria-pressed="false" data-template="compact"><b>紧凑单页</b>信息密集</button>
+          </div>
+          <div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--line)">
+            <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;margin-bottom:6px;gap:6px">
+              <span>DeepSeek 状态</span>
+              <span class="chip" data-deepseek-badge>检测中</span>
+              <button class="mini-btn" type="button" data-action="toggle-key-form" style="padding:2px 6px;font-size:10px">设置 Key</button>
+            </div>
+            <div style="display:flex;gap:6px" data-deepseek-form hidden>
+              <input type="password" class="select" style="flex:1;min-width:0;padding:5px 8px;font-size:11px" placeholder="sk-...（输入个人 DeepSeek Key）" data-deepseek-input>
+              <button class="mini-btn primary" type="button" data-action="save-key">验证保存</button>
+            </div>
+          </div>
+          <div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:6px">
+            <input type="file" accept=".pdf,.docx" data-pdf-upload hidden>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap">
+              <span class="hint" style="margin:0;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" data-pdf-status>检测个人简历…</span>
+              <button class="mini-btn" type="button" data-action="upload-pdf">上传 PDF/Word</button>
+              <button class="mini-btn" type="button" data-action="delete-resume-file" style="color:#8A4439" hidden>删除简历</button>
+            </div>
+            <button class="mini-btn" type="button" data-action="reset-device" style="color:#8A4439;width:100%;justify-content:center">初始化网站（清空本设备全部数据）</button>
+          </div>
+        </div>
+        <div class="studio-progress"><span>Selected</span><span class="bar"><i data-progress-bar style="width:0%"></i></span><span data-progress-text>0%</span></div>
       </section>
     </aside>
 
@@ -97,7 +122,7 @@
         <div class="doc-tools"><span>DRAFT 03 · 第 1 页</span><span class="chip warn" data-doc-chip>修改未应用</span></div>
       </div>
 
-      <div class="paper" data-paper>
+      <div class="paper word-classic" data-paper>
         <div class="paper-name">
           <h2>林一</h2>
           <div class="paper-contact">金融科技 · 2027 届<br>示例大学 · 示例城市<br>linyi@example.edu</div>
@@ -135,51 +160,31 @@
 
     <aside class="studio-assist" aria-label="AI 建议与事实依据">
       <section class="rail-card assist-card">
-        <div class="rail-head">AI 建议 <span class="step" data-suggest-count>3 条待审阅</span></div>
+        <div class="rail-head">岗位重点与改写建议 <span class="step" data-suggest-count>0 条</span></div>
         <div class="rail-body" data-suggestions>
-          <div class="suggest-card" data-suggest="s1">
-            <span class="suggest-type">结果前置</span>
-            <p>在第一条项目经历开头点明“独立完成需求整理与验收用例”，突出岗位关键词。</p>
-            <span class="suggest-ref">依据 F-102 · 证据已核对</span>
-            <div class="suggest-actions"><button class="mini-btn primary" type="button" data-accept>接受</button><button class="mini-btn" type="button" data-reject>拒绝</button></div>
-          </div>
-          <div class="suggest-card" data-suggest="s2">
-            <span class="suggest-type">措辞更具体</span>
-            <p>将“核对 20 条岗位信息”改为“复核 20 条 JD，来源与核验时间可追溯”。</p>
-            <span class="suggest-ref">依据 F-108 · 数字待核</span>
-            <div class="suggest-actions"><button class="mini-btn primary" type="button" data-accept>接受</button><button class="mini-btn" type="button" data-reject>拒绝</button></div>
-          </div>
-          <div class="suggest-card" data-suggest="s3">
-            <span class="suggest-type">关键词补充</span>
-            <p>技能行补充“验收用例”，与岗位 JD 的职责表述对齐。</p>
-            <span class="suggest-ref">依据 F-102 · 证据已核对</span>
-            <div class="suggest-actions"><button class="mini-btn primary" type="button" data-accept>接受</button><button class="mini-btn" type="button" data-reject>拒绝</button></div>
-          </div>
-        </div>
-        <div class="rail-body" style="border-top:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:8px">
-          <span class="mono" style="font-size:8.5px;color:var(--faint)">修改历史 <b data-history-count>0</b></span>
-          <button class="mini-btn" type="button" data-undo>撤销上一次</button>
+          <p class="hint">选择岗位后显示真实 JD 改写建议；AI 生成后显示 JD 优先级分析。</p>
         </div>
       </section>
 
       <section class="rail-card">
-        <div class="rail-head">事实依据 <span class="step">3 条</span></div>
+        <div class="rail-head">事实依据与引用 <span class="step" data-citation-count>0 条</span></div>
         <div class="rail-body">
-          <div class="assist-evidence">
-            <div><b>F-102</b> 项目文档 · 第 2 页 · 第 3 段 <span class="chip ok">已核对</span></div>
-            <div><b>F-108</b> 整理 20 条岗位 JD，记录来源与核验时间 <span class="chip warn">数字待核</span></div>
-            <div><b>F-111</b> 核对引用与关键数字 <span class="chip ok">已核对</span></div>
+          <div class="assist-evidence" data-citations>
+            <p class="hint">点击「DeepSeek 生成简历」后，这里展示每条经历所引用的真实核验事实与项目原文。</p>
           </div>
-          <p class="hint">引用命中只证明原文存在，不直接升级为已核对。</p>
         </div>
       </section>
 
       <section class="rail-card">
-        <div class="rail-head">输出 <span class="step">Output</span></div>
+        <div class="rail-head">输出与导出 <span class="step">Output</span></div>
         <div class="rail-body">
-          <p class="hint">生成前冻结岗位、资料、事实与模板输入；导出不等于投递。</p>
+          <label style="display:flex;align-items:flex-start;gap:6px;font-size:11px;margin-bottom:8px;cursor:pointer">
+            <input type="checkbox" data-fact-reviewed checked>
+            <span>我已核对中央文档中的事实与数据无误，允许导出 Word。</span>
+          </label>
           <div style="display:flex;gap:6px;flex-wrap:wrap">
-            <button class="btn sm" type="button" data-toast="演示：保存为独立版本快照。">保存版本</button>
+            <button class="btn sm" type="button" data-action="export-docx">导出 Word</button>
+            <button class="btn sm secondary" type="button" data-action="save-version">保存版本</button>
             <a class="btn sm secondary" href="versions.html">简历管理</a>
           </div>
         </div>
@@ -191,11 +196,13 @@
 <footer class="ws-footer">
   <div class="shell foot-grid">
     <p><strong>MOOWORK</strong> · 哞工 · AI 智能求职平台</p>
-    <div class="foot-links"><a href="index.html">首页</a><a href="experience.html">经历库</a><a href="jobs.html">岗位探索</a><a href="versions.html">简历管理</a><a href="applications.html">申请记录</a></div>
-    <p class="foot-note">示例数据 · 林一 / 示例大学 · 非真实简历</p>
+    <div class="foot-links"><a href="index.html">首页</a><a href="experience.html">经历库</a><a href="jobs.html">岗位探索</a><a href="versions.html">简历管理</a><a href="applications.html">申请记录</a><a href="/">旧版工作台</a></div>
+    <p class="foot-note">已连接真实简历生成与 Word 导出服务</p>
   </div>
 </footer>
+<script src="shared/pdf-readers.js?v=20261210live"></script>
+<script src="shared/api-client.js?v=20261210live"></script>
 <script src="shared/site.js?v=20261210f"></script>
-<script src="shared/workspace.js?v=20261210f"></script>
+<script src="shared/workspace.js?v=20261210live"></script>
 </body>
 </html>

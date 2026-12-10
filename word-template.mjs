@@ -4,8 +4,8 @@ export const wordType = 'application/vnd.openxmlformats-officedocument.wordproce
 export const templateLimit = 2 * 1024 * 1024;
 export const templateFields = ['姓名', '联系方式', '目标岗位', '简历内容'];
 export const defaultTemplate = { id: 'standard', name: '内置 · 墨蓝单栏', fields: templateFields };
-export const classicFinanceTemplate = { id: 'finance-classic', name: '内置 · 金融商科经典单栏', fields: [] };
-export const builtinTemplates = [defaultTemplate, classicFinanceTemplate];
+export const classicFinanceTemplate = { id: 'finance-classic', name: '内置 · 金融商科经典单栏（推荐）', fields: [] };
+export const builtinTemplates = [classicFinanceTemplate, defaultTemplate];
 export class TemplateError extends Error {}
 
 const xmlHeader = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
@@ -14,7 +14,7 @@ const paragraph = /<w:p(?:\s[^>]*)?>[\s\S]*?<\/w:p>/g;
 const textRun = /<w:t(?:\s[^>]*)?>([\s\S]*?)<\/w:t>/g;
 const marker = /\{\{\s*([^{}]+?)\s*\}\}/g;
 const wordPart = /^word\/(?:document|header\d+|footer\d+)\.xml$/;
-const escapeXml = value => value.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/gu, '')
+const escapeXml = value => String(value ?? '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\uE000-\uF8FF\ufffe\uffff]/gu, '')
   .replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[char]);
 const unescapeXml = value => value.replace(/&(?:#x[\da-f]+|#\d+|amp|lt|gt|quot|apos);/gi, entity => {
   const named = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&apos;': "'" };
@@ -153,7 +153,7 @@ export function standardWord() {
 }
 
 export function classicFinanceWord() {
-  const font = '<w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:eastAsia="Microsoft YaHei"/>';
+  const font = '<w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:eastAsia="Microsoft YaHei" w:cs="Times New Roman"/>';
   const rPr = ({ size = 20, bold = false, color = '111827' } = {}) =>
     '<w:rPr>' + font + (bold ? '<w:b/>' : '') + '<w:color w:val="' + color + '"/><w:sz w:val="' + size + '"/><w:szCs w:val="' + size + '"/></w:rPr>';
   const run = (text, opts) => '<w:r>' + rPr(opts) + '<w:t xml:space="preserve">' + escapeXml(text) + '</w:t></w:r>';
@@ -212,6 +212,10 @@ export function classicFinanceWord() {
     bulletLine('XXXXXXX'),
 
     sectionHeading('课外活动'),
+    entryRow('xx大学学生会', '策划部部长', '2017.09-2018.06'),
+    bulletLine('策划xx大学案例分析大赛，负责预算、前期宣传等，吸引200+支队伍参赛'),
+    bulletLine('制定商业计划书，累计获得赞助商30000+元赞助'),
+    bulletLine('比赛跨度两个月，全程跟进比赛进度，负责项目催办、后勤管理等工作'),
     entryRow('xx大学学生会', '策划部部长', '2017.09-2018.06'),
     bulletLine('策划xx大学案例分析大赛，负责预算、前期宣传等，吸引200+支队伍参赛'),
     bulletLine('制定商业计划书，累计获得赞助商30000+元赞助'),
