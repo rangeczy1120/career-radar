@@ -8,7 +8,7 @@
 
 | 项 | 值 |
 |---|---|
-| 工作树 | `/Users/sansy/Desktop/career-radar` |
+| 工作树 | `<home-worktree>` |
 | 分支 | `feat/moowork-visual-mvp` |
 | 视觉代码最后变更 | `2d2fa1b`（第二页→第三页交接放慢） |
 | 冻结提交 | 本文件所在提交（`git log -1` 查看） |
@@ -18,7 +18,7 @@
 | 预览 | `http://127.0.0.1:4173/design-lab/site-mvp/` |
 | 预览服务 | `python3 scripts/preview-server.py --port 4173`（线程化 + no-store，仅开发预览，不是生产服务） |
 
-首页工作树未推送、未合并、未部署。功能页工作树 `/Users/sansy/Desktop/career-radar-workspace` 未改动（冻结于 `ed8ae53` / `workspace-final-visual-20261210`）。
+首页工作树未推送、未合并、未部署。功能页工作树 `<workspace-worktree>` 未改动（冻结于 `ed8ae53` / `workspace-final-visual-20261210`）。
 
 ## 1. 页面结构（自上而下）
 
@@ -58,7 +58,7 @@
 - `shared/fluid.js` — 仅首屏 WebGL2 流体光标（触屏/reduced-motion/无 WebGL2 不启用）
 - `assets/industry/*`、`assets/home/*`、`assets/work/*`（产品截图，其他分支只读）
 - `assets/asset-manifest.json` — 素材来源与许可
-- `preview/`、`preview/final-20261210/`、`industry-preview/`、`palette-preview/`、`prototypes/`（历史原型）
+- 交付树仅保留 `preview/final-20261210/` 与 `preview/final-animation-verified.png`；旧 `preview/` 关键帧、`industry-preview/`、`palette-preview/`、`prototypes/` 已从交付树移除，仅保留在 Git 历史
 - `scripts/preview-server.py` — 本地预览（开发用）
 - `README.md`、本文件
 
@@ -145,7 +145,7 @@
 ## 7. 已废弃设计（禁止重新引入）
 
 - Career Island 首页化：视频飞入、渲染循环、岛内热点、悬浮功能面板。
-  - `prototypes/c-career-island.html` 与 `assets/career-island/*` 仅作为历史原型保留，**首页不引用、不加载**。
+  - Career Island 原型与 `assets/career-island/*` 已从交付树移除，仅保留在 Git 历史；**首页不引用、不加载**。
 - 旧“三个作品”拖拽画廊（已扩展为五项）。
 - 单一鼠尾草绿行业背景（已替换为石墨黑 A+C + 随行业环境色 + 摄影底图）。
 - 首屏 K 被裁切的旧 wordmark 方案。
@@ -174,7 +174,7 @@
 ## 9. 快速复现
 
 ```bash
-cd /Users/sansy/Desktop/career-radar
+cd <home-worktree>
 git checkout feat/moowork-visual-mvp
 git rev-parse HEAD          # 或 git rev-parse home-final-visual-20261210
 python3 scripts/preview-server.py --port 4173

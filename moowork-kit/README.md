@@ -1,6 +1,8 @@
 # MOOWORK（哞工）共享设计与协作包 V2.0
 
 > **2026-12-09 方向调整：** 项目转为轻量二维艺术 + 专业功能 + 核心 AI 优先；暂停三维角色/三视图/材质调参/复杂动作/实时三维世界/大型 Design Lab。二维资产与最终冻结视觉见 [DESIGN_BASELINE](DESIGN_BASELINE.md)、[DECISIONS](docs/progress/DECISIONS.md)、[ROADMAP](docs/progress/ROADMAP.md)、[视觉交付首页](../design-lab/site-mvp/index.html) 与 [2026-12-10 设计规范](../design-lab/site-mvp/DESIGN_SPEC_20261210.md)；Design Kit 压缩包位于 `../design-lab/site-mvp/design-kit/`。
+>
+> **2026-12-10 视觉冻结（最终）：** 旧世界观中的复杂 3D、实时自然世界、植物岛（Career Island）、三维角色/三视图/材质调参及早期探索方案**已废弃，不再作为当前开发依据**。当前有效规范以 [DESIGN_SPEC_20261210.md](../design-lab/site-mvp/DESIGN_SPEC_20261210.md)、[视觉交付首页](../design-lab/site-mvp/index.html) 与 [Design Kit](../design-lab/site-mvp/design-kit/MOOWORK-Design-Kit-20261210.zip) 为准；旧概念图仅作历史参考。
 
 
 

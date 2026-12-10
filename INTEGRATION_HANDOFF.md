@@ -8,13 +8,13 @@
 
 | 项 | 值 |
 |---|---|
-| 集成工作树 | `/Users/sansy/Desktop/career-radar-integration` |
+| 集成工作树 | `<repo-root>` |
 | 分支 | `feat/moowork-integrated-ui` |
 | 视觉合并 Commit | `f246239`（merge，父提交 `40fec71` + `ed8ae53`） |
 | 画廊截图刷新 Commit | `92212be` |
 | 本交接文档 Commit | 见 `git log --oneline -1`（`integrated-visual-20261210` 指向它） |
 | 恢复 Tag | `integrated-visual-20261210` |
-| 父仓库 | `/Users/sansy/Desktop/career-radar`（linked worktree） |
+| 父仓库 | `<parent-worktree>`（linked worktree） |
 | 未 push、未合并 main、未部署 | 是 |
 
 原有分支与冻结 Tag 均保留，未删除、未改写：`feat/moowork-visual-mvp` / `home-final-visual-20261210`（`40fec71`）、`feat/moowork-workspace-ui` / `workspace-final-visual-20261210`（`ed8ae53`）。
@@ -78,7 +78,7 @@
 
 预览服务按任务要求使用 `scripts/preview-server.py`。**端口偏差说明：**
 
-- 4176 已被无关项目占用（PID 43319，`python3 -m http.server 4176`，cwd `/Users/sansy/Desktop/MOOWORK_开发交接/reference-mossline`）。经用户确认不改动该进程，改用 **4177**。
+- 4176 已被无关项目占用（PID 43319，`python3 -m http.server 4176`，cwd `<local reference project>`）。经用户确认不改动该进程，改用 **4177**。
 - 4175 仍被无关进程占用（PID 81360），按指示未终止。
 
 当前地址（服务运行中）：
@@ -93,8 +93,8 @@
 启动命令：
 
 ```bash
-cd /Users/sansy/Desktop/career-radar-integration
-python3 scripts/preview-server.py --port 4177 --root /Users/sansy/Desktop/career-radar-integration
+cd <repo-root>
+python3 scripts/preview-server.py --port 4177 --root <repo-root>
 ```
 
 ## 6. 构建与 Smoke 测试（真实结果）

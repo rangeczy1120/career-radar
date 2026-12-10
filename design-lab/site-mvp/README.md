@@ -3,7 +3,7 @@
 **2026-12-10 视觉冻结版。** 本目录是首页与五个功能页的最终视觉交付包：
 首页六段场景 + 经历库 / 岗位探索 / AI 简历 / 简历管理 / 申请记录。
 
-- 视觉基准：Commit `f96f508` / Tag `integrated-visual-20261210`
+- 视觉合并基准：Commit `f96f508` / Tag `integrated-visual-20261210`；最终交付 Tag：`visual-delivery-20261210-final`
 - 设计规范：[DESIGN_SPEC_20261210.md](DESIGN_SPEC_20261210.md)
 - 业务绑定清单：[BUSINESS_BINDINGS.md](BUSINESS_BINDINGS.md)（团队接入映射见根目录 `UI_BUSINESS_MAP.md`）
 - Design Kit：`design-kit/MOOWORK-Design-Kit-20261210.zip`（含页面、共享资产、规范与核对文件）
@@ -14,7 +14,7 @@
 ## 预览
 
 ```bash
-cd /Users/sansy/Desktop/career-radar-integration
+cd <repo-root>
 python3 scripts/preview-server.py --port 4177
 ```
 
@@ -88,7 +88,7 @@ http://127.0.0.1:4177/design-lab/site-mvp/
 - Playwright WebKit 渲染：`preview-integration/webkit-*.png`（非 Safari.app 实机）
 - 真实录屏：[integrated-walkthrough-1280x800.mp4](preview-integration/integrated-walkthrough-1280x800.mp4)（Chromium，25fps，首页全滚动 + 五功能页 + 移动端缩放）
 
-> `preview/`、`palette-preview/`、`industry-preview/`、`prototypes/` 为历史探索档案，保留供追溯，不代表最终交付。
+> 历史探索档案（旧 preview 关键帧、`palette-preview/`、`industry-preview/`、`prototypes/`、`assets/career-island/`）已从最终交付树移除，完整保留在 Git 历史中，不再作为开发依据。交付树仅保留 `preview/final-20261210/` 与 `preview/final-animation-verified.png`。
 
 ## 文件
 
@@ -107,15 +107,13 @@ http://127.0.0.1:4177/design-lab/site-mvp/
 | `shared/fluid.js` | WebGL2 流体光标（首页、区域关闭、Canvas2D 降级） |
 | `assets/industry/*.webp` | 行业摄影与转盘照片 |
 | `assets/industry/exploration.jpg` | 第二页职业探索摄影 |
-| `assets/career-island/*` | 原型 C 岛屿、苔藓、蕨类、小浮石与功能预览 |
 | `assets/work/*.webp` | 产品界面 demo 截图与局部细节 |
 | `assets/work/latest-*.jpg` | 功能页工作树最新界面截图（卡片小预览） |
 | `assets/home/*` | 结尾道路图、图书馆长幅摄影、纸张颗粒、植物投影 |
 | `assets/asset-manifest.json` | 素材来源、许可与说明 |
-| `preview/*.png` | 首页关键帧 |
-| `palette-preview/` | 第二页固定墨绿 + 第三页 A/B/C 环境色对照 |
-| `prototypes/c-career-island.html` | Career Island 原型 C（历史设计实验；已停止首页化，保留运行能力） |
-| `industry-preview/` | 行业转盘 A/B/C 材质与环境色独立预览（不覆盖首页第三页） |
+| `preview/final-20261210/` | 首页最终桌面/移动关键帧（代表性证据） |
+| `preview/final-animation-verified.png` | 首页动画最终验证截图 |
+| `preview-workspace/` | 五功能页最终视觉、窗口适配与录屏证据 |
 
 ## 边界与限制
 
@@ -124,10 +122,10 @@ http://127.0.0.1:4177/design-lab/site-mvp/
 - 行业/道路图为 CC0；正式上线前确认团队第三方素材政策。
 - 产品截图为演示数据，不含真实简历；不伪造已实现业务能力。
 - 正式 `index.html`、`style.css`、`app.js`、`build.mjs`、Worker、接口、自动化均未改；正式集成需 A 确认。
-- PR #7 为 draft，stacked on #6；未合并、未部署，未触碰 PR #1。
-- 第二页保留墨绿；第三页已采用 A 鼠尾草绿 `#B1B9AD`。B（`#9AA9AA`）/ C（`#C3BBAA`）仍在 `palette-preview/` 对照，未覆盖首页。
-- Career Island 原型 C 作为历史设计实验保留在 `prototypes/`；**已停止作为首页正式功能展示**，首页不加载岛屿视频/渲染循环，也保留原型 B 拖拽交互。
-- 首页五项卡片的产品小预览来自功能页工作树 4174 的最新页面截图（示例数据）；正式接入后随功能页版本更新。
+- PR #7 用于本次统一视觉交付；是否合并与部署由团队决定，未触碰 PR #1。
+- 第二页保留墨绿；第三页最终采用 A+C 石墨金属。B/C 色板对照已从交付树移除，保留在 Git 历史。
+- Career Island 原型、复杂 3D 与植物岛方向已废弃，不再作为开发依据；相关文件仅保留在 Git 历史中。
+- 首页五项卡片的产品小预览来自最终功能页截图（2026-12-10，示例数据）；正式接入后随功能页版本更新。
 - 首屏 K 已修复：行包装从 `overflow:hidden` 改为 `max-content + clip-path`，网格调整为 1.08/0.92；1440/1280/390/1920 初始字母完整。
-- 行业材质 A/B/C 预览保留在 `industry-preview/` 对照；**A+C 已接入首页第三页**，A/B 作为备选保留。第二页→第三页通过共享摄影容器/金属转盘进入/环境色淡出衔接，已录过渡。
+- 行业材质 A/B/C 探索已归档；**最终采用 A+C**。第二页→第三页通过共享摄影容器/金属转盘进入/环境色淡出衔接。
 - 已减少图书馆顶部/底部、结尾顶部与五→结尾的厚重渐变；图书馆顶部由鼠尾草改为石墨色衔接；保留文字对比与 260vh 图书馆长度。

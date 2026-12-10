@@ -637,7 +637,7 @@ button.cal-day:hover{background:#FFFDF7}
 }
 
 /* =========================================================
-   MOSSLINE ART LAYER · 经历库视觉样板（页面作用域）
+   经历库视觉样板（页面作用域）
    仅作用于 .page-exp；其他四个功能页暂不改变。
    提取：EditorialCard / EvidenceHotspot / CareerMetric / StatusChip /
         WorkspacePanel / RevealText / Sparkline。

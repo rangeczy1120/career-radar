@@ -1,6 +1,6 @@
 # 功能页合并交接与冻结说明（2026-12-10）
 
-> 工作树：`/Users/sansy/Desktop/career-radar-workspace`
+> 工作树：`<workspace-worktree>`
 > 分支：`feat/moowork-workspace-ui`
 > 基线 Commit：`3ea942d`
 > 冻结恢复点：**tag `workspace-final-visual-20261210`**
@@ -35,7 +35,7 @@
 
 - `design-lab/site-mvp/index.html`
 - `shared/home.css`、`shared/home.js`、`shared/fluid.js`
-- `prototypes/`、`preview/`（首页预览）
+- `prototypes/`、旧 `preview/` 探索档案（已从交付树移除，仅保留 Git 历史；最终首页证据保留在 `preview/final-20261210/`）
 - 根目录 `app.js`、`style.css`、`index.html`、Worker、API、数据库、`package*.json`
 
 **共享文件风险**：
@@ -82,7 +82,7 @@
 ### 恢复冻结版本
 
 ```bash
-cd /Users/sansy/Desktop/career-radar-workspace
+cd <workspace-worktree>
 git fetch --tags
 git show-ref --tags | grep workspace-final-visual-20261210
 # 只查看：
