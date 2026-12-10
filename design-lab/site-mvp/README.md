@@ -19,7 +19,7 @@ http://127.0.0.1:4173/design-lab/site-mvp/
 2. **第二页 · 职业探索序章**：保留墨绿色；CAREER EXPLORATION；开放不对称编辑构图，左侧「职业的可能性，不止一种。」，右侧人流中庭摄影向下错位；不再使用金融建筑图，也不再介绍五个行业。
 3. **第三页 · 精选行业（鼠尾草绿 A）**：FEATURED INDUSTRIES / 精选行业方向；标题「从热门方向出发，探索更多可能。」；五个精选方向带“· 精选方向”与范围说明；实体转盘改为浅金属，最后一项完整展示。与第二页通过 carry 摄影、绿色环境淡出与文字/转盘延迟进入衔接，无横向分割线。
 4. **第四页 · 长幅摄影桥段**：260vh sticky 摄影段，现代图书馆纵向书架；文字逐行遮罩自动浮出并停留；结尾用雾化层 + 作品区上叠渐变退出，不突然切纯色。
-5. **第五页 · 作品集（原型 B 接入）**：三件最大 1040px 的产品画面横向排列；独立环境色底板（暖灰档案 / 深蓝绿 / 浅苔绿）与纸张纹理；标题右侧上一项/下一项、01–03 编号、下方进度条、“按住拖动，探索更多功能”提示；首次进入轻量 nudge，操作后立即停止。
+5. **第五页 · 五项能力（原型 B 拖拽画廊）**：五项大幅横向编辑式卡片，最大 1040px；职业摄影背景 + 当前功能页最新界面小预览、编号、标题、价值说明与入口；按住拖拽/惯性、`← →`、触屏、上一项/下一项、动态 01–05 进度条共享状态；第五项完整展示。
 6. **结尾**：道路摄影 + 慢速缩放推进 + 主标题逐行遮罩 + 辅助文案/CTA 错峰；最终画面稳定停留。
 
 ## 动效
@@ -27,7 +27,7 @@ http://127.0.0.1:4173/design-lab/site-mvp/
 - **首屏**：hero 自身 ScrollTrigger，字体 1→2.6×、拼贴差速、文案退出、主画面 yPercent −24 上推；无 openingTl、无全屏覆盖、无圆形遮罩。
 - **滚动调度**：原生滚动 + ScrollTrigger 直接 `scrub:true`；不引入 Lenis，不使用数值型 scrub 二次缓动，不拦截滚轮/snap。实测 700px 滚轮达到 95%：原生约 31ms，Lenis 约 484ms。
 - **行业转盘**：独立 ScrollTrigger，旋转 `-288×progress` 连续映射；仅在索引变化时更新文字；照片卡片通过唯一 `--wheel-rot` 反向旋转。
-- **作品集**：拖拽优先，不使用滚动 scrub；指针拖拽 + 惯性 + 按钮 + 键盘/触屏共享同一状态；`prefers-reduced-motion` 下关闭惯性与 nudge，但保留拖拽、按钮与键盘。拖拽启动后才设置 pointer capture，保证作品入口可正常点击。
+- **五项能力画廊**：拖拽优先，不使用滚动 scrub；指针拖拽 + 惯性 + 按钮 + 键盘/触屏共享同一状态；页数、进度指示、边界与按钮全部按卡片数量动态计算；`prefers-reduced-motion` 下关闭惯性与 nudge，但保留拖拽、按钮与键盘。拖拽启动后才设置 pointer capture，保证功能入口可正常点击。
 - **第二→三页衔接**：`.ind-env` 绿色层淡出，`.ind-carry` 延续第二页摄影并向转盘位置移动/缩小，`.ind-prelude` 短暂承接；转盘自右侧轻推进入，文字与转盘在 2%–12% 进度内进入，随后才开始旋转。
 - **摄影桥段**：260vh sticky；背景 `yPercent -7→7`、`scale 1.10→1.02` scrub；文字用 `overflow:hidden` + `translateY` 的可重播时间线自动入场（每行约 1.05s，错峰 0.16s），进入播放、停留完成、完全离开重置、再次进入重播；末段 fog/文字淡出，作品区以 -14vh 上叠渐变进入。
 - **结尾**：背景慢速 `scale 1.03→1.10`；主标题逐行遮罩、辅助文案与 CTA 依次浮现；无持续晃动或大幅跟随。
@@ -71,18 +71,18 @@ http://127.0.0.1:4173/design-lab/site-mvp/
 - [第三页精选行业（鼠尾草绿）](preview/art-industries-sage.png)
 - [第二→三页过渡](preview/art-transition.png)
 - [第四页 260vh 长幅摄影](preview/art-bridge-260.png)
-- [作品集 01](preview/works-gallery-01.png)
-- [作品集 02](preview/works-gallery-02.png)
-- [作品集 03](preview/works-gallery-03.png)
+- [五项能力画廊 · 进入](preview/works-gallery-5-head.png)
+- [五项能力画廊 · 01](preview/works-gallery-5-01.png)
+- [五项能力画廊 · 05 完整](preview/works-gallery-5-05.png)
+- [五项能力画廊 · 移动端](preview/works-gallery-5-mobile.png)
 - [作品集进度与提示](preview/art-works-progress.png)
-- [作品集移动端](preview/works-mobile.png)
 - [结尾](preview/art-final.png)
 - [配色对照索引](palette-preview/shots/palette-index.png)
 - [Career Island 原型 C 首屏](preview/ci-hero.png)
 - [Career Island 内部与热点](preview/ci-inner.png)
 - [Career Island 能力面板](preview/ci-panel.png)
 
-录屏位于桌面交接目录 `recordings/art-2026-12-10/`：`lifecycle-3rounds.webm`、`art4-full-home.webm`、`art4-transition.webm`、`art4-bridge.webm`、`art4-final.webm`、`ci3-prototype.webm`。
+录屏位于桌面交接目录 `recordings/art-2026-12-10/`：`final-full-home.webm`、`final-gallery5.webm`、`final-3rounds.webm`（五项画廊与生命周期三轮）。
 
 ## 文件
 
@@ -103,6 +103,7 @@ http://127.0.0.1:4173/design-lab/site-mvp/
 | `assets/industry/exploration.jpg` | 第二页职业探索摄影 |
 | `assets/career-island/*` | 原型 C 岛屿、苔藓、蕨类、小浮石与功能预览 |
 | `assets/work/*.webp` | 产品界面 demo 截图与局部细节 |
+| `assets/work/latest-*.jpg` | 功能页工作树最新界面截图（卡片小预览） |
 | `assets/home/*` | 结尾道路图、图书馆长幅摄影、纸张颗粒、植物投影 |
 | `assets/asset-manifest.json` | 素材来源、许可与说明 |
 | `preview/*.png` | 首页关键帧 |
@@ -118,4 +119,5 @@ http://127.0.0.1:4173/design-lab/site-mvp/
 - 正式 `index.html`、`style.css`、`app.js`、`build.mjs`、Worker、接口、自动化均未改；正式集成需 A 确认。
 - PR #7 为 draft，stacked on #6；未合并、未部署，未触碰 PR #1。
 - 第二页保留墨绿；第三页已采用 A 鼠尾草绿 `#B1B9AD`。B（`#9AA9AA`）/ C（`#C3BBAA`）仍在 `palette-preview/` 对照，未覆盖首页。
-- Career Island 原型 C 使用真实摄影静帧与图层推镜；连续飞入视频、透明前景与完整岛屿底片尚未生成，暂不替换原型 B，待视觉验收。
+- Career Island 原型 C 作为历史设计实验保留在 `prototypes/`；**已停止作为首页正式功能展示**，首页不加载岛屿视频/渲染循环，也保留原型 B 拖拽交互。
+- 首页五项卡片的产品小预览来自功能页工作树 4174 的最新页面截图（示例数据）；正式接入后随功能页版本更新。

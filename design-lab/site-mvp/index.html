@@ -13,7 +13,7 @@
 <link rel="preload" as="image" href="assets/industry/consulting.webp">
 <link rel="preload" as="image" href="assets/industry/nature.webp">
 <link rel="stylesheet" href="shared/site.css">
-<link rel="stylesheet" href="shared/home.css?v=20261210t">
+<link rel="stylesheet" href="shared/home.css?v=20261210u">
 </head>
 <body class="home">
 <a class="skip" href="#main">跳到主要内容</a>
@@ -168,13 +168,15 @@
     <div class="shell works-head">
       <p class="section-label">核心能力</p>
       <div class="works-head-grid">
-        <h2 class="serif-title">三件作品，<br>一条求职路径。</h2>
+        <h2 class="serif-title">从职业积累，<br>到下一次机会。</h2>
         <div class="works-intro">
-          <p>经历库整理真实事实，岗位探索核对机会，AI 简历把确认过的经历组织成可编辑版本。</p>
+          <p>五项能力从真实经历出发，依次连接到岗位、简历、版本与申请；每一步都能回到它的来处。</p>
           <div class="works-index">
             <a href="experience.html">经历库 <span>↗</span></a>
             <a href="jobs.html">岗位探索 <span>↗</span></a>
             <a href="resume.html">AI 简历 <span>↗</span></a>
+            <a href="versions.html">简历管理 <span>↗</span></a>
+            <a href="applications.html">申请记录 <span>↗</span></a>
           </div>
         </div>
       </div>
@@ -182,65 +184,89 @@
 
     <div class="works-gallery" id="works-gallery">
       <div class="works-gallery-head shell">
-        <p>Selected projects</p>
+        <p>Selected capabilities</p>
         <div class="works-controls">
-          <span id="work-pagecount">01 / 03</span>
+          <span id="work-pagecount">01 / 05</span>
           <button type="button" class="work-nav work-prev" aria-label="上一个作品">←</button>
           <button type="button" class="work-nav work-next" aria-label="下一个作品">→</button>
         </div>
       </div>
       <div class="drag-gallery" id="work-gallery" tabindex="0" aria-label="作品集，可按住拖拽或使用左右方向键浏览">
         <div class="drag-track" id="work-track">
-          <article class="work-card" data-work="0">
-            <div class="work-stage">
-            <div class="work-frame">
-              <img draggable="false" src="assets/work/experience.webp" alt="经历库产品界面演示" loading="lazy" decoding="async">
-            </div>
-            </div>
-            <div class="work-bar">
-              <span class="work-index">01 / 03</span>
-              <div class="work-title"><h3>个人经历库</h3></div>
-              <div class="work-desk"><p>原始资料、结构化事实与证据关联；确认过的内容才进入匹配与简历。</p></div>
-              <a class="work-link" href="experience.html">打开经历库 <span>↗</span></a>
-            </div>
-          </article>
-
-          <article class="work-card row-2" data-work="1">
-            <div class="work-stage">
-            <div class="work-frame">
-              <img draggable="false" src="assets/work/jobs.webp" alt="岗位探索产品界面演示" loading="lazy" decoding="async">
-            </div>
-            </div>
-            <div class="work-bar">
-              <span class="work-index">02 / 03</span>
-              <div class="work-title"><h3>岗位探索</h3></div>
-              <div class="work-desk"><p>按行业、城市与来源浏览岗位；公共事实与个人匹配分开呈现。</p></div>
-              <a class="work-link" href="jobs.html">查看岗位 <span>↗</span></a>
+          <article class="work-card" data-work="0" style="--photo:url('/design-lab/site-mvp/assets/home/library.jpg');--pos:center 42%">
+            <div class="work-feature">
+              <div class="work-feature-bg"></div>
+              <div class="work-feature-shade"></div>
+              <div class="work-feature-copy">
+                <p class="work-feature-num">01 / 05</p>
+                <h3>个人经历库</h3>
+                <p>原始资料、结构化事实与证据关系；确认过的内容才进入匹配与简历。</p>
+                <a class="work-feature-link" href="experience.html">打开经历库 <span>↗</span></a>
+              </div>
+              <img class="work-feature-preview" draggable="false" src="assets/work/latest-experience.jpg" alt="经历库产品界面演示" loading="lazy" decoding="async">
             </div>
           </article>
 
-          <article class="work-card" data-work="2">
-            <div class="work-stage">
-            <div class="work-frame">
-              <img draggable="false" src="assets/work/resume.webp" alt="AI 简历编辑器产品界面演示" loading="lazy" decoding="async">
+          <article class="work-card" data-work="1" style="--photo:url('/design-lab/site-mvp/assets/industry/finance.webp');--pos:center">
+            <div class="work-feature">
+              <div class="work-feature-bg"></div>
+              <div class="work-feature-shade"></div>
+              <div class="work-feature-copy">
+                <p class="work-feature-num">02 / 05</p>
+                <h3>岗位探索</h3>
+                <p>按行业、城市与来源浏览岗位，公共事实与个人匹配分开呈现。</p>
+                <a class="work-feature-link" href="jobs.html">查看岗位 <span>↗</span></a>
+              </div>
+              <img class="work-feature-preview" draggable="false" src="assets/work/latest-jobs.jpg" alt="岗位探索产品界面演示" loading="lazy" decoding="async">
             </div>
+          </article>
+
+          <article class="work-card" data-work="2" style="--photo:url('/design-lab/site-mvp/assets/industry/office.webp');--pos:center">
+            <div class="work-feature">
+              <div class="work-feature-bg"></div>
+              <div class="work-feature-shade"></div>
+              <div class="work-feature-copy">
+                <p class="work-feature-num">03 / 05</p>
+                <h3>AI 简历生成</h3>
+                <p>基于目标岗位与已核验经历生成、编辑、保存独立版本。</p>
+                <a class="work-feature-link" href="resume.html">打开 AI 简历 <span>↗</span></a>
+              </div>
+              <img class="work-feature-preview" draggable="false" src="assets/work/latest-resume.jpg" alt="AI 简历编辑器产品界面演示" loading="lazy" decoding="async">
             </div>
-            <div class="work-bar">
-              <span class="work-index">03 / 03</span>
-              <div class="work-title"><h3>AI 简历生成</h3></div>
-              <div class="work-desk"><p>选择岗位与经历，编辑正文、核对依据并保存独立版本；每句话都能追溯回事实。</p></div>
-              <a class="work-link" href="resume.html">打开 AI 简历 <span>↗</span></a>
+          </article>
+
+          <article class="work-card" data-work="3" style="--photo:url('/design-lab/site-mvp/assets/home/library.jpg');--pos:center 22%">
+            <div class="work-feature">
+              <div class="work-feature-bg"></div>
+              <div class="work-feature-shade"></div>
+              <div class="work-feature-copy">
+                <p class="work-feature-num">04 / 05</p>
+                <h3>简历管理</h3>
+                <p>版本快照、对比、复制与导出；历史版本不可变。</p>
+                <a class="work-feature-link" href="versions.html">管理版本 <span>↗</span></a>
+              </div>
+              <img class="work-feature-preview" draggable="false" src="assets/work/latest-versions.jpg" alt="简历管理界面演示" loading="lazy" decoding="async">
+            </div>
+          </article>
+
+          <article class="work-card" data-work="4" style="--photo:url('/design-lab/site-mvp/assets/industry/consulting.webp');--pos:center">
+            <div class="work-feature">
+              <div class="work-feature-bg"></div>
+              <div class="work-feature-shade"></div>
+              <div class="work-feature-copy">
+                <p class="work-feature-num">05 / 05</p>
+                <h3>申请记录</h3>
+                <p>申请看板、详情与下一步；真实 Offer 才显示录用。</p>
+                <a class="work-feature-link" href="applications.html">查看申请 <span>↗</span></a>
+              </div>
+              <img class="work-feature-preview" draggable="false" src="assets/work/latest-applications.jpg" alt="申请记录界面演示" loading="lazy" decoding="async">
             </div>
           </article>
         </div>
         <div class="drag-chip" id="work-chip">按住拖拽</div>
       </div>
       <div class="works-progress shell">
-        <div class="works-dots" role="tablist" aria-label="作品进度">
-          <button type="button" class="work-dot is-active" data-page="0" role="tab" aria-label="作品 1：个人经历库" aria-selected="true"></button>
-          <button type="button" class="work-dot" data-page="1" role="tab" aria-label="作品 2：岗位探索" aria-selected="false"></button>
-          <button type="button" class="work-dot" data-page="2" role="tab" aria-label="作品 3：AI 简历生成" aria-selected="false"></button>
-        </div>
+        <div class="works-dots" id="work-dots" role="tablist" aria-label="作品进度"></div>
         <p class="works-hint">按住拖动，探索更多功能</p>
       </div>
     </div>
@@ -273,7 +299,7 @@
 <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js"></script>
 <script src="shared/site.js"></script>
-<script src="shared/home.js?v=20261210t"></script>
+<script src="shared/home.js?v=20261210u"></script>
 <script src="shared/fluid.js"></script>
 </body>
 </html>

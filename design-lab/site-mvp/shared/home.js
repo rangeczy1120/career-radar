@@ -70,6 +70,13 @@
     const workCount = document.querySelector('#work-pagecount');
     const workPrev = document.querySelector('.work-prev');
     const workNext = document.querySelector('.work-next');
+    const workDotsWrap = document.querySelector('#work-dots');
+    if (workDotsWrap && workCards.length) {
+      workDotsWrap.innerHTML = workCards.map((card, i) => {
+        const title = card.querySelector('.work-feature-copy h3')?.textContent.trim() || `作品 ${i + 1}`;
+        return `<button type="button" class="work-dot${i === 0 ? ' is-active' : ''}" data-page="${i}" role="tab" aria-label="作品 ${i + 1}：${title}" aria-selected="${i === 0}"></button>`;
+      }).join('');
+    }
     const workDots = [...document.querySelectorAll('.work-dot')];
     let x = 0, startX = 0, startTrack = 0, pressed = false, dragging = false, moved = 0, lastX = 0, lastT = 0, velocity = 0, raf = 0, nudgeRaf = 0, nudgeActive = false, userInteracted = false, activePointer = null;
     const maxX = () => Math.min(0, -(workTrack.scrollWidth - workGallery.clientWidth));

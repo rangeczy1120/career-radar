@@ -182,6 +182,41 @@
       "source": "本项目 applications.html 截图",
       "license": "项目自有",
       "note": "示例数据"
+    },
+    {
+      "file": "work/latest-experience.jpg",
+      "title": "经历库最新界面",
+      "source": "功能页工作树 4174 最新页面截图",
+      "license": "项目自有",
+      "note": "示例数据；用于首页拖拽画廊产品预览"
+    },
+    {
+      "file": "work/latest-jobs.jpg",
+      "title": "岗位探索最新界面",
+      "source": "功能页工作树 4174 最新页面截图",
+      "license": "项目自有",
+      "note": "示例数据；用于首页拖拽画廊产品预览"
+    },
+    {
+      "file": "work/latest-resume.jpg",
+      "title": "AI 简历最新界面",
+      "source": "功能页工作树 4174 最新页面截图",
+      "license": "项目自有",
+      "note": "示例数据；用于首页拖拽画廊产品预览"
+    },
+    {
+      "file": "work/latest-versions.jpg",
+      "title": "简历管理最新界面",
+      "source": "功能页工作树 4174 最新页面截图",
+      "license": "项目自有",
+      "note": "示例数据；用于首页拖拽画廊产品预览"
+    },
+    {
+      "file": "work/latest-applications.jpg",
+      "title": "申请记录最新界面",
+      "source": "功能页工作树 4174 最新页面截图",
+      "license": "项目自有",
+      "note": "示例数据；用于首页拖拽画廊产品预览"
     }
   ],
   "notes": [
