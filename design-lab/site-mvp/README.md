@@ -66,6 +66,9 @@ http://127.0.0.1:4173/design-lab/site-mvp/
 
 ## 截图
 
+- [首屏完整 1440（K 修复）](preview/hero-k-fixed-1440.png)
+- [首屏完整 1280（K 修复）](preview/hero-k-fixed-1280.png)
+- [首屏完整 390（K 修复）](preview/hero-k-fixed-390.png)
 - [首屏开始（A 接入）](preview/hero-a-start.png)
 - [第二页职业探索](preview/art-exploration.png)
 - [第三页精选行业（鼠尾草绿）](preview/art-industries-sage.png)
@@ -78,11 +81,14 @@ http://127.0.0.1:4173/design-lab/site-mvp/
 - [作品集进度与提示](preview/art-works-progress.png)
 - [结尾](preview/art-final.png)
 - [配色对照索引](palette-preview/shots/palette-index.png)
+- [行业材质 A · 石墨金属](preview/industry-material-a.png)
+- [行业材质 B · 建筑摄影](preview/industry-material-b.png)
+- [行业材质 C · 行业环境色](preview/industry-material-c.png)
 - [Career Island 原型 C 首屏](preview/ci-hero.png)
 - [Career Island 内部与热点](preview/ci-inner.png)
 - [Career Island 能力面板](preview/ci-panel.png)
 
-录屏位于桌面交接目录 `recordings/art-2026-12-10/`：`final-full-home.webm`、`final-gallery5.webm`、`final-3rounds.webm`（五项画廊与生命周期三轮）。
+录屏位于桌面交接目录 `recordings/art-2026-12-10/`：`final-full-home.webm`、`final-gallery5.webm`、`final-3rounds.webm`（五项画廊与生命周期三轮）；`industry-a/b/c-rotation.webm`（三种材质的五行业旋转）；`transition-current-baseline.webm`（材质确认前的二→三页基线）。
 
 ## 文件
 
@@ -109,6 +115,7 @@ http://127.0.0.1:4173/design-lab/site-mvp/
 | `preview/*.png` | 首页关键帧 |
 | `palette-preview/` | 第二页固定墨绿 + 第三页 A/B/C 环境色对照 |
 | `prototypes/c-career-island.html` | Career Island 原型 C（历史设计实验；已停止首页化，保留运行能力） |
+| `industry-preview/` | 行业转盘 A/B/C 材质与环境色独立预览（不覆盖首页第三页） |
 
 ## 边界与限制
 
@@ -121,3 +128,6 @@ http://127.0.0.1:4173/design-lab/site-mvp/
 - 第二页保留墨绿；第三页已采用 A 鼠尾草绿 `#B1B9AD`。B（`#9AA9AA`）/ C（`#C3BBAA`）仍在 `palette-preview/` 对照，未覆盖首页。
 - Career Island 原型 C 作为历史设计实验保留在 `prototypes/`；**已停止作为首页正式功能展示**，首页不加载岛屿视频/渲染循环，也保留原型 B 拖拽交互。
 - 首页五项卡片的产品小预览来自功能页工作树 4174 的最新页面截图（示例数据）；正式接入后随功能页版本更新。
+- 首屏 K 已修复：行包装从 `overflow:hidden` 改为 `max-content + clip-path`，网格调整为 1.08/0.92；1440/1280/390/1920 初始字母完整。
+- 行业材质 A/B/C 只在 `industry-preview/` 对照，**首页第三页仍是当前鼠尾草绿版本**；确认方向后再接入并重做二→三页运动。
+- 已减少图书馆顶部/底部、结尾顶部与五→结尾的厚重渐变；保留文字对比与 260vh 图书馆长度。
