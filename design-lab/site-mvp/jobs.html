@@ -6,9 +6,11 @@
 <meta name="robots" content="noindex,nofollow">
 <title>岗位探索 · MOOWORK</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="shared/site.css">
+<link rel="stylesheet" href="shared/site.css?v=20261210f">
+<link rel="stylesheet" href="shared/workspace-v2.css?v=20261210f">
+<link rel="stylesheet" href="shared/layout-guard.css?v=20261210f">
 </head>
-<body>
+<body class="v2 v2-jobs" data-v2-page="jobs">
 <a class="skip" href="#main">跳到主要内容</a>
 <header class="site-header">
   <div class="shell header-inner">
@@ -16,7 +18,7 @@
     <nav class="site-nav" aria-label="主导航">
       <a href="index.html">首页</a>
       <a href="experience.html">经历库</a>
-      <a href="jobs.html">岗位探索</a>
+      <a href="jobs.html" aria-current="page">岗位探索</a>
       <a href="resume.html">AI 简历</a>
       <a href="versions.html">简历管理</a>
       <a href="applications.html">申请记录</a>
@@ -24,79 +26,105 @@
   </div>
 </header>
 
-<main id="main" class="shell page">
-  <h1 class="display">岗位探索</h1>
-  <p class="lede">按城市、方向与来源浏览岗位。公共招聘事实与个人匹配分析分开呈现；未知资格、截止状态和旧分析都会明确标注。</p>
+<main id="main" class="shell v2-main">
+  <header class="v2-page-head">
+    <div class="v2-page-head-main">
+      <h1 class="v2-page-title">岗位探索</h1>
+      <p class="v2-page-lede">按行业、城市与来源研究外部岗位。公共招聘事实、来源核验与个人匹配分开呈现；未知条件明确标注。</p>
+    </div>
+    <div class="v2-page-actions">
+      <span class="v2-saved">已收藏 <b data-saved-count>0</b></span>
+    </div>
+  </header>
 
-  <div class="filter-bar" style="margin-top:20px" role="search">
-    <input class="input" type="search" placeholder="搜索公司、岗位或技能" aria-label="搜索岗位">
-    <select class="select" aria-label="城市"><option>全部城市</option><option>广州</option><option>深圳</option><option>上海</option><option>北京</option><option>武汉</option></select>
-    <select class="select" aria-label="方向"><option>全部方向</option><option>AI / 数据</option><option>金融 / 投研</option><option>产品 / 运营</option></select>
-    <select class="select" aria-label="排序"><option>匹配度排序</option><option>最近核验</option><option>截止日期</option></select>
-    <button class="btn sm" type="button" data-toast="演示：筛选由正式前端接入。">筛选</button>
-  </div>
+  <nav class="v2-mode-tabs" role="tablist" aria-label="岗位浏览模式">
+    <button type="button" role="tab" data-mode="discover" aria-selected="true" aria-controls="jobs-discover">发现</button>
+    <button type="button" role="tab" data-mode="search" aria-selected="false" aria-controls="jobs-search">搜索岗位</button>
+  </nav>
 
-  <div class="jobs-layout">
-    <aside class="city-slice" aria-label="筛选">
-      <h3 style="margin-top:0">城市与方向</h3>
-      <div class="city-tabs" role="group" aria-label="城市">
-        <button type="button" aria-pressed="false">广州</button>
-        <button type="button" aria-pressed="true">深圳</button>
-        <button type="button" aria-pressed="false">上海</button>
-        <button type="button" aria-pressed="false">北京</button>
-        <button type="button" aria-pressed="false">武汉</button>
-      </div>
-      <div class="stack" style="margin-top:12px">
-        <div class="fact-row"><span>岗位方向</span><span class="chip">AI / 数据</span></div>
-        <div class="fact-row"><span>来源状态</span><span class="chip ok">已核验 3</span></div>
-        <div class="fact-row"><span>资格未知</span><span class="chip warn">2</span></div>
-      </div>
-      <p class="small muted" style="margin-top:10px">城市只作为筛选条件，不使用建筑插画占阅读空间。</p>
-    </aside>
+  <section class="v2-discovery" id="jobs-discover" role="tabpanel" aria-label="发现岗位" data-jobs-discover>
+    <div class="v2-discovery-grid">
+      <div data-discovery-lead></div>
+      <aside class="v2-recent" aria-label="最近核验岗位">
+        <div class="v2-recent-head"><h2>最近核验</h2><span>按来源核验时间</span></div>
+        <div data-recent-list></div>
+        <div class="v2-recent-more">
+          <button class="v2-link" type="button" data-mode="search">浏览全部岗位 <svg class="icon" aria-hidden="true"><use href="#i-arrow-up-right"></use></svg></button>
+        </div>
+      </aside>
+    </div>
+    <div class="v2-directions">
+      <span class="v2-directions-label">精选方向</span>
+      <div data-industry-links style="display:flex;flex-wrap:wrap;gap:7px 16px"></div>
+      <p class="v2-note">五个示例方向，不代表全部行业覆盖。无真实企业摄影时，使用明确标注的行业示意图片，不伪装为企业办公实景。</p>
+    </div>
+  </section>
 
-    <section class="job-list" data-select-group aria-label="岗位列表">
-      <article class="job-card" data-title="AI 产品实习生" data-company="示例科技 · 深圳" aria-current="true">
-        <h4>AI 产品实习生</h4><p>示例科技 · 深圳 · 实习</p>
-        <div class="row"><span class="chip ok">匹配 72</span><span class="chip">来源已核验</span><span class="chip warn">截止待核</span></div>
-      </article>
-      <article class="job-card" data-title="数据分析实习生" data-company="示例金融 · 上海">
-        <h4>数据分析实习生</h4><p>示例金融 · 上海 · 实习</p>
-        <div class="row"><span class="chip ok">匹配 68</span><span class="chip info">仅摘要</span></div>
-      </article>
-      <article class="job-card" data-title="投研助理" data-company="示例资管 · 北京">
-        <h4>投研助理</h4><p>示例资管 · 北京 · 校招</p>
-        <div class="row"><span class="chip">暂无分析</span><span class="chip warn">资格待确认</span></div>
-      </article>
-      <article class="job-card" data-title="用户运营实习生" data-company="示例消费 · 广州">
-        <h4>用户运营实习生</h4><p>示例消费 · 广州 · 实习</p>
-        <div class="row"><span class="chip err">已截止</span><span class="chip">历史可见</span></div>
-      </article>
-      <p class="small muted" style="margin-top:4px">示例数据。正式页面读取真实公共岗位与个人匹配。</p>
-    </section>
+  <section class="v2-search-workspace" id="jobs-search" role="tabpanel" aria-label="搜索岗位" data-jobs-search hidden>
+    <div class="v2-job-toolbar" role="search">
+      <label class="v2-search">
+        <svg class="icon" aria-hidden="true"><use href="#i-search"></use></svg>
+        <input type="search" placeholder="搜索公司、岗位或技能" aria-label="搜索岗位" data-job-search>
+      </label>
+      <select class="v2-select" aria-label="城市" data-city>
+        <option value="all">全部城市</option>
+        <option value="深圳">深圳</option>
+        <option value="上海">上海</option>
+        <option value="北京">北京</option>
+        <option value="广州">广州</option>
+      </select>
+      <select class="v2-select" aria-label="方向" data-direction>
+        <option value="all">全部方向</option>
+        <option value="AI / 数据">AI / 数据</option>
+        <option value="金融 / 投研">金融 / 投研</option>
+        <option value="产品 / 运营">产品 / 运营</option>
+        <option value="咨询 / 商业分析">咨询 / 商业分析</option>
+        <option value="消费 / 品牌">消费 / 品牌</option>
+      </select>
+      <select class="v2-select" aria-label="来源状态" data-source>
+        <option value="all">全部来源</option>
+        <option value="已核验">来源已核验</option>
+        <option value="仅摘要">仅公开摘要</option>
+        <option value="资格待确认">资格待确认</option>
+      </select>
+      <span class="v2-count" data-job-count></span>
+      <button class="v2-link" type="button" data-mode="discover">返回发现</button>
+    </div>
 
-    <aside class="job-detail" aria-label="岗位详情">
-      <h2 data-selected-title>AI 产品实习生</h2>
-      <p class="muted" style="margin:0" data-selected-company>示例科技 · 深圳</p>
-      <div class="detail-meta">
-        <div><span>简历匹配</span><b>72 / 100</b></div>
-        <div><span>投递截止</span><b>待确认</b></div>
-        <div><span>来源核验</span><b>2026-12-09</b></div>
-      </div>
-      <div class="row"><span class="chip ok">可考虑</span><span class="chip">公共来源</span><span class="chip info">分析时间 12-09</span></div>
-      <div class="detail-section"><h4>岗位职责</h4><ul><li>整理 AI 产品需求与竞品信息。</li><li>协助设计 Agent 交互流程与验收用例。</li></ul></div>
-      <div class="detail-section"><h4>任职资格</h4><ul><li>本科及以上，能连续实习 3 个月。</li><li>具备数据分析与清晰表达能力。</li></ul></div>
-      <div class="detail-section"><h4>匹配依据</h4><p>项目经历与 AI Agent 方向相关；证据可追溯；缺少正式产品实习经历。</p></div>
-      <div class="detail-section"><h4>来源与核验</h4><p>公开列表摘要 · 核验 2026-12-09。完整 JD 以发布方原文为准。</p></div>
-      <div class="row" style="margin-top:16px">
-        <a class="btn" href="resume.html">用此岗位生成简历</a>
-        <button class="btn secondary" type="button" data-toast="演示：打开招聘来源。">查看来源</button>
-        <button class="btn ghost" type="button" data-toast="演示：记录申请需要用户明确操作。">记录申请</button>
-      </div>
-    </aside>
-  </div>
+    <div class="v2-jobs-browser" data-jobs-browser>
+      <aside class="v2-jobs-list-pane" aria-label="岗位列表">
+        <div data-jobs-list></div>
+      </aside>
+      <section class="v2-jobs-detail-pane" data-jobs-detail aria-live="polite"></section>
+    </div>
+  </section>
+
+  <noscript><p class="v2-noscript">岗位探索需要 JavaScript 才能读取示例岗位与交互。正式页面将直接输出服务端岗位数据。</p></noscript>
 </main>
 
-<footer class="footer"><div class="shell"><p><strong>MOOWORK</strong> · 岗位探索</p><p><a href="experience.html">经历库</a> · <a href="resume.html">AI 简历</a></p></div></footer>
-<script src="shared/site.js"></script>
+<footer class="v2-footer">
+  <div class="shell foot">
+    <p><strong>MOOWORK</strong> · 岗位探索</p>
+    <nav aria-label="页脚导航"><a href="index.html">首页</a><a href="experience.html">经历库</a><a href="resume.html">AI 简历</a><a href="versions.html">简历管理</a><a href="applications.html">申请记录</a></nav>
+    <p class="foot-note">示例数据 · 不使用企业 Logo · 不暗示合作关系</p>
+  </div>
+</footer>
+
+<!-- Lucide icon paths · ISC · see shared/LUCIDE_LICENSE.txt -->
+<svg class="icon-sprite" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"></circle><path d="m21 21-4.3-4.3"></path></symbol>
+  <symbol id="i-bookmark" viewBox="0 0 24 24"><path d="m19 21-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16z"></path></symbol>
+  <symbol id="i-external-link" viewBox="0 0 24 24"><path d="M15 3h6v6"></path><path d="M10 14 21 3"></path><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path></symbol>
+  <symbol id="i-arrow-up-right" viewBox="0 0 24 24"><path d="M7 17 17 7"></path><path d="M7 7h10v10"></path></symbol>
+  <symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"></path></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></symbol>
+  <symbol id="i-map-pin" viewBox="0 0 24 24"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"></path><circle cx="12" cy="10" r="3"></circle></symbol>
+  <symbol id="i-filter" viewBox="0 0 24 24"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"></path></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></symbol>
+  <symbol id="i-file-text" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" x2="8" y1="13" y2="13"></line><line x1="16" x2="8" y1="17" y2="17"></line><line x1="10" x2="8" y1="9" y2="9"></line></symbol>
+</svg>
+
+<script src="shared/workspace-v2.js?v=20261210f"></script>
 </body>
 </html>
