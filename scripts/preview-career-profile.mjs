@@ -368,7 +368,15 @@ const server = createServer(async (incoming, outgoing) => {
       return await serveReader(reqUrl.pathname, outgoing);
     }
     const response = await worker.fetch(request, env);
-    outgoing.writeHead(response.status, { ...Object.fromEntries(response.headers), ...setCookieHeaders });
+    const responseHeaders = Object.fromEntries(response.headers);
+    delete responseHeaders['set-cookie'];
+    const cookieHeaders = typeof response.headers.getSetCookie === 'function'
+      ? response.headers.getSetCookie()
+      : [response.headers.get('set-cookie')].filter(Boolean);
+    if (cookieHeaders.length || setCookieHeaders['set-cookie']) {
+      responseHeaders['set-cookie'] = [...cookieHeaders, ...(setCookieHeaders['set-cookie'] ? [setCookieHeaders['set-cookie']] : [])];
+    }
+    outgoing.writeHead(response.status, responseHeaders);
     if (incoming.method === 'HEAD' || !response.body) outgoing.end();
     else if (reqUrl.pathname === '/' && response.ok) {
       const text = await response.text();

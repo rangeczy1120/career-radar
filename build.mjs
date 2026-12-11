@@ -32,6 +32,7 @@ await mkdir(dest('dist/server/'), { recursive: true });
 await mkdir(dest('dist/.openai/'), { recursive: true });
 await Promise.all([
   writeFile(dest('dist/server/index.js'), await read('worker.mjs')),
+  copyFile(dest('auth.mjs'), dest('dist/server/auth.mjs')),
   copyFile(dest('seed.mjs'), dest('dist/server/seed.mjs')),
   copyFile(dest('details.mjs'), dest('dist/server/details.mjs')),
   copyFile(dest('additions.mjs'), dest('dist/server/additions.mjs')),

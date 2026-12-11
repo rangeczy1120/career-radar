@@ -5,6 +5,7 @@ import { resumeBuilderEndpoint } from './resume-builder.mjs';
 import { careerProfileEndpoint } from './career-profile.mjs';
 import { projectAsset } from './project-assets.mjs';
 import { jobDiscoveryEndpoint, supportedCities } from './job-discovery.mjs';
+import { authEndpoint, identityFromSession } from './auth.mjs';
 
 const feedKey = 'career-feed.json';
 async function identityId(userId) {
@@ -13,18 +14,22 @@ async function identityId(userId) {
 }
 async function feedKeyFor(request) {
   const userId = request?.headers?.get('oai-authenticated-user-id') || '';
-  if (!userId.startsWith('device:')) return feedKey;
+  if (!userId.startsWith('device:') && !userId.startsWith('user:')) return feedKey;
   return 'career-feed-' + await identityId(userId) + '.json';
 }
 
 export async function wipeIdentityData(bucket, userId) {
   if (!bucket) throw new Error('岗位存储未连接');
   const id = await identityId(userId);
+  // 设备与账号身份都清理各自的岗位目录副本；网关身份不触碰公共岗位库。
+  // 账号对象（accounts/、accounts-by-id/）与会话（sessions/）不在此清单，
+  // 保证"初始化数据"不误删账号与会话（产品决策：重置数据与删除账号分开）。
+  const ownFeed = userId.startsWith('device:') || userId.startsWith('user:');
   const directKeys = [
     `private-resumes/${id}.json`,
     `resume-templates/${id}.json`,
     `deepseek-settings/${id}.json`,
-    ...(userId.startsWith('device:') ? [`career-feed-${id}.json`] : []),
+    ...(ownFeed ? [`career-feed-${id}.json`] : []),
   ];
   for (const key of directKeys) await bucket.delete(key);
   for (const prefix of [`project-sources/${id}/`, `career-profile-backups/${id}/`]) {
@@ -191,6 +196,16 @@ async function mcp(bucket, input, request) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (url.pathname === '/api/auth' || url.pathname.startsWith('/api/auth/')) {
+      return authEndpoint(env, request, url);
+    }
+    // 有效会话 Cookie 时，把身份覆盖为账号身份；解析失败保持原身份（认证接口会自行报存储故障）。
+    const sessionUserId = await identityFromSession(env.BUCKET, request).catch(() => null);
+    if (sessionUserId) {
+      const headers = new Headers(request.headers);
+      headers.set('oai-authenticated-user-id', 'user:' + sessionUserId);
+      request = new Request(request, { headers });
+    }
     if (request.method === 'GET' && url.pathname.startsWith('/project-assets/')) return projectAsset(url.pathname);
     if (request.method === 'GET' && url.pathname === '/') {
       return new Response(html, { headers: { ...noCache, 'content-type': 'text/html; charset=utf-8' } });
