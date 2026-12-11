@@ -6,6 +6,7 @@ import { careerProfileEndpoint } from './career-profile.mjs';
 import { projectAsset } from './project-assets.mjs';
 import { jobDiscoveryEndpoint, supportedCities } from './job-discovery.mjs';
 import { authEndpoint, identityFromSession } from './auth.mjs';
+import { resumeVersionsEndpoint } from './resume-versions.mjs';
 
 const feedKey = 'career-feed.json';
 async function identityId(userId) {
@@ -244,6 +245,13 @@ export default {
     if (url.pathname === '/api/resume-builder' || url.pathname.startsWith('/api/resume-builder/')) {
       const key = await feedKeyFor(request);
       return resumeBuilderEndpoint(env, request, url, async id => {
+        const { feed } = await readFeed(env.BUCKET, key);
+        return feed.jobs.find(job => job.id === id);
+      });
+    }
+    if (url.pathname === '/api/resume-versions' || url.pathname.startsWith('/api/resume-versions/')) {
+      const key = await feedKeyFor(request);
+      return resumeVersionsEndpoint(env, request, url, async id => {
         const { feed } = await readFeed(env.BUCKET, key);
         return feed.jobs.find(job => job.id === id);
       });

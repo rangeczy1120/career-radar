@@ -133,7 +133,7 @@ async function updateDeepSeekSettings(env, path, key) {
   return { deepseek: await deepSeekSettings(env, path), balanceAvailable: info.is_available };
 }
 
-async function readTemplates(bucket, key) {
+export async function readTemplates(bucket, key) {
   if (!bucket) throw new BuilderError('模板库暂不可用。', 503);
   const entry = await bucket.get(key);
   return { items: entry ? await entry.json() : [], etag: entry?.etag };
@@ -157,7 +157,7 @@ function attachment(bytes, title) {
   } });
 }
 
-async function templateSource(bucket, key, id) {
+export async function templateSource(bucket, key, id) {
   if (!idValid(id)) throw new BuilderError('请选择一个 Word 模板。');
   if (id === defaultTemplate.id) return { source: standardWord(), fields: defaultTemplate.fields };
   if (id === classicFinanceTemplate.id) return { source: classicFinanceWord(), fields: classicFinanceTemplate.fields };
@@ -489,7 +489,7 @@ async function deepseekDraft(key, inputs) {
   return { sections: groupResume(items, rankings), focus, omittedPoints, missing: [...remaining.values()].map(card => card.fact.title) };
 }
 
-function editedSections(items) {
+export function editedSections(items) {
   if (!Array.isArray(items) || !items.length || items.length > maxMaterials + 7 ||
       !items.every(item => validResumeItem(item) && allowedCategories.has(item.category))) {
     throw new BuilderError('请核对要导出的简历正文。');
@@ -497,7 +497,7 @@ function editedSections(items) {
   return groupResume(items);
 }
 
-function compose(sections) {
+export function compose(sections) {
   return sections.map(({ title, items }) => [
     '【' + title + '】',
     ...items.flatMap(item => [[item.title, item.role, item.period].filter(Boolean).join(' · '), ...item.bullets]),
@@ -552,7 +552,7 @@ async function draft(env, resumePath, storageKey, data, findJob) {
     ...(record.careerProfile && { profileRevision: record.profileRevision }) };
 }
 
-async function checkExportFacts(bucket, resumePath, data) {
+export async function checkExportFacts(bucket, resumePath, data) {
   if (data.directExport === true) return;
   const { record } = await readResume(bucket, resumePath);
   if (!record.careerProfile) return;
