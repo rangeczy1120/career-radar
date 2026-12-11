@@ -1,5 +1,5 @@
 import { seed } from './seed.mjs';
-import { readResume, resumeHeaders, resumeKey } from './resume.mjs';
+import { readResume, resumeHeaders, resumeKey, isUneditedStarter } from './resume.mjs';
 import { callDeepSeek, deepSeekKeyFor, scrubContacts } from './resume-builder.mjs';
 import { profileForRecord } from './career-profile-core.mjs';
 import { resumeBasics } from './resume-sync.mjs';
@@ -83,7 +83,8 @@ function buildCandidateContext(record) {
       } : null,
       facts: (item.facts || []).slice(0, 4).map(f => scrubContacts(f.text)),
     }));
-  const materials = (record.materials || []).slice(0, 12).map(m => ({
+  // 未编辑的示例素材不参与岗位匹配
+  const materials = (record.materials || []).filter(m => !isUneditedStarter(m)).slice(0, 12).map(m => ({
     category: m.category,
     title: scrubContacts(m.title),
     tags: scrubContacts(m.tags),
