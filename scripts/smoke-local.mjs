@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -153,5 +154,22 @@ assert.equal(reset.status, 200);
 assert.deepEqual(await reset.json(), { ok: true, reset: true });
 assert(![...objects.keys()].some(key => key.startsWith('private-resumes/')), 'reset must clear private objects');
 assert(objects.has('career-feed.json'), 'reset must not touch the shared public feed');
+
+// Starter material policy: fresh accounts start empty; unedited samples never feed AI.
+const freshBlank = await (await send('/api/resume', { user: 'fresh-starter-account' })).json();
+assert.equal(freshBlank.materials.length, 0, '新账号素材库应为空，不预置示例素材');
+const { isUneditedStarter } = await import(moduleUrl('resume.mjs'));
+const sampleStarter = {
+  id: 'sample-project', category: '项目经历', title: '模拟报告核验项目',
+  tags: 'AI Agent、质量验证', text: '使用合成样本核对报告引用与字段，记录异常。', result: '完成合成测试记录。',
+};
+assert.equal(isUneditedStarter(sampleStarter), true);
+assert.equal(isUneditedStarter({ ...sampleStarter, text: '用户自己的经历内容' }), false, '编辑过的示例应视为普通素材');
+const starterKey = 'private-resumes/' + createHash('sha256').update('synthetic-owner').digest('hex') + '.json';
+save(starterKey, JSON.stringify({ summary: '', summaryUpdated: null, file: null, materials: [sampleStarter], selections: {} }));
+const starterBlocked = await post('/api/resume-builder/draft', { mode: 'deepseek', template: 'standard', job: row.id, materials: ['sample-project'] });
+const starterBlockedBody = await starterBlocked.json();
+assert.equal(starterBlocked.status, 409, '仅选示例素材生成简历应被拒绝');
+assert.match(starterBlockedBody.error, /示例素材/);
 
 console.log('PASS Worker HTML, feed read/write and stale revision, user isolation, template, mocked DeepSeek, native DOCX, placeholder export guard, and reset-device route.');

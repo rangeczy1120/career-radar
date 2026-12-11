@@ -1,4 +1,4 @@
-import { readResume, resumeHeaders, resumeKey } from './resume.mjs';
+import { readResume, resumeHeaders, resumeKey, isUneditedStarter } from './resume.mjs';
 import { builtinTemplates, classicFinanceTemplate, classicFinanceWord, defaultTemplate, fillTemplate, inspectTemplate, standardWord, TemplateError, templateLimit, wordType } from './word-template.mjs';
 import { fillNativeResume, fillNativeWord, outlineNativeWord } from './native-word.mjs';
 import { splitResumePoint } from './resume-point.mjs';
@@ -517,13 +517,17 @@ async function draft(env, resumePath, storageKey, data, findJob) {
   if (!job) throw new BuilderError('找不到当前岗位，请刷新目录。', 404);
   const selected = data.materials.map(id => record.materials.find(material => material.id === id));
   if (selected.some(item => !item)) throw new BuilderError('有素材已被删除或更新，请重新打开生成器。', 409);
+  // 未编辑的示例素材仅作演示，不参与真实简历生成（已按用户内容编辑过的可正常使用）。
+  const starterOnly = selected.filter(isUneditedStarter);
+  const workable = selected.filter(item => !isUneditedStarter(item));
+  if (!workable.length) throw new BuilderError('示例素材仅作演示，不参与简历生成。请先添加你自己的经历。', 409);
   const possible = suggestionsFor(job);
   const tips = data.suggestions ?? [];
   if (!Array.isArray(tips) || tips.length > possible.length ||
       !tips.every(index => Number.isInteger(index) && index >= 0 && index < possible.length)) {
     throw new BuilderError('岗位建议已变更，请重新打开生成器。', 409);
   }
-  const ready = confirmedMaterials(record, selected);
+  const ready = confirmedMaterials(record, workable);
   const excluded = ready.filter(item => !item.projectBrief && item.approvedFacts && !item.approvedFacts.length);
   const eligible = ready.filter(item => !excluded.includes(item));
   if (!eligible.length) throw new BuilderError('请先整理项目简介，或选择已有可用内容的经历。', 409);
@@ -543,7 +547,7 @@ async function draft(env, resumePath, storageKey, data, findJob) {
   const draftedCategories = new Set(draftedItems.map(item => item.category));
   const defaults = defaultResumeBasics(record).filter(item => !draftedCategories.has(item.category));
   if (defaults.length) result.sections = groupResume([...draftedItems, ...defaults]);
-  return { ...result, fields, missing: [...result.missing, ...excluded.map(item => item.title)],
+  return { ...result, fields, missing: [...result.missing, ...excluded.map(item => item.title), ...starterOnly.map(item => item.title)],
     ...(defaults.length && { basicsRevision: resumeBasics(record).revision }),
     ...(record.careerProfile && { profileRevision: record.profileRevision }) };
 }

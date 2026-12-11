@@ -27,7 +27,12 @@ function enrichStarter(material) {
 
 export const resumeHeaders = { 'cache-control': 'private, no-store', 'x-content-type-options': 'nosniff' };
 const json = (value, status = 200) => Response.json(value, { headers: resumeHeaders, status });
-const blank = raw => ({ summary: '', summaryUpdated: null, file: null, materials: raw ? starterMaterials : starterMaterials.map(enrichStarter), selections: {} });
+// 新账号默认空白素材库，不预置示例素材；starterMaterials 仅用于兼容旧记录中的示例展示。
+const blank = () => ({ summary: '', summaryUpdated: null, file: null, materials: [], selections: {} });
+// 未编辑的示例素材：text 可能是原始文案，也可能是读取时 enrichStarter 替换后的演示详情。
+export const isUneditedStarter = material => material?.id === 'sample-project' &&
+  ['title', 'result'].every(field => starterMaterials[0][field] === material[field]) &&
+  [starterMaterials[0].text, projectDetails['sample-project']].includes(material.text);
 const bounded = (value, max) => typeof value === 'string' && value.length <= max;
 const validId = value => bounded(value, 80) && /^[a-z0-9-]+$/.test(value);
 
@@ -43,7 +48,7 @@ export async function resumeKey(request) {
 export async function readResume(bucket, key, { raw = false } = {}) {
   if (!bucket) throw new Error('简历存储未连接');
   const object = await bucket.get(key);
-  if (!object) return { record: blank(raw), revision: null };
+  if (!object) return { record: blank(), revision: null };
   const record = await object.json();
   if (!raw && !record.careerProfile) record.materials = record.materials.map(enrichStarter);
   return { record, revision: object.etag };
