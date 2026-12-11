@@ -256,4 +256,37 @@ assert.equal(upgradedAccount.iterations, 600000, '登录成功后应重哈希为
 const legacyRelogin = await post('/api/auth/login', { username: legacyNorm, password: 'legacy-password-123' });
 assert.equal(legacyRelogin.status, 200, '升级后的哈希应继续有效');
 
-console.log('PASS auth register/login/session/logout, rate limit, session expiry, two-account isolation, spoof resistance, restart persistence, hash upgrade, and 501 stubs.');
+// ===== 14. 注册限流：同 IP 窗口内超过 30 个注册被拒 =====
+const regRateKey = 'auth-rate/' + createHash('sha256').update('register|local').digest('hex');
+await env.BUCKET.put(regRateKey, JSON.stringify({
+  failures: 30, windowStart: new Date().toISOString(), lockedUntil: null,
+}));
+const regBlocked = await post('/api/auth/register', { username: 'RegBlocked_' + unique, password: 'correct-horse-12' });
+assert.equal(regBlocked.status, 429, '注册窗口内超限应 429');
+assert.equal(regBlocked.data.code, 'RATE_LIMITED');
+await env.BUCKET.delete(regRateKey);
+const regAllowed = await post('/api/auth/register', { username: 'RegAllowed_' + unique, password: 'correct-horse-12' });
+assert.equal(regAllowed.status, 201, '清除计数后注册应恢复');
+
+// ===== 15. 身份回退专项：注销/过期后不得回退到账号数据 =====
+const fallbackUser = 'Fallback_' + unique;
+const regFallback = await post('/api/auth/register', { username: fallbackUser, password: 'correct-horse-12' });
+const fallbackCookie = cookieToken(regFallback.setCookie);
+await saveMaterial(fallbackCookie, '回退检查素材');
+await post('/api/auth/logout', {}, { cookie: fallbackCookie });
+const deviceHeader = 'device:fallback-check-device';
+const afterLogoutResume = await get('/api/resume', { cookie: fallbackCookie, user: deviceHeader });
+assert.ok(!afterLogoutResume.data.materials.some(item => item.title === '回退检查素材'),
+  '注销后（旧 Cookie + 设备注入头）不得再读到账号素材');
+const expiredSessionToken = 'fallback-expired-token-' + 'z'.repeat(12);
+await env.BUCKET.put('sessions/' + createHash('sha256').update(expiredSessionToken).digest('hex'), JSON.stringify({
+  userId: 'some-other-user', createdAt: '2020-01-01T00:00:00.000Z', expiresAt: '2020-01-02T00:00:00.000Z',
+}));
+const expiredFallback = await get('/api/resume', { cookie: 'cr_session=' + expiredSessionToken, user: deviceHeader });
+assert.ok(!expiredFallback.data.materials.some(item => item.title === '回退检查素材'),
+  '过期会话不得回退到任何账号数据');
+const validSessionOverridesSpoof = await get('/api/resume', { cookie: cookieA, user: deviceHeader });
+assert.ok(validSessionOverridesSpoof.data.materials.some(item => item.title === '甲的私有素材'),
+  '有效会话应覆盖伪造注入头，读到会话账号自己的数据');
+
+console.log('PASS auth register/login/session/logout, rate limits (login + register), session expiry, two-account isolation, spoof resistance, identity fallback, restart persistence, hash upgrade, and 501 stubs.');

@@ -15,6 +15,9 @@ const defaultIterations = 600000;
 const sessionTtlMs = 7 * 24 * 60 * 60 * 1000;
 const rateWindowMs = 15 * 60 * 1000;
 const rateLimitFailures = 5;
+// 注册限流：同一来源 IP 每 60 分钟最多注册 30 个账号（防批量注册；NAT 共享出口可能共享额度）。
+const registerWindowMs = 60 * 60 * 1000;
+const registerLimitPerIp = 30;
 const encoder = new TextEncoder();
 
 export class AuthError extends Error {
@@ -174,6 +177,28 @@ async function clearRate(bucket, key) {
   await bucket.delete(key);
 }
 
+async function assertRegisterAllowed(bucket, key) {
+  const entry = await readRateEntry(bucket, key);
+  if (!entry) return;
+  const now = Date.now();
+  const inWindow = now - new Date(entry.windowStart || 0).getTime() <= registerWindowMs;
+  if (inWindow && (entry.failures || 0) >= registerLimitPerIp) {
+    throw new AuthError('注册过于频繁，请稍后再试。', 429, 'RATE_LIMITED');
+  }
+}
+
+async function recordRegisterAttempt(bucket, key) {
+  const entry = await readRateEntry(bucket, key);
+  const now = Date.now();
+  const windowStart = new Date(entry?.windowStart || 0).getTime();
+  const count = now - windowStart > registerWindowMs ? 0 : (entry?.failures || 0);
+  await bucket.put(key, JSON.stringify({
+    failures: count + 1,
+    windowStart: count ? entry.windowStart : new Date(now).toISOString(),
+    lockedUntil: null,
+  }), { httpMetadata: { contentType: 'application/json' } });
+}
+
 function publicUser(account) {
   return {
     id: account.userId,
@@ -202,6 +227,9 @@ function validateCredentials(body) {
 async function register(bucket, request, body) {
   const { username, password, email } = validateCredentials(body);
   const norm = normalizeUsername(username);
+  const ip = clientIp(request);
+  const registerKey = await digestHex('register|' + ip).then(id => 'auth-rate/' + id);
+  await assertRegisterAllowed(bucket, registerKey);
   const salt = crypto.getRandomValues(new Uint8Array(16));
   const passwordHash = await hashPassword(password, salt, defaultIterations);
   const account = {
@@ -218,6 +246,7 @@ async function register(bucket, request, body) {
     onlyIf: { etagDoesNotMatch: '*' }, httpMetadata: { contentType: 'application/json' },
   });
   if (!saved) throw new AuthError('这个用户名已被使用，请换一个。', 409, 'USERNAME_TAKEN');
+  await recordRegisterAttempt(bucket, registerKey);
   await bucket.put(accountByIdKey(account.userId), JSON.stringify({
     username: account.username, email: account.email, createdAt: account.createdAt,
   }), { onlyIf: { etagDoesNotMatch: '*' }, httpMetadata: { contentType: 'application/json' } });
