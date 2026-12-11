@@ -8,12 +8,39 @@ import { jobDiscoveryEndpoint, supportedCities } from './job-discovery.mjs';
 import { authEndpoint, identityFromSession } from './auth.mjs';
 
 const feedKey = 'career-feed.json';
+async function identityId(userId) {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(userId));
+  return [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, '0')).join('');
+}
 async function feedKeyFor(request) {
   const userId = request?.headers?.get('oai-authenticated-user-id') || '';
   if (!userId.startsWith('device:') && !userId.startsWith('user:')) return feedKey;
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(userId));
-  const id = [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, '0')).join('');
-  return 'career-feed-' + id + '.json';
+  return 'career-feed-' + await identityId(userId) + '.json';
+}
+
+export async function wipeIdentityData(bucket, userId) {
+  if (!bucket) throw new Error('岗位存储未连接');
+  const id = await identityId(userId);
+  // 设备与账号身份都清理各自的岗位目录副本；网关身份不触碰公共岗位库。
+  // 账号对象（accounts/、accounts-by-id/）与会话（sessions/）不在此清单，
+  // 保证"初始化数据"不误删账号与会话（产品决策：重置数据与删除账号分开）。
+  const ownFeed = userId.startsWith('device:') || userId.startsWith('user:');
+  const directKeys = [
+    `private-resumes/${id}.json`,
+    `resume-templates/${id}.json`,
+    `deepseek-settings/${id}.json`,
+    ...(ownFeed ? [`career-feed-${id}.json`] : []),
+  ];
+  for (const key of directKeys) await bucket.delete(key);
+  for (const prefix of [`project-sources/${id}/`, `career-profile-backups/${id}/`]) {
+    let cursor = '0';
+    while (true) {
+      const page = await bucket.list({ prefix, limit: 100, cursor });
+      for (const object of page.objects) await bucket.delete(object.key);
+      if (!page.truncated) break;
+      cursor = page.cursor;
+    }
+  }
 }
 const datePattern = /^\d{4}-\d{2}-\d{2}$/;
 const cities = supportedCities;
@@ -186,6 +213,23 @@ export default {
     if (request.method === 'GET' && url.pathname === '/api/jobs') {
       try { return json(await readRevision(env.BUCKET, await feedKeyFor(request))); }
       catch { return json({ error: '岗位存储暂不可用' }, 503); }
+    }
+    if (request.method === 'POST' && url.pathname === '/api/reset-device') {
+      if (!request.headers.get('content-type')?.startsWith('application/json')) return json({ error: 'JSON required' }, 415);
+      const userId = request.headers.get('oai-authenticated-user-id');
+      if (!userId) return json({ error: '请先登录个人网站。' }, 401);
+      if (request.headers.get('origin') !== url.origin) return json({ error: '请求必须来自本站。' }, 403);
+      const raw = await request.text();
+      if (raw.length > 4096) return json({ error: '请求内容过大。' }, 413);
+      let body = null;
+      try { body = raw ? JSON.parse(raw) : null; } catch { return json({ error: '请求 JSON 格式无效。' }, 400); }
+      if (body?.confirm !== true) return json({ error: '请确认初始化本设备全部数据。' }, 400);
+      try {
+        await wipeIdentityData(env.BUCKET, userId);
+        return json({ ok: true, reset: true });
+      } catch {
+        return json({ error: '数据初始化暂时失败，请稍后重试。' }, 503);
+      }
     }
     if (url.pathname === '/api/jobs/discover' || url.pathname === '/api/jobs/rematch' || url.pathname === '/api/jobs/remove') {
       const key = await feedKeyFor(request);

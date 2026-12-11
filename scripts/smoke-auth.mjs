@@ -289,4 +289,21 @@ const validSessionOverridesSpoof = await get('/api/resume', { cookie: cookieA, u
 assert.ok(validSessionOverridesSpoof.data.materials.some(item => item.title === '甲的私有素材'),
   '有效会话应覆盖伪造注入头，读到会话账号自己的数据');
 
-console.log('PASS auth register/login/session/logout, rate limits (login + register), session expiry, two-account isolation, spoof resistance, identity fallback, restart persistence, hash upgrade, and 501 stubs.');
+// ===== 16. 账号初始化数据（reset-device）：清数据不删账号与会话 =====
+const resetUser = 'ResetUser_' + unique;
+const regReset = await post('/api/auth/register', { username: resetUser, password: 'correct-horse-12' });
+const resetUserId = regReset.data.user.id;
+const resetCookie = cookieToken(regReset.setCookie);
+await saveMaterial(resetCookie, '重置前的素材');
+const resetCall = await post('/api/reset-device', { confirm: true }, { cookie: resetCookie });
+assert.equal(resetCall.status, 200, JSON.stringify(resetCall.data));
+const afterResetResume = await get('/api/resume', { cookie: resetCookie });
+assert.equal(afterResetResume.data.revision, 'new', '重置后账号数据应清空');
+assert.ok(!afterResetResume.data.materials.some(item => item.title === '重置前的素材'));
+const afterResetSession = await get('/api/auth/session', { cookie: resetCookie });
+assert.equal(afterResetSession.data.authenticated, true, '重置数据不得删除账号与会话');
+const resetFeedKey = 'career-feed-' + createHash('sha256').update('user:' + resetUserId).digest('hex') + '.json';
+assert.equal(await env.BUCKET.get(resetFeedKey), null, '账号岗位副本应一并清空');
+assert.ok(await env.BUCKET.get('accounts-by-id/' + resetUserId), '账号索引对象不得被删除');
+
+console.log('PASS auth register/login/session/logout, rate limits (login + register), session expiry, two-account isolation, spoof resistance, identity fallback, restart persistence, hash upgrade, account reset semantics, and 501 stubs.');
