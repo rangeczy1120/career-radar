@@ -1,5 +1,4 @@
 import { createServer } from 'node:http';
-import { createHash } from 'node:crypto';
 import { readFile, writeFile, stat } from 'node:fs/promises';
 import { resolve, join, extname, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -314,25 +313,6 @@ function readDeviceCookie(cookieHeader) {
 function deviceCookieHeader(id) {
   return `cr_device_id=${id}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Lax`;
 }
-async function wipeDeviceData(deviceId) {
-  const hash = createHash('sha256').update('device:' + deviceId).digest('hex');
-  const directKeys = [
-    `private-resumes/${hash}.json`,
-    `resume-templates/${hash}.json`,
-    `deepseek-settings/${hash}.json`,
-    `career-feed-${hash}.json`,
-  ];
-  for (const key of directKeys) await BUCKET.delete(key);
-  for (const prefix of [`project-sources/${hash}/`, `career-profile-backups/${hash}/`]) {
-    let cursor = '0';
-    while (true) {
-      const page = await BUCKET.list({ prefix, limit: 100, cursor });
-      for (const obj of page.objects) await BUCKET.delete(obj.key);
-      if (!page.truncated) break;
-      cursor = page.cursor;
-    }
-  }
-}
 
 async function serveReader(pathname, outgoing) {
   const scripts = { '/project-assets/pdf.mjs': 'build/pdf.min.mjs', '/project-assets/pdf.worker.mjs': 'build/pdf.worker.min.mjs' };
@@ -367,18 +347,18 @@ const server = createServer(async (incoming, outgoing) => {
         outgoing.writeHead(403, { 'content-type': 'application/json' }).end(JSON.stringify({ error: '请求必须来自本站' }));
         return;
       }
-      const payload = await request.json().catch(() => null);
-      if (payload?.confirm !== true) {
-        outgoing.writeHead(400, { 'content-type': 'application/json' }).end(JSON.stringify({ error: '请确认初始化本设备全部数据。' }));
+      // 数据删除委托给正式 Worker 路由，本地只负责轮换设备 Cookie。
+      const response = await worker.fetch(request, env);
+      if (!response.ok) {
+        outgoing.writeHead(response.status, { 'content-type': 'application/json' }).end(await response.text());
         return;
       }
-      await wipeDeviceData(deviceId);
       const freshId = crypto.randomUUID();
       outgoing.writeHead(200, {
         'content-type': 'application/json; charset=utf-8',
         'cache-control': 'private, no-store',
         'set-cookie': deviceCookieHeader(freshId),
-      }).end(JSON.stringify({ ok: true, reset: true }));
+      }).end(await response.text());
       return;
     }
     if ((request.method === 'GET' || request.method === 'HEAD') && (reqUrl.pathname === '/app' || reqUrl.pathname.startsWith('/app/'))) {

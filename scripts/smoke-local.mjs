@@ -39,6 +39,9 @@ const BUCKET = {
     return save(key, value);
   },
   async delete(key) { objects.delete(key); },
+  async list({ prefix }) {
+    return { truncated: false, objects: [...objects.keys()].filter(key => key.startsWith(prefix)).map(key => ({ key })) };
+  },
 };
 save('career-feed.json', JSON.stringify({ schema: 2, updated: today, note: '合成测试', jobs: [row] }));
 const env = {
@@ -124,8 +127,31 @@ try {
   const xml = strFromU8(unzipSync(new Uint8Array(await exported.arrayBuffer()))[documentName]);
   assert.match(xml, /<w:t>引用核验：<\/w:t>/);
   assert.match(xml, /<w:b w:val="1"\/>/);
+  const exportItems = () => sections.flatMap(section => section.items);
+  const placeholderExport = await post('/api/resume-builder/export', {
+    template, name: '点击填写姓名', contact: '电话：待填写 | 邮箱：待填写', target: '演示岗位',
+    items: exportItems(),
+  });
+  assert.equal(placeholderExport.status, 400);
+  assert.match((await placeholderExport.json()).error, /填写姓名/);
 } finally {
   globalThis.fetch = originalFetch;
 }
 
-console.log('PASS Worker HTML, feed read/write and stale revision, user isolation, template, mocked DeepSeek, and native DOCX.');
+// Reset-device route: production parity (delegates cookie rotation to the preview server).
+const resetBody = body => send('/api/reset-device', { method: 'POST', json: body });
+assert.equal((await resetBody({ confirm: false })).status, 400);
+assert.equal((await resetBody({})).status, 400);
+const foreignOrigin = new Headers({ origin: 'https://evil.invalid', 'content-type': 'application/json' });
+foreignOrigin.set('oai-authenticated-user-id', 'synthetic-owner');
+assert.equal((await worker.fetch(new Request(origin + '/api/reset-device', {
+  method: 'POST', headers: foreignOrigin, body: JSON.stringify({ confirm: true }),
+}), env)).status, 403);
+assert.equal((await send('/api/reset-device', { method: 'POST', json: { confirm: true }, user: null })).status, 401);
+const reset = await resetBody({ confirm: true });
+assert.equal(reset.status, 200);
+assert.deepEqual(await reset.json(), { ok: true, reset: true });
+assert(![...objects.keys()].some(key => key.startsWith('private-resumes/')), 'reset must clear private objects');
+assert(objects.has('career-feed.json'), 'reset must not touch the shared public feed');
+
+console.log('PASS Worker HTML, feed read/write and stale revision, user isolation, template, mocked DeepSeek, native DOCX, placeholder export guard, and reset-device route.');
