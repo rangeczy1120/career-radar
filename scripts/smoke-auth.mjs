@@ -224,4 +224,36 @@ try {
   rmSync(dataDir, { recursive: true, force: true });
 }
 
-console.log('PASS auth register/login/session/logout, rate limit, session expiry, two-account isolation, spoof resistance, restart persistence, and 501 stubs.');
+// ===== 13. 旧参数账号登录成功后自动重哈希升级 =====
+const legacyUser = 'Legacy_' + unique;
+const legacyNorm = legacyUser.toLowerCase();
+const legacySalt = 'AAAAAAAAAAAAAAAAAAAAAA==';
+const legacyHash = (() => {
+  const bytes = new Uint8Array(32).fill(0x5c);
+  return btoa(String.fromCharCode(...bytes));
+})();
+const legacyAccountKey = 'accounts/' + createHash('sha256').update(legacyNorm).digest('hex');
+await env.BUCKET.put(legacyAccountKey, JSON.stringify({
+  userId: 'legacy-user-id', username: legacyUser, usernameNorm: legacyNorm, email: null,
+  salt: legacySalt, passwordHash: legacyHash, iterations: 100000, createdAt: '2026-01-01T00:00:00.000Z',
+}));
+await env.BUCKET.put('accounts-by-id/legacy-user-id', JSON.stringify({ username: legacyUser, email: null, createdAt: '2026-01-01T00:00:00.000Z' }));
+// 用真实哈希重建该账号（100k 参数），登录成功后 iterations 应升级为 600000
+const saltBytes = new Uint8Array(16).fill(0x31);
+const realHash = await (async () => {
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode('legacy-password-123'), 'PBKDF2', false, ['deriveBits']);
+  return new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: saltBytes, iterations: 100000 }, key, 256));
+})();
+await env.BUCKET.put(legacyAccountKey, JSON.stringify({
+  userId: 'legacy-user-id', username: legacyUser, usernameNorm: legacyNorm, email: null,
+  salt: btoa(String.fromCharCode(...saltBytes)), passwordHash: btoa(String.fromCharCode(...realHash)),
+  iterations: 100000, createdAt: '2026-01-01T00:00:00.000Z',
+}));
+const legacyLogin = await post('/api/auth/login', { username: legacyNorm, password: 'legacy-password-123' });
+assert.equal(legacyLogin.status, 200, '旧参数账号应能登录');
+const upgradedAccount = await (await env.BUCKET.get(legacyAccountKey)).json();
+assert.equal(upgradedAccount.iterations, 600000, '登录成功后应重哈希为当前标准迭代参数');
+const legacyRelogin = await post('/api/auth/login', { username: legacyNorm, password: 'legacy-password-123' });
+assert.equal(legacyRelogin.status, 200, '升级后的哈希应继续有效');
+
+console.log('PASS auth register/login/session/logout, rate limit, session expiry, two-account isolation, spoof resistance, restart persistence, hash upgrade, and 501 stubs.');

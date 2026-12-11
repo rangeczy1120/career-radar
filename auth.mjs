@@ -8,9 +8,10 @@ const usernameMinLength = 3;
 const usernameMaxLength = 32;
 const usernamePattern = /^[A-Za-z0-9_-]+$/;
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-// PBKDF2-SHA256 迭代次数：本机实测 310k≈35ms。OWASP 推荐 600k，但 Cloudflare Workers
-// 免费计划 CPU 限制下无法承担；参数随账号记录保存，部署到更高配额后可平滑上调。
-const defaultIterations = 310000;
+// PBKDF2-SHA256 迭代次数：取 OWASP 2023 推荐值 600,000（本机实测 ≈65ms，登录延迟可接受）。
+// 生产 Cloudflare Workers 需付费计划 CPU 配额（免费计划 10ms 无法承担任何 PBKDF2）；
+// 参数随账号记录保存，旧账号登录成功后自动按新参数重哈希升级。
+const defaultIterations = 600000;
 const sessionTtlMs = 7 * 24 * 60 * 60 * 1000;
 const rateWindowMs = 15 * 60 * 1000;
 const rateLimitFailures = 5;
@@ -239,6 +240,13 @@ async function login(bucket, request, body) {
   const candidate = await hashPassword(password, salt, iterations);
   if (account && timingSafeEqual(candidate, expected)) {
     await clearRate(bucket, key);
+    // 平滑升级：旧账号用低于当前标准的迭代参数注册，登录成功后按新参数重哈希。
+    if (Number.isInteger(account.iterations) && account.iterations < defaultIterations) {
+      const upgradedHash = await hashPassword(password, salt, defaultIterations);
+      await bucket.put(await accountKey(norm), JSON.stringify({
+        ...account, passwordHash: base64(upgradedHash), iterations: defaultIterations,
+      }), { httpMetadata: { contentType: 'application/json' } });
+    }
     const token = await createSession(bucket, account.userId);
     return json({ user: publicUser(account), authenticated: true }, 200, {
       'set-cookie': sessionCookieHeader(request, token, sessionTtlMs / 1000),
