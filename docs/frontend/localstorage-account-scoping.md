@@ -21,7 +21,7 @@
 **核心思路：按当前身份作用域给键加前缀，切换账号时切换数据源，旧数据不删除。**
 
 1. 身份作用域从 `GET /api/auth/session` 获得：
-   - 已登录：`scope = 'u' + user.id 前 8 位`（如 `u3f2a9b1c`）
+   - 已登录：`scope = 'u' + user.id`（**完整用户 ID**，如 `u3f2a9b1c-4d5e-6f7a-8b9c-0d1e2f3a4b5c`；不用截断值，避免不同账号哈希碰撞）
    - 未登录（设备/游客）：`scope = 'd'`（保持现状语义）
 2. 键规则改为：`moowork-applications-<scope>-v1`、`moowork-resume-versions-<scope>-v1`、`moowork-todos-<scope>-v1`、`career-radar-saved-<scope>`。
 3. 读写统一走 `api-client.js` 里已有的封装函数，**在函数内根据当前 scope 拼接键**（建议在页面初始化时调用一次 session 接口并保存全局 `currentScope`）。
@@ -45,5 +45,5 @@
 
 ## 五、已知保留的边界（如实说明）
 
-- 换设备/浏览器后，简历版本与申请记录仍不可见（后端接口未开发，本方案只解决同浏览器隔离）。
+- **这只是本地数据隔离，不是服务端权限控制**：localStorage 只按浏览器存储，任何能操作本机浏览器的人（或恶意脚本）都能读写它；换设备/浏览器后，简历版本与申请记录仍不可见（后端接口未开发）。真正的权限控制以服务端身份（`cr_session`）为准。
 - 收藏同步到账号的正式方案待岗位收藏后端化时统一设计（见主契约 JobUserState）。
