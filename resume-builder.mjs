@@ -623,6 +623,13 @@ export async function resumeBuilderEndpoint(env, request, url, findJob) {
       if (!validText(data.name, 100) || !validText(data.contact, 300) || !validText(data.target, 220)) {
         throw new BuilderError('请检查姓名、联系方式和目标岗位。');
       }
+      const looksPlaceholder = value => /点击填写|待填写|请填写/.test(value);
+      if (!data.name.trim() || looksPlaceholder(data.name)) {
+        throw new BuilderError('请先在简历中填写姓名，再导出 Word。');
+      }
+      if (looksPlaceholder(data.contact)) {
+        throw new BuilderError('请填写联系方式（电话或邮箱），再导出 Word。');
+      }
       await checkExportFacts(bucket, resumePath, data);
       const { source, fields } = await templateSource(bucket, storageKey, data.template);
       const sections = Object.hasOwn(data, 'items') ? editedSections(data.items) : null;
