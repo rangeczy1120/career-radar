@@ -52,6 +52,7 @@ await Promise.all([
   }),
   copyFile(dest('resume-builder.mjs'), dest('dist/server/resume-builder.mjs')),
   copyFile(dest('resume-versions.mjs'), dest('dist/server/resume-versions.mjs')),
+  copyFile(dest('applications.mjs'), dest('dist/server/applications.mjs')),
   copyFile(dest('resume-point.mjs'), dest('dist/server/resume-point.mjs')),
   copyFile(dest('word-template.mjs'), dest('dist/server/word-template.mjs')),
   build({

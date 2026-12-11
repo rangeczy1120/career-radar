@@ -7,6 +7,7 @@ import { projectAsset } from './project-assets.mjs';
 import { jobDiscoveryEndpoint, supportedCities } from './job-discovery.mjs';
 import { authEndpoint, identityFromSession } from './auth.mjs';
 import { resumeVersionsEndpoint } from './resume-versions.mjs';
+import { applicationsEndpoint } from './applications.mjs';
 
 const feedKey = 'career-feed.json';
 async function identityId(userId) {
@@ -32,6 +33,7 @@ export async function wipeIdentityData(bucket, userId) {
     `resume-templates/${id}.json`,
     `deepseek-settings/${id}.json`,
     `resume-versions/${id}.json`,
+    `applications/${id}.json`,
     ...(ownFeed ? [`career-feed-${id}.json`] : []),
   ];
   for (const key of directKeys) await bucket.delete(key);
@@ -254,6 +256,13 @@ export default {
     if (url.pathname === '/api/resume-versions' || url.pathname.startsWith('/api/resume-versions/')) {
       const key = await feedKeyFor(request);
       return resumeVersionsEndpoint(env, request, url, async id => {
+        const { feed } = await readFeed(env.BUCKET, key);
+        return feed.jobs.find(job => job.id === id);
+      });
+    }
+    if (url.pathname === '/api/applications' || url.pathname.startsWith('/api/applications/')) {
+      const key = await feedKeyFor(request);
+      return applicationsEndpoint(env, request, url, async id => {
         const { feed } = await readFeed(env.BUCKET, key);
         return feed.jobs.find(job => job.id === id);
       });
