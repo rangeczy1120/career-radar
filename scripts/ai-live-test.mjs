@@ -74,10 +74,10 @@ const aiStep = async (label, fn) => {
 // ---------- 虚构求职者资料 ----------
 const candidateA = {
   username: 'live_a_' + Date.now().toString(36).slice(-5),
-  name: '陈知远', contact: 'chen@example.invalid | 13800000000',
+  name: '陈知远', contact: 'chen@example.invalid | 13800001234',
   targetCities: ['上海', '深圳', '北京'], keywords: '券商行研 基金研究 金融数据分析',
   resume: `陈知远
-13800000000 | chen@example.invalid
+13800001234 | chen@example.invalid
 教育背景
 2024.09 - 2028.06 山海大学 金融学 本科（GPA 3.8/4.0）
 实习经历
@@ -94,10 +94,10 @@ const candidateA = {
 };
 const candidateB = {
   username: 'live_b_' + Date.now().toString(36).slice(-5),
-  name: '周子昂', contact: 'zhou@example.invalid | 13900000000',
+  name: '周子昂', contact: 'zhou@example.invalid | 13900005678',
   targetCities: ['深圳', '杭州', '北京'], keywords: '软件研发 数据分析',
   resume: `周子昂
-13900000000 | zhou@example.invalid
+13900005678 | zhou@example.invalid
 教育背景
 2024.09 - 2028.06 江城理工大学 计算机科学与技术 本科
 项目经历
