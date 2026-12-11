@@ -6,6 +6,7 @@ import { careerProfileEndpoint } from './career-profile.mjs';
 import { projectAsset } from './project-assets.mjs';
 import { jobDiscoveryEndpoint, supportedCities } from './job-discovery.mjs';
 import { authEndpoint, identityFromSession } from './auth.mjs';
+import { resumeVersionsEndpoint } from './resume-versions.mjs';
 
 const feedKey = 'career-feed.json';
 async function identityId(userId) {
@@ -24,15 +25,17 @@ export async function wipeIdentityData(bucket, userId) {
   // 设备与账号身份都清理各自的岗位目录副本；网关身份不触碰公共岗位库。
   // 账号对象（accounts/、accounts-by-id/）与会话（sessions/）不在此清单，
   // 保证"初始化数据"不误删账号与会话（产品决策：重置数据与删除账号分开）。
+  // 未来账号删除功能须复用同一清单，避免遗留无法管理的私人文件（含简历版本）。
   const ownFeed = userId.startsWith('device:') || userId.startsWith('user:');
   const directKeys = [
     `private-resumes/${id}.json`,
     `resume-templates/${id}.json`,
     `deepseek-settings/${id}.json`,
+    `resume-versions/${id}.json`,
     ...(ownFeed ? [`career-feed-${id}.json`] : []),
   ];
   for (const key of directKeys) await bucket.delete(key);
-  for (const prefix of [`project-sources/${id}/`, `career-profile-backups/${id}/`]) {
+  for (const prefix of [`project-sources/${id}/`, `career-profile-backups/${id}/`, `resume-versions/${id}/`]) {
     let cursor = '0';
     while (true) {
       const page = await bucket.list({ prefix, limit: 100, cursor });
@@ -244,6 +247,13 @@ export default {
     if (url.pathname === '/api/resume-builder' || url.pathname.startsWith('/api/resume-builder/')) {
       const key = await feedKeyFor(request);
       return resumeBuilderEndpoint(env, request, url, async id => {
+        const { feed } = await readFeed(env.BUCKET, key);
+        return feed.jobs.find(job => job.id === id);
+      });
+    }
+    if (url.pathname === '/api/resume-versions' || url.pathname.startsWith('/api/resume-versions/')) {
+      const key = await feedKeyFor(request);
+      return resumeVersionsEndpoint(env, request, url, async id => {
         const { feed } = await readFeed(env.BUCKET, key);
         return feed.jobs.find(job => job.id === id);
       });
