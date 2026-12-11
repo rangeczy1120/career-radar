@@ -154,6 +154,13 @@ assert.equal(reset.status, 200);
 assert.deepEqual(await reset.json(), { ok: true, reset: true });
 assert(![...objects.keys()].some(key => key.startsWith('private-resumes/')), 'reset must clear private objects');
 assert(objects.has('career-feed.json'), 'reset must not touch the shared public feed');
+// reset 同时清理简历版本索引与版本对象（不遗留无法管理的私人文件）
+const ownerHash = createHash('sha256').update('synthetic-owner').digest('hex');
+save(`resume-versions/${ownerHash}.json`, JSON.stringify({ versions: [], recentRequestIds: [] }));
+save(`resume-versions/${ownerHash}/v-check.json`, JSON.stringify({ versionId: 'v-check' }));
+const reset2 = await resetBody({ confirm: true });
+assert.equal(reset2.status, 200);
+assert(![...objects.keys()].some(key => key.startsWith(`resume-versions/${ownerHash}`)), 'reset must clear resume versions');
 
 // Starter material policy: fresh accounts start empty; unedited samples never feed AI.
 const freshBlank = await (await send('/api/resume', { user: 'fresh-starter-account' })).json();
