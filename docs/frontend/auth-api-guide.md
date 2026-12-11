@@ -22,7 +22,7 @@ POST /api/auth/register
 { "username": "wangpr", "password": "mypassword123", "email": "wangpr@example.com" }
 ```
 
-字段规则：username 3-32 字符（字母数字、下划线、连字符，不区分大小写）；password 8-72 字符；email 可选。
+字段规则：username 3-32 字符（字母数字、下划线、连字符，不区分大小写）；password **12-128 字符**（无多因素认证，按安全要求提高最低长度）；email 可选。
 
 **成功响应（201）**
 ```json
@@ -79,13 +79,15 @@ GET /api/auth/session
 ```
 **注意**：未登录也返回 200 而不是 401——不要用状态码判断，用 `authenticated` 字段。
 
-## 5. 设备数据导入（可选功能，交互待产品确认）
+## 5. 设备数据导入（待团队确认后开放）
+
+**当前状态**：接口尚未实现，调用返回 `501 { "error": "该功能待团队确认后开放。", "code": "NOT_IMPLEMENTED" }`。安全方案（验证设备真实归属）评审通过后再联调，前端可先隐藏入口。
 
 ```json
 POST /api/auth/import-device
 { "deviceId": "<服务端在未登录响应头 X-Device-Id 中给出的值>" }
 ```
-成功：`200 { "imported": true }`；账号已有数据：`409 { "error": "账号已有数据，如需导入请先初始化账号数据。", "code": "DEVICE_IMPORT_CONFLICT" }`。
+开放后行为：成功 `200 { "imported": true }`；账号已有数据 `409 { "error": "账号已有数据，如需导入请先初始化账号数据。", "code": "DEVICE_IMPORT_CONFLICT" }`。
 
 ## 6. 异常状态速查表
 
@@ -97,6 +99,7 @@ POST /api/auth/import-device
 | 429 RATE_LIMITED | 尝试太频繁 | 禁用登录按钮 15 分钟并倒计时 |
 | 403 | Origin 不符（理论上浏览器不会遇到） | 提示刷新页面 |
 | 500/503 | 服务端故障 | 提示稍后重试，保留用户输入 |
+| 501 NOT_IMPLEMENTED | 功能待团队确认后开放（修改密码/设备导入） | 隐藏入口或提示"即将开放" |
 
 ## 7. 登录跳转逻辑（建议）
 
