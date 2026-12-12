@@ -7,7 +7,7 @@
 <title>经历库 · MOOWORK</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="shared/site.css?v=20261210f">
-<link rel="stylesheet" href="shared/workspace-v2.css?v=20261213a">
+<link rel="stylesheet" href="shared/workspace-v2.css?v=20261213b">
 <link rel="stylesheet" href="shared/layout-guard.css?v=20261210f">
 </head>
 <body class="v2 v2-exp" data-v2-page="experience">
@@ -27,22 +27,26 @@
 </header>
 
 <main id="main" class="shell v2-main">
+  <figure class="v2-page-banner" aria-hidden="true">
+    <img src="assets/home/library.jpg" alt="" loading="eager">
+    <figcaption class="v2-page-banner-cap">CAREER ARCHIVE · 职业档案摄影</figcaption>
+  </figure>
   <header class="v2-page-head">
     <div class="v2-page-head-main">
       <h1 class="v2-page-title">经历库</h1>
-      <p class="v2-page-lede">整理真实经历、事实与原始材料。只有本人确认或证据已核对的内容，才进入岗位匹配与简历生成。</p>
+      <p class="v2-page-lede">整理真实经历、事实与原始材料。用「从简历导入」自动读取已有简历；核对确认后，事实才会进入岗位匹配与 AI 简历生成。</p>
     </div>
     <div class="v2-page-actions">
       <input type="file" accept=".pdf,.docx,.pptx,.md,.txt,.json" data-material-file hidden>
       <input type="file" accept=".pdf,.docx" data-resume-import hidden>
-      <button class="v2-btn v2-btn--primary" type="button" data-action="import-resume">
+      <button class="v2-btn v2-btn--primary" type="button" data-action="import-resume" title="上传整份 PDF/DOCX 简历，自动读取姓名、教育与项目经历">
         <svg class="icon" aria-hidden="true"><use href="#i-file-text"></use></svg>从简历导入
       </button>
-      <button class="v2-btn" type="button" data-action="new">
+      <button class="v2-btn" type="button" data-action="new" title="手动录入一段项目、实习或校园经历">
         <svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg>新建经历
       </button>
-      <button class="v2-btn" type="button" data-action="upload-material">
-        <svg class="icon" aria-hidden="true"><use href="#i-upload"></use></svg>上传材料
+      <button class="v2-btn" type="button" data-action="upload-material" title="把一个项目文档挂载到选中的项目经历，作为事实证据">
+        <svg class="icon" aria-hidden="true"><use href="#i-upload"></use></svg>上传项目原件
       </button>
       <button class="v2-btn v2-btn--quiet" type="button" data-action="reset-device" style="color:#8A4439">初始化网站</button>
     </div>
@@ -116,6 +120,6 @@
 
 <script src="shared/pdf-readers.js?v=20261213a"></script>
 <script src="shared/api-client.js?v=20261213a"></script>
-<script src="shared/workspace-v2.js?v=20261213a"></script>
+<script src="shared/workspace-v2.js?v=20261213b"></script>
 </body>
 </html>

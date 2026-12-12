@@ -20,6 +20,7 @@
   --v2-faint:var(--faint);
   background:var(--cream);
   color:var(--ink);
+  overflow-x:clip;
 }
 .v2 *{box-sizing:border-box}
 .v2 .shell{width:min(1280px,calc(100% - 48px))}
@@ -34,6 +35,19 @@
 .v2 .visually-hidden{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 
 /* ---------- page header / controls ---------- */
+/* 页头横幅摄影：章节开篇的全宽编辑摄影，底部渐隐衔接奶油纸底 */
+.v2-page-banner{position:relative;width:100vw;margin-left:calc(50% - 50vw);margin-right:calc(50% - 50vw);height:176px;margin-bottom:6px;overflow:hidden;border-bottom:1px solid var(--v2-line)}
+.v2-page-banner img{width:100%;height:100%;object-fit:cover;object-position:center 58%;filter:saturate(.78) contrast(.96)}
+.v2-page-banner::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgb(242 239 230 / 10%) 0%,rgb(242 239 230 / 0%) 48%,rgb(242 239 230 / 96%) 100%)}
+.v2-page-banner-cap{position:absolute;left:max(24px,calc((100vw - 1280px) / 2));bottom:12px;z-index:1;font-family:var(--mono);font-size:9.5px;letter-spacing:.18em;text-transform:uppercase;color:rgb(31 48 41 / 55%)}
+
+@media (max-width:720px){.v2-page-banner{height:116px}}
+/* 空态新手引导：三步说明首次使用流程 */
+.v2-guide{display:grid;width:min(540px,100%);margin:16px auto 2px;border-top:1px solid var(--v2-line);text-align:left;list-style:none;padding:0}
+.v2-guide li{display:grid;grid-template-columns:52px minmax(0,1fr);gap:12px;padding:11px 2px;border-bottom:1px solid var(--v2-line);align-items:baseline}
+.v2-guide .n{font-family:var(--mono);font-size:9.5px;letter-spacing:.14em;color:var(--v2-faint)}
+.v2-guide b{display:block;font-size:13.5px;font-weight:600;color:var(--v2-ink)}
+.v2-guide div>span{display:block;margin-top:2px;font-size:12.5px;line-height:1.65;color:var(--v2-muted)}
 .v2-page-head{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:32px;align-items:end;padding:32px 0 20px;border-bottom:1px solid var(--v2-line-strong)}
 .v2-page-head-main{min-width:0}
 .v2-page-title{margin:0;font-family:var(--v2-serif);font-weight:600;font-size:clamp(34px,3.3vw,44px);line-height:1.1;letter-spacing:-.02em;color:var(--v2-deep)}

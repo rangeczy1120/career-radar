@@ -412,7 +412,12 @@
             <span class="v2-empty-mark" aria-hidden="true"></span>
             <p class="v2-empty-kicker">${hasAny ? 'EXPERIENCE · NO MATCH' : 'EXPERIENCE · 00 RECORDS'}</p>
             <strong>${hasAny ? '没有匹配的经历' : '经历库暂时为空'}</strong>
-            <p>${hasAny ? '换一个关键词或类型，或者清除筛选。' : '点击右上角「从简历导入」上传 PDF/DOCX 自动读取经历，也可以「新建经历」手动录入。'}</p>
+            <p>${hasAny ? '换一个关键词或类型，或者清除筛选。' : '经历库是你的「事实地基」：之后生成的每一份简历，都从这里引用内容。'}</p>
+            ${hasAny ? '' : `<ol class="v2-guide">
+              <li><span class="n">STEP 01</span><div><b>从简历导入</b><span>上传 PDF/DOCX，自动读取姓名、教育与项目经历（也可「新建经历」手动录入）</span></div></li>
+              <li><span class="n">STEP 02</span><div><b>核对事实</b><span>打开经历逐条核对，点「本人确认」；有原件可「上传项目原件」作为证据</span></div></li>
+              <li><span class="n">STEP 03</span><div><b>用于求职</b><span>确认后的事实才会用于岗位匹配与 AI 简历生成</span></div></li>
+            </ol>`}
           </div>
           ${hasAny ? '<div style="padding:12px 20px"><button class="v2-textbtn" type="button" data-reset-filters>清除筛选</button></div>' : ''}`;
         return;
