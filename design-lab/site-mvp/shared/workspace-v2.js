@@ -1063,7 +1063,7 @@
     if (!leadEl || !recentEl || !listEl || !detailEl) return;
 
     let JOBS = [];
-    const saved = api ? api.readSavedJobs() : new Set();
+    const saved = new Set(); // 账号作用域解析完成后填充（api.ready）
     const state = {
       mode: 'discover',
       selected: null,
@@ -1592,6 +1592,8 @@
     (async () => {
       leadEl.innerHTML = '<div class="v2-empty"><strong>正在加载真实岗位目录…</strong></div>';
       try {
+        await api.ready;
+        for (const id of api.readSavedJobs()) saved.add(id);
         const [feed, appsData] = await Promise.all([
           api.getJobs(),
           api.listApplications().catch(() => ({ applications: [] })),

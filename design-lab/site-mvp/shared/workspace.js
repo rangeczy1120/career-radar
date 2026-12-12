@@ -776,6 +776,7 @@
     (async () => {
       updateStatus('正在加载岗位、经历素材与 Word 模板…', '加载中', 'info');
       try {
+        await api.ready;
         const [feed, resume, builder] = await Promise.all([api.getJobs(), api.getResume(), api.getBuilder()]);
         state.jobs = (feed.jobs || []).slice().sort((a, b) => jobScore(b) - jobScore(a));
         state.resume = resume;
@@ -1325,6 +1326,7 @@
     });
 
     (async () => {
+      try { await api.ready; } catch {}
       try {
         backendResume = await api.getResume();
         if (pdfBtn) pdfBtn.hidden = !backendResume.file;
@@ -1368,7 +1370,6 @@
     const STATUS_LABEL = { preparing: '待投递', applied: '已投递', screening: '筛选通过', written_test: '笔试', interview: '面试', offer: 'Offer', rejected: '被拒', withdrawn: '已结束' };
     const WEEKDAYS = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
     const TONES = ['ink', 'leaf', 'sky', 'fruit'];
-    const TODO_KEY = 'moowork-todos-v1';
 
     const todayStr = api.todayIso();
     const todayDate = new Date(todayStr + 'T00:00:00');
@@ -1431,13 +1432,10 @@
     }
 
     function readTodos() {
-      try {
-        const arr = JSON.parse(localStorage.getItem(TODO_KEY) || '[]');
-        return new Set(Array.isArray(arr) ? arr : []);
-      } catch { return new Set(); }
+      return new Set(api.readTodos());
     }
     function writeTodos(set) {
-      try { localStorage.setItem(TODO_KEY, JSON.stringify([...set])); } catch {}
+      api.writeTodos([...set]);
     }
 
     function buildEventsMap() {
@@ -1893,6 +1891,7 @@
     });
 
     (async () => {
+      try { await api.ready; } catch {}
       try {
         const feed = await api.getJobs();
         jobsCache = feed.jobs || [];

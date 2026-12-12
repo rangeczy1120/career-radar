@@ -11,6 +11,55 @@
   const APPS_KEY = 'moowork-applications-v1';
   const TODOS_KEY = 'moowork-todos-v1';
 
+  /* ---------- localStorage 账号作用域隔离（docs/frontend/localstorage-account-scoping.md）
+   * 已登录：scope = u<完整用户 ID>，绝不回退读旧无前缀键；
+   * 未登录（设备/游客）：scope = d，新键不存在时回退读旧键（保留设备历史数据）。
+   * 仅为本地数据隔离，不是服务端权限控制。 */
+  let currentScope = 'd';
+  let currentUserId = '';
+  let currentUserName = '';
+
+  function scopedKey(base, legacyKey) {
+    const scoped = `${base}-${currentScope}`;
+    if (currentScope === 'd') {
+      try {
+        if (localStorage.getItem(scoped) === null && localStorage.getItem(legacyKey) !== null) return legacyKey;
+      } catch {}
+    }
+    return scoped;
+  }
+
+  function scopedGet(base, legacyKey) {
+    try { return localStorage.getItem(scopedKey(base, legacyKey)); } catch { return null; }
+  }
+  function scopedSet(base, legacyKey, value) {
+    try { localStorage.setItem(scopedKey(base, legacyKey), value); } catch {}
+  }
+  function scopedRemove(base, legacyKey) {
+    try {
+      localStorage.removeItem(scopedKey(base, legacyKey));
+      if (currentScope === 'd') localStorage.removeItem(legacyKey);
+    } catch {}
+  }
+
+  /* 页面初始化时等待该 Promise 后再读写 localStorage，避免以错误作用域加载数据。 */
+  const ready = (async () => {
+    try {
+      const session = await requestJson('/api/auth/session', {}, 8000);
+      if (session?.authenticated && session.user) {
+        // 优先使用完整用户 ID；当前后端 /api/auth/session 的 user 可能缺少 id（索引对象未存 userId，
+        // 待业务侧修复，见 PR 说明）。兜底使用唯一用户名作作用域标识，仍保证不跨账号串数据。
+        const ident = session.user.id || session.user.username;
+        if (ident) {
+          currentUserId = session.user.id || '';
+          currentUserName = session.user.username || '';
+          currentScope = 'u' + ident;
+        }
+      }
+    } catch {}
+    return currentScope;
+  })();
+
   /* 请求超时（毫秒）。DeepSeek 相关接口实测耗时较长，单独放宽。 */
   const TIMEOUTS = {
     default: 15000,
@@ -111,6 +160,7 @@
   async function resetDevice() {
     await postJson('/api/reset-device', { confirm: true });
     for (const k of [SAVED_KEY, VERSIONS_KEY, APPS_KEY, TODOS_KEY]) {
+      try { localStorage.removeItem(`${k}-${currentScope}`); } catch {}
       try { localStorage.removeItem(k); } catch {}
     }
     return { ok: true };
@@ -249,21 +299,21 @@
   const updateApplication = (id, payload) => postJson('/api/applications/' + encodeURIComponent(id), payload);
   const appendApplicationEvent = (id, payload) => postJson('/api/applications/' + encodeURIComponent(id) + '/events', payload);
 
-  /* ---------- 岗位收藏（与原站共用 career-radar-saved） ---------- */
+  /* ---------- 岗位收藏（按账号作用域隔离） ---------- */
   function readSavedJobs() {
     try {
-      const arr = JSON.parse(localStorage.getItem(SAVED_KEY) || '[]');
+      const arr = JSON.parse(scopedGet(SAVED_KEY, SAVED_KEY) || '[]');
       return new Set(Array.isArray(arr) ? arr : []);
     } catch { return new Set(); }
   }
   function writeSavedJobs(set) {
-    try { localStorage.setItem(SAVED_KEY, JSON.stringify([...set])); } catch {}
+    scopedSet(SAVED_KEY, SAVED_KEY, JSON.stringify([...set]));
   }
 
-  /* ---------- 本机简历版本快照（浏览器持久化） ---------- */
+  /* ---------- 本机简历版本快照（按账号作用域隔离） ---------- */
   function readVersions() {
     try {
-      const arr = JSON.parse(localStorage.getItem(VERSIONS_KEY) || '[]');
+      const arr = JSON.parse(scopedGet(VERSIONS_KEY, VERSIONS_KEY) || '[]');
       return Array.isArray(arr) ? arr : [];
     } catch { return []; }
   }
@@ -272,24 +322,24 @@
     const idx = list.findIndex(v => v.id === version.id);
     if (idx >= 0) list[idx] = version;
     else list.unshift(version);
-    try { localStorage.setItem(VERSIONS_KEY, JSON.stringify(list.slice(0, 50))); } catch {}
+    scopedSet(VERSIONS_KEY, VERSIONS_KEY, JSON.stringify(list.slice(0, 50)));
     return list;
   }
   function deleteVersion(id) {
     const list = readVersions().filter(v => v.id !== id);
-    try { localStorage.setItem(VERSIONS_KEY, JSON.stringify(list)); } catch {}
+    scopedSet(VERSIONS_KEY, VERSIONS_KEY, JSON.stringify(list));
     return list;
   }
 
-  /* ---------- 本机申请记录（浏览器持久化） ---------- */
+  /* ---------- 本机申请记录（按账号作用域隔离；仅旧数据展示与兼容） ---------- */
   function readApplications() {
     try {
-      const arr = JSON.parse(localStorage.getItem(APPS_KEY) || '[]');
+      const arr = JSON.parse(scopedGet(APPS_KEY, APPS_KEY) || '[]');
       return Array.isArray(arr) ? arr : [];
     } catch { return []; }
   }
   function writeApplications(list) {
-    try { localStorage.setItem(APPS_KEY, JSON.stringify(list.slice(0, 200))); } catch {}
+    scopedSet(APPS_KEY, APPS_KEY, JSON.stringify(list.slice(0, 200)));
     return list;
   }
   function upsertApplication(app) {
@@ -304,12 +354,12 @@
   }
   function readTodos() {
     try {
-      const arr = JSON.parse(localStorage.getItem(TODOS_KEY) || '[]');
+      const arr = JSON.parse(scopedGet(TODOS_KEY, TODOS_KEY) || '[]');
       return Array.isArray(arr) ? arr : [];
     } catch { return []; }
   }
   function writeTodos(list) {
-    try { localStorage.setItem(TODOS_KEY, JSON.stringify(list)); } catch {}
+    scopedSet(TODOS_KEY, TODOS_KEY, JSON.stringify(list));
   }
 
   function todayIso() {
@@ -326,6 +376,10 @@
   }
 
   window.MooworkAPI = {
+    ready, // 页面初始化时 await 后再读写 localStorage（账号作用域解析完成）
+    getScope: () => currentScope,
+    getUserId: () => currentUserId,
+    getUserName: () => currentUserName,
     getJobs, discoverJobs, rematchJobs, removeJob,
     getResume, putResumeForm, deleteResumeFile, resetDevice,
     getCareerProfile, postCareerProfile, ensureCareerProfile,
