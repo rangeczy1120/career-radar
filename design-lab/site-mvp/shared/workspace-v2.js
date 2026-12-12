@@ -1183,20 +1183,37 @@
     };
     const tabs = $$('[data-mode]');
 
+    // 通用职业场景摄影：岗位未命中具体行业时，按标题稳定取图
+    const GENERAL_PHOTOS = [
+      'assets/industry/general-office.webp', 'assets/industry/general-team.webp', 'assets/industry/general-meeting.webp',
+      'assets/industry/general-business.webp', 'assets/industry/general-workspace.webp', 'assets/industry/general-city.webp',
+    ];
     const PHOTO_POOL = [
       'assets/industry/technology.webp', 'assets/industry/finance.webp', 'assets/industry/consulting.webp',
       'assets/industry/consumer.webp', 'assets/industry/internet.webp', 'assets/industry/office.webp',
-      'assets/industry/exploration.jpg',
+      'assets/industry/exploration.jpg', 'assets/industry/general-industry.webp', 'assets/industry/general-study.webp',
+      'assets/industry/general-medical.webp', 'assets/industry/general-code.webp', ...GENERAL_PHOTOS,
     ];
+    function hashPick(str, list) {
+      let h = 0;
+      for (let i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) >>> 0;
+      return list[h % list.length];
+    }
     function pickIndustryPhoto(tracks, title) {
       const text = [...(tracks || []), title || ''].join(' ').toLowerCase();
       // 按岗位内容匹配行业摄影；同页多个岗位命中同一张图时再轮换备选（见 renderDiscovery）
-      if (/ai|agent|科技|芯片|算法|数据|研发|技术|智能/.test(text)) return { src: 'assets/industry/technology.webp', label: '行业示意摄影 · 科技，非企业实景' };
-      if (/金融|投研|证券|基金|量化|银行|资管|风控|行业研究|行研|研究/.test(text)) return { src: 'assets/industry/finance.webp', label: '行业示意摄影 · 金融，非企业实景' };
-      if (/咨询|战略|商业分析/.test(text)) return { src: 'assets/industry/consulting.webp', label: '行业示意摄影 · 咨询，非企业实景' };
-      if (/消费|品牌|零售|快消|电商/.test(text)) return { src: 'assets/industry/consumer.webp', label: '行业示意摄影 · 消费，非企业实景' };
-      if (/互联网|产品|运营|增长|社交/.test(text)) return { src: 'assets/industry/internet.webp', label: '行业示意摄影 · 互联网，非企业实景' };
-      return { src: 'assets/industry/office.webp', label: '行业示意摄影 · 职场，非企业实景' };
+      if (/ai|agent|科技|芯片|算法|数据|研发|技术|智能/.test(text)) return { src: 'assets/industry/technology.webp', label: '职业场景摄影' };
+      if (/金融|投研|证券|基金|量化|银行|资管|风控|行业研究|行研|研究/.test(text)) return { src: 'assets/industry/finance.webp', label: '职业场景摄影' };
+      if (/咨询|战略|商业分析/.test(text)) return { src: 'assets/industry/consulting.webp', label: '职业场景摄影' };
+      if (/消费|品牌|零售|快消|电商/.test(text)) return { src: 'assets/industry/consumer.webp', label: '职业场景摄影' };
+      if (/互联网|产品|运营|增长|社交/.test(text)) return { src: 'assets/industry/internet.webp', label: '职业场景摄影' };
+      if (/制造|工业|供应链|硬件|机械|能源|汽车|半导体|工厂/.test(text)) return { src: 'assets/industry/general-industry.webp', label: '职业场景摄影' };
+      if (/医疗|医药|生物|健康|医生|医院/.test(text)) return { src: 'assets/industry/general-medical.webp', label: '职业场景摄影' };
+      if (/教育|培训|校园|教师|学习/.test(text)) return { src: 'assets/industry/general-study.webp', label: '职业场景摄影' };
+      if (/开发|工程|软件|代码|编程/.test(text)) return { src: 'assets/industry/general-code.webp', label: '职业场景摄影' };
+      if (/城市|地产|建筑|公共|政府/.test(text)) return { src: 'assets/industry/general-city.webp', label: '职业场景摄影' };
+      // 未命中行业：按岗位内容稳定选用一张通用职场摄影
+      return { src: hashPick(text || 'moowork', GENERAL_PHOTOS), label: '职业场景摄影' };
     }
 
     function mapBackendJob(raw) {
