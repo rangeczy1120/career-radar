@@ -1312,7 +1312,7 @@
     function featureHtml(job) {
       return `
         <article class="v2-feature">
-          ${job.photo ? `<figure><img src="${esc(job.photo)}" alt="${esc(job.photoLabel)}"><figcaption>${esc(job.photoLabel)}</figcaption></figure>` : ''}
+          ${job.photo ? `<figure><img src="${esc(job.photo)}" alt="${esc(job.photoLabel)}"></figure>` : ''}
           <div class="v2-feature-body">
             <p class="v2-industry-label">${esc(job.direction)} · ${esc(job.industry)}</p>
             <h2>${esc(job.title)}</h2>
