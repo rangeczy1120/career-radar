@@ -11,31 +11,89 @@
   const APPS_KEY = 'moowork-applications-v1';
   const TODOS_KEY = 'moowork-todos-v1';
 
-  async function requestJson(url, options = {}) {
-    const res = await fetch(url, { cache: 'no-store', ...options });
-    let data = null;
-    try { data = await res.json(); } catch {}
-    if (!res.ok) {
-      const err = new Error(data?.error || `请求失败（HTTP ${res.status}）`);
-      err.status = res.status;
-      err.data = data;
-      throw err;
-    }
-    return data;
+  /* 请求超时（毫秒）。DeepSeek 相关接口实测耗时较长，单独放宽。 */
+  const TIMEOUTS = {
+    default: 15000,
+    discover: 60000, // POST /api/jobs/discover 实测 20-40s
+    rematch: 45000, // POST /api/jobs/rematch 实测 7-13s
+    draft: 45000, // POST /api/resume-builder/draft 实测 2-4s
+    organize: 40000, // POST /api/career-profile/organize-from-resume 实测 1-2s
+    export: 30000, // POST /api/resume-builder/export
+  };
+
+  function isTimeoutError(err) {
+    return err?.name === 'TimeoutError';
   }
 
-  function postJson(url, body) {
+  function isNetworkError(err) {
+    return err instanceof TypeError;
+  }
+
+  /* 统一转换为面向用户的中文错误；业务错误（含 status）原样透传以展示后端文案。 */
+  function toUserError(err) {
+    if (isTimeoutError(err)) {
+      const e = new Error('请求超时，请稍后重试。');
+      e.status = 0;
+      e.timeout = true;
+      return e;
+    }
+    if (isNetworkError(err)) {
+      const e = new Error('网络连接失败，请检查网络后重试。');
+      e.status = 0;
+      e.network = true;
+      return e;
+    }
+    return err;
+  }
+
+  async function requestOnce(url, options, timeout) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(new DOMException('请求超时', 'TimeoutError')), timeout);
+    try {
+      const res = await fetch(url, { cache: 'no-store', ...options, signal: ctrl.signal });
+      let data = null;
+      try { data = await res.json(); } catch {}
+      if (!res.ok) {
+        const err = new Error(data?.error || `请求失败（HTTP ${res.status}）`);
+        err.status = res.status;
+        err.data = data;
+        throw err;
+      }
+      return data;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  async function requestJson(url, options = {}, timeout = TIMEOUTS.default) {
+    try {
+      return await requestOnce(url, options, timeout);
+    } catch (err) {
+      // 仅超时与断网自动重试一次（间隔 1s）；业务错误（4xx/5xx）不重试，直接展示后端文案。
+      if (isTimeoutError(err) || isNetworkError(err)) {
+        await new Promise(resolve => setTimeout(resolve, 1000));
+        try {
+          return await requestOnce(url, options, timeout);
+        } catch (err2) {
+          throw toUserError(err2);
+        }
+      }
+      throw toUserError(err);
+    }
+  }
+
+  function postJson(url, body, timeout) {
     return requestJson(url, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(body),
-    });
+    }, timeout);
   }
 
   /* ---------- 岗位 API ---------- */
   const getJobs = () => requestJson('/api/jobs');
-  const discoverJobs = payload => postJson('/api/jobs/discover', payload || {});
-  const rematchJobs = () => postJson('/api/jobs/rematch', {});
+  const discoverJobs = payload => postJson('/api/jobs/discover', payload || {}, TIMEOUTS.discover);
+  const rematchJobs = () => postJson('/api/jobs/rematch', {}, TIMEOUTS.rematch);
   const removeJob = id => postJson('/api/jobs/remove', { id });
 
   /* ---------- 简历与素材 API ---------- */
@@ -60,7 +118,7 @@
 
   /* ---------- 经历事实库 API ---------- */
   const getCareerProfile = () => requestJson('/api/career-profile');
-  const postCareerProfile = (path, payload) => postJson('/api/career-profile' + path, payload);
+  const postCareerProfile = (path, payload, timeout) => postJson('/api/career-profile' + path, payload, timeout);
 
   async function ensureCareerProfile(includeDefaults = true) {
     let data = await getCareerProfile();
@@ -125,7 +183,7 @@
   /* ---------- AI 简历生成器 API ---------- */
   const getBuilder = () => requestJson('/api/resume-builder');
   const saveDeepSeekKey = key => postJson('/api/resume-builder/settings/deepseek', { key });
-  const draftResume = payload => postJson('/api/resume-builder/draft', payload);
+  const draftResume = payload => postJson('/api/resume-builder/draft', payload, TIMEOUTS.draft);
   async function uploadWordTemplate(file) {
     return requestJson('/api/resume-builder/upload?name=' + encodeURIComponent(file.name), {
       method: 'POST',
@@ -134,20 +192,29 @@
   }
 
   async function exportResume(payload) {
-    const res = await fetch('/api/resume-builder/export', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(payload),
-    });
-    if (!res.ok) {
-      let msg = '导出 Word 失败';
-      try { msg = (await res.json()).error || msg; } catch {}
-      throw new Error(msg);
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(new DOMException('导出超时', 'TimeoutError')), TIMEOUTS.export);
+    try {
+      const res = await fetch('/api/resume-builder/export', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(payload),
+        signal: ctrl.signal,
+      });
+      if (!res.ok) {
+        let msg = '导出 Word 失败';
+        try { msg = (await res.json()).error || msg; } catch {}
+        throw new Error(msg);
+      }
+      const blob = await res.blob();
+      const encoded = res.headers.get('content-disposition')?.match(/filename\*=UTF-8''([^;]+)/i)?.[1];
+      const filename = encoded ? decodeURIComponent(encoded) : '投递简历.docx';
+      return { blob, filename };
+    } catch (err) {
+      throw toUserError(err);
+    } finally {
+      clearTimeout(timer);
     }
-    const blob = await res.blob();
-    const encoded = res.headers.get('content-disposition')?.match(/filename\*=UTF-8''([^;]+)/i)?.[1];
-    const filename = encoded ? decodeURIComponent(encoded) : '投递简历.docx';
-    return { blob, filename };
   }
 
   /* ---------- 岗位收藏（与原站共用 career-radar-saved） ---------- */

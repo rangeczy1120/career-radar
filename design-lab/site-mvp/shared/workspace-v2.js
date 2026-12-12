@@ -79,6 +79,64 @@
       background: '背景', affiliation: '单位', period: '时间', responsibility: '职责',
       method: '方法', contribution: '贡献', outcome: '成果', skill: '技能', credential: '证书', legacy_note: '原素材',
     };
+    /* 文本相似度（字符二元组 Dice 系数），用于把「微调过的行」识别为同一条事实的修订。 */
+    function textSimilarity(a, b) {
+      const x = String(a || '').trim();
+      const y = String(b || '').trim();
+      if (!x || !y) return 0;
+      if (x === y) return 1;
+      if (x.includes(y) || y.includes(x)) return 0.9;
+      const grams = s => {
+        const map = new Map();
+        for (let i = 0; i < s.length - 1; i++) {
+          const g = s.slice(i, i + 2);
+          map.set(g, (map.get(g) || 0) + 1);
+        }
+        return map;
+      };
+      const ga = grams(x);
+      const gb = grams(y);
+      let total = 0;
+      let inter = 0;
+      for (const [g, n] of ga) {
+        total += n;
+        const m = gb.get(g);
+        if (m) inter += Math.min(n, m);
+      }
+      for (const n of gb.values()) total += n;
+      return total ? (2 * inter) / total : 0;
+    }
+
+    /* 将旧事实池与表单文本行对齐：先精确匹配，剩余行按顺序与相似度达标的旧事实配对。
+     * 返回与 lines 等长的数组，pairs[i] 为第 i 行对应的旧事实（null 表示新增行）。
+     * 未被任何行配对的旧事实由调用方视为用户主动删除。 */
+    function alignFactLines(oldPool, lines) {
+      const pairs = new Array(lines.length).fill(null);
+      const used = new Set();
+      const byText = new Map();
+      oldPool.forEach((fact, idx) => {
+        if (!byText.has(fact.text)) byText.set(fact.text, []);
+        byText.get(fact.text).push(idx);
+      });
+      lines.forEach((line, i) => {
+        const bucket = byText.get(line);
+        if (bucket && bucket.length) {
+          const idx = bucket.shift();
+          pairs[i] = oldPool[idx];
+          used.add(idx);
+        }
+      });
+      const pending = oldPool.map((fact, idx) => idx).filter(idx => !used.has(idx));
+      lines.forEach((line, i) => {
+        if (pairs[i]) return;
+        const pos = pending.findIndex(idx => textSimilarity(oldPool[idx].text, line) >= 0.35);
+        if (pos >= 0) {
+          const idx = pending.splice(pos, 1)[0];
+          pairs[i] = oldPool[idx];
+        }
+      });
+      return pairs;
+    }
 
     const state = {
       raw: null,
@@ -93,6 +151,7 @@
       previewMaterial: null,
       mobileDetail: false,
       busy: false,
+      formBaseline: null, // 编辑表单初始展示的文本行（保存时用于区分「用户删除」与「表单未展示」）
     };
 
     const typeButtons = $$('[data-type-filter]');
@@ -252,6 +311,7 @@
         summary,
         contributions: contributions.length ? contributions : ['暂无详细职责，点击「编辑」补充。'],
         outcomes: outcomes.length ? outcomes : ['暂无成果记录，点击「编辑」补充。'],
+        otherFactCount: activeFacts.filter(f => !['contribution', 'outcome', 'credential', 'background', 'legacy_note'].includes(f.kind)).length,
         facts,
         materials,
       };
@@ -466,6 +526,12 @@
       const defaultContrib = isNew ? '' : (brief.contribution || record.facts.filter(f => !['outcome', 'credential'].includes(f.kindCode)).map(f => f.text).join('\n'));
       const defaultOutcomes = isNew ? '' : (brief.outcomes || record.facts.filter(f => ['outcome', 'credential'].includes(f.kindCode)).map(f => f.text).join('\n'));
       const defaultMethods = isNew ? '' : (brief.methods || '');
+      // 记录表单初始展示的文本行：保存时只有「展示过且被用户移除」的事实才删除，
+      // 表单未展示的事实（如简介存在时的技能/证书）一律原样保留。
+      state.formBaseline = isNew ? { contrib: [], outcome: [] } : {
+        contrib: defaultContrib.split(/\r?\n/).map(s => s.trim()).filter(Boolean),
+        outcome: defaultOutcomes.split(/\r?\n/).map(s => s.trim()).filter(Boolean),
+      };
       return `
         <button class="v2-detail-back" type="button" data-back>${icon('chevron-left')}返回列表</button>
         <div class="v2-detail-head">
@@ -497,6 +563,7 @@
             <input type="checkbox" name="autoConfirm" checked>
             保存后将本次填写的事实标记为「本人确认」（可直接用于 AI 简历生成）
           </label>
+          ${!isNew && record.otherFactCount ? `<p class="v2-form-note">本经历还有 ${record.otherFactCount} 条事实（技能 / 方法 / 职责等）不在上方表单中显示，本次保存会原样保留，证据与核验状态不受影响。</p>` : ''}
           <div class="v2-form-actions">
             <button class="v2-btn v2-btn--primary" type="button" data-save-exp>保存到事实库</button>
             <button class="v2-btn" type="button" data-cancel>取消</button>
@@ -628,31 +695,55 @@
       const existing = isNew ? null : state.records.find(r => r.id === state.selected)?.rawExp;
       const id = existing?.id || crypto.randomUUID();
 
-      // 构建事实列表：保留已有事实 ID（如果文本未变则保留其核验状态），新增行生成新事实
-      const oldByText = new Map((existing?.facts || []).map(f => [f.text, f]));
+      // 构建事实列表：
+      // 1) 表单未展示的事实（简介存在时的技能/证书/职责等）一律原样保留，不被表单重建逻辑静默删除；
+      // 2) 表单行与旧事实按文本对齐：未变保留原事实；微调后更新同一 ID（证据引用保留，
+      //    核验状态由后端按内容变化重置）；只有「表单展示过却被用户移除」的事实才删除；
+      // 3) 只有真正新增的行才创建新事实。
+      const oldFacts = existing?.facts || [];
+      const baseline = state.formBaseline || { contrib: [], outcome: [] };
+      const shownTexts = new Set([...(baseline.contrib || []), ...(baseline.outcome || [])]);
+      // 贡献表单显示「非成果类事实」（无简介时含技能/方法/职责等行），成表单显示「成果/证书类事实」。
+      const contribPairs = alignFactLines(oldFacts.filter(f => !['outcome', 'credential'].includes(f.kind)), contribLines);
+      const outcomePairs = alignFactLines(oldFacts.filter(f => f.kind === 'outcome' || f.kind === 'credential'), outcomeLines);
+      const lineByOldId = new Map();
+      contribPairs.forEach((old, i) => { if (old) lineByOldId.set(old.id, { text: contribLines[i] }); });
+      outcomePairs.forEach((old, i) => { if (old) lineByOldId.set(old.id, { text: outcomeLines[i] }); });
+
       const facts = [];
-      const pushFact = (kind, text) => {
-        if (!text) return;
-        const old = oldByText.get(text);
-        if (old) {
-          facts.push({ ...old, kind: old.kind });
+      for (const fact of oldFacts) {
+        const hit = lineByOldId.get(fact.id);
+        if (hit) {
+          if (hit.text === fact.text) facts.push({ ...fact });
+          else facts.push({ ...fact, text: hit.text.slice(0, 2000) }); // 文本修改：同 ID 更新，证据保留
+        } else if (shownTexts.has(fact.text)) {
+          continue; // 表单展示过、提交时消失：用户主动删除
         } else {
-          facts.push({
-            id: crypto.randomUUID(),
-            revision: 1,
-            kind,
-            text: text.slice(0, 2000),
-            scope: 'individual',
-            provenance: 'manual',
-            evidenceIds: [],
-            verification: { status: 'pending' },
-          });
+          facts.push({ ...fact }); // 表单未展示的事实（技能/证书/职责等）：原样保留
         }
+      }
+      const pushNewFact = (kind, text) => {
+        if (!text) return;
+        facts.push({
+          id: crypto.randomUUID(),
+          revision: 1,
+          kind,
+          text: text.slice(0, 2000),
+          scope: 'individual',
+          provenance: 'manual',
+          evidenceIds: [],
+          verification: { status: 'pending' },
+        });
       };
-      contribLines.forEach(line => pushFact('contribution', line));
-      outcomeLines.forEach(line => pushFact('outcome', line));
-      if (!facts.length && summary) pushFact('background', summary);
-      if (!facts.length) pushFact('background', title);
+      contribLines.forEach((line, i) => { if (!contribPairs[i]) pushNewFact('contribution', line); });
+      outcomeLines.forEach((line, i) => { if (!outcomePairs[i]) pushNewFact('outcome', line); });
+      const hasFormFacts = facts.some(f => f.kind === 'contribution' || f.kind === 'outcome');
+      if (!hasFormFacts && summary) {
+        const bg = facts.find(f => f.kind === 'background' || f.kind === 'legacy_note');
+        if (bg && bg.text !== summary) facts[facts.indexOf(bg)] = { ...bg, text: summary.slice(0, 2000) };
+        else if (!bg) pushNewFact('background', summary);
+      }
+      if (!facts.length) pushNewFact('background', title);
 
       const experience = {
         id,
