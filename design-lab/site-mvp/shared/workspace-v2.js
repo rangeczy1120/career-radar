@@ -1183,13 +1183,20 @@
     };
     const tabs = $$('[data-mode]');
 
+    const PHOTO_POOL = [
+      'assets/industry/technology.webp', 'assets/industry/finance.webp', 'assets/industry/consulting.webp',
+      'assets/industry/consumer.webp', 'assets/industry/internet.webp', 'assets/industry/office.webp',
+      'assets/industry/exploration.jpg',
+    ];
     function pickIndustryPhoto(tracks, title) {
       const text = [...(tracks || []), title || ''].join(' ').toLowerCase();
-      if (/金融|投研|证券|基金|量化|银行|资管|风控/.test(text)) return { src: 'assets/industry/finance.webp', label: '行业示意摄影 · 金融，非企业实景' };
-      if (/咨询|战略|商业分析|行研/.test(text)) return { src: 'assets/industry/consulting.webp', label: '行业示意摄影 · 咨询，非企业实景' };
+      // 按岗位内容匹配行业摄影；同页多个岗位命中同一张图时再轮换备选（见 renderDiscovery）
+      if (/ai|agent|科技|芯片|算法|数据|研发|技术|智能/.test(text)) return { src: 'assets/industry/technology.webp', label: '行业示意摄影 · 科技，非企业实景' };
+      if (/金融|投研|证券|基金|量化|银行|资管|风控|行业研究|行研|研究/.test(text)) return { src: 'assets/industry/finance.webp', label: '行业示意摄影 · 金融，非企业实景' };
+      if (/咨询|战略|商业分析/.test(text)) return { src: 'assets/industry/consulting.webp', label: '行业示意摄影 · 咨询，非企业实景' };
       if (/消费|品牌|零售|快消|电商/.test(text)) return { src: 'assets/industry/consumer.webp', label: '行业示意摄影 · 消费，非企业实景' };
       if (/互联网|产品|运营|增长|社交/.test(text)) return { src: 'assets/industry/internet.webp', label: '行业示意摄影 · 互联网，非企业实景' };
-      return { src: 'assets/industry/technology.webp', label: '行业示意摄影 · 科技，非企业实景' };
+      return { src: 'assets/industry/office.webp', label: '行业示意摄影 · 职场，非企业实景' };
     }
 
     function mapBackendJob(raw) {
@@ -1309,10 +1316,11 @@
       }).sort((a, b) => b.score - a.score || b.verified.localeCompare(a.verified));
     }
 
-    function featureHtml(job) {
+    function featureHtml(job, photoOverride) {
+      const photoSrc = photoOverride || job.photo;
       return `
         <article class="v2-feature">
-          ${job.photo ? `<figure><img src="${esc(job.photo)}" alt="${esc(job.photoLabel)}"></figure>` : ''}
+          ${photoSrc ? `<figure><img src="${esc(photoSrc)}" alt="${esc(job.photoLabel)}"></figure>` : ''}
           <div class="v2-feature-body">
             <p class="v2-industry-label">${esc(job.direction)} · ${esc(job.industry)}</p>
             <h2>${esc(job.title)}</h2>
@@ -1355,9 +1363,20 @@
         return;
       }
       const sorted = [...JOBS].sort((a, b) => b.score - a.score || b.verified.localeCompare(a.verified));
-      const lead = sorted[0];
-      leadEl.innerHTML = featureHtml(lead);
-      const recent = sorted.filter(job => job.id !== lead.id).slice(0, 5);
+      const leads = sorted.slice(0, 2);
+      const usedPhotos = new Set();
+      const photoFor = job => {
+        let src = job.photo;
+        if (usedPhotos.has(src)) {
+          // 同一页岗位命中同一张行业图时，轮换到未使用的备选图，避免视觉重复
+          src = PHOTO_POOL.find(p => !usedPhotos.has(p)) || src;
+        }
+        usedPhotos.add(src);
+        return src;
+      };
+      leadEl.innerHTML = leads.map(job => featureHtml(job, photoFor(job))).join('');
+      const leadIds = new Set(leads.map(job => job.id));
+      const recent = sorted.filter(job => !leadIds.has(job.id)).slice(0, 5);
       recentEl.innerHTML = recent.map(recentRow).join('');
       const trackCounts = new Map();
       JOBS.forEach(job => job.tracks.forEach(t => trackCounts.set(t, (trackCounts.get(t) || 0) + 1)));

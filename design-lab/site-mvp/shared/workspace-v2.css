@@ -244,6 +244,7 @@
 .v2-discovery[hidden],.v2-search-workspace[hidden]{display:none}
 .v2-discovery-grid{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(290px,.45fr);gap:24px;align-items:start}
 .v2-feature{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,.92fr);gap:22px;min-width:0}
+.v2-feature + .v2-feature{margin-top:26px;padding-top:26px;border-top:1px solid var(--v2-line-strong)}
 .v2-feature figure{position:relative;margin:0;min-width:0}
 .v2-feature figure img{display:block;width:100%;aspect-ratio:3 / 2;object-fit:cover;border-radius:3px;filter:saturate(.82) contrast(.98)}
 .v2-feature-body{display:flex;flex-direction:column;min-width:0}
