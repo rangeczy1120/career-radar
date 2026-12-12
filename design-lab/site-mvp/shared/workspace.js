@@ -1248,34 +1248,29 @@
       }
     });
 
-    $('[data-vm-apply]')?.addEventListener('click', () => {
+    $('[data-vm-apply]')?.addEventListener('click', async () => {
       const v = allVersions.find(item => item.id === currentId);
       if (!v) return;
-      const today = api.todayIso();
-      api.upsertApplication({
-        id: 'app-' + (v.jobId || Date.now()),
-        jobId: v.jobId || '',
-        title: v.target || v.title,
-        company: v.company || '自建投递',
-        city: '待确认',
-        stage: 'applied',
-        versionId: v.id,
-        versionTitle: v.title,
-        nextAction: '等待简历筛选反馈',
-        nextDate: today,
-        updated: today,
-        events: [{ date: today, type: 'follow', title: '已记录投递', note: `绑定简历版本：${v.title}` }],
-        comms: [{ date: today, channel: '投递', text: `使用版本「${v.title}」记录投递`, status: '已记录' }],
-      });
-      if (!v.isBackendBase) {
-        v.status = 'used';
-        v.statusText = '已投递';
-        v.statusCls = 'ok';
-        v.boundApp = `${today} · ${v.target}`;
-        api.saveVersion(v);
-        reloadVersions();
+      if (v.isBackendBase) {
+        showToast('基础底稿不能直接记录投递，请先生成并保存一个岗位定制版本。');
+        return;
       }
-      showToast('已用此版本写入「申请记录」，可前往申请记录页追踪进度。');
+      try {
+        await api.createApplication({
+          jobId: v.jobId || '',
+          ...(v.jobId ? {} : { jobSnapshot: { company: v.company || '自建投递', title: v.target || v.title, cities: [], url: '' } }),
+          resumeVersionId: v.isServerVersion ? v.serverVersionId : '',
+          initialStatus: 'applied',
+          nextAction: '等待简历筛选反馈',
+          nextDate: api.todayIso(),
+          requestId: crypto.randomUUID(),
+        });
+        showToast(v.isServerVersion
+          ? '已用此（服务端）版本记录投递，前往「申请记录」可追踪进度。'
+          : '已记录投递；该版本为本机快照，未绑定到服务端版本。');
+      } catch (err) {
+        showToast(err.message || '记录投递失败，请重试。');
+      }
     });
 
     $('[data-compare-clear]')?.addEventListener('click', () => { picked.length = 0; syncDock(); });
@@ -1339,7 +1334,7 @@
   }
 
   /* =========================================================
-     05 · 申请记录（本机持久化 + 自动联动真实岗位截止日 & 简历版本）
+     05 · 申请记录（真实后端 /api/applications · 事件驱动状态）
      ========================================================= */
   function initApplications() {
     const calendar = $('[data-calendar]');
@@ -1361,9 +1356,19 @@
     const verPicker = $('[data-app-version-picker]');
     const evtAppPicker = $('[data-evt-app-picker]');
 
-    const TYPE_LABEL = { deadline: '截止', test: '笔试', interview: '面试', follow: '跟进' };
+    const TYPE_LABEL = {
+      deadline: '截止', test: '笔试', interview: '面试', follow: '跟进',
+      screening_passed: '筛选通过', offer: 'Offer', rejected: '被拒',
+      submitted: '已投递', withdrawn: '主动结束', version_bound: '版本绑定', retract_event: '撤回',
+    };
+    // 后端事件类型 → 日历视觉分类（复用现有四类样式）
+    const EVENT_TONE = { written_test: 'test', interview: 'interview', offer: 'offer', deadline: 'deadline', submitted: 'follow', screening_passed: 'follow', rejected: 'follow', withdrawn: 'follow' };
+    // 前端表单类型 → 后端事件类型（deadline/follow 不产生状态事件，写为待办更新）
+    const FORM_EVENT_TYPE = { interview: 'interview', test: 'written_test', screening_passed: 'screening_passed', offer: 'offer', rejected: 'rejected' };
+    const STATUS_LABEL = { preparing: '待投递', applied: '已投递', screening: '筛选通过', written_test: '笔试', interview: '面试', offer: 'Offer', rejected: '被拒', withdrawn: '已结束' };
     const WEEKDAYS = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
     const TONES = ['ink', 'leaf', 'sky', 'fruit'];
+    const TODO_KEY = 'moowork-todos-v1';
 
     const todayStr = api.todayIso();
     const todayDate = new Date(todayStr + 'T00:00:00');
@@ -1371,10 +1376,69 @@
     let calMonth = todayDate.getMonth();
     let selectedKey = null;
     let jobsCache = [];
+    let apps = [];
+    let appsRevision = null;
+    let appDetails = new Map();
+    let serverVersions = [];
+    let busy = false;
 
     const pad = v => String(v).padStart(2, '0');
     const keyOf = (y, m, d) => `${y}-${pad(m + 1)}-${pad(d)}`;
     const weekdayOf = date => WEEKDAYS[(date.getDay() + 6) % 7];
+
+    const appTitle = a => a.jobSnapshot?.title || '未命名岗位';
+    const appCompany = a => a.jobSnapshot?.company || '自建投递';
+    const appCity = a => (a.jobSnapshot?.cities || []).join(' / ');
+    const appUrl = a => a.jobSnapshot?.url || '';
+    const appVersionTitle = a => a.versionSnapshot?.name || a.versionSnapshot?.target || '未绑定版本';
+    const isEnded = a => Boolean(a.archived) || a.status === 'rejected' || a.status === 'withdrawn';
+    const stageOf = a => {
+      if (a.status === 'rejected' || a.status === 'withdrawn') return 'ended';
+      if (a.status === 'written_test') return 'test';
+      return a.status;
+    };
+    const detailOf = a => appDetails.get(a.applicationId) || {};
+    const eventsOf = a => (detailOf(a).events || []).filter(ev => ev.type !== 'retract_event' && ev.type !== 'version_bound');
+    const fmtEventDate = iso => {
+      const d = new Date(iso);
+      if (Number.isNaN(d.getTime())) return '';
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    };
+    const fmtEventTime = iso => {
+      const d = new Date(iso);
+      if (Number.isNaN(d.getTime())) return '';
+      return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    };
+
+    async function loadApps() {
+      try {
+        const data = await api.listApplications();
+        apps = data.applications || [];
+        appsRevision = data.revision;
+        appDetails = new Map();
+        await Promise.all(apps.map(async a => {
+          try {
+            const d = await api.getApplication(a.applicationId);
+            if (d.application) appDetails.set(a.applicationId, { ...d.application, revision: d.revision });
+          } catch {}
+        }));
+      } catch (err) {
+        apps = [];
+        appsRevision = null;
+        appDetails = new Map();
+        showToast('申请记录加载失败：' + (err.message || '请稍后重试'));
+      }
+    }
+
+    function readTodos() {
+      try {
+        const arr = JSON.parse(localStorage.getItem(TODO_KEY) || '[]');
+        return new Set(Array.isArray(arr) ? arr : []);
+      } catch { return new Set(); }
+    }
+    function writeTodos(set) {
+      try { localStorage.setItem(TODO_KEY, JSON.stringify([...set])); } catch {}
+    }
 
     function buildEventsMap() {
       const map = {};
@@ -1383,13 +1447,23 @@
         if (!map[dateKey]) map[dateKey] = [];
         map[dateKey].push(evt);
       };
-      for (const app of api.readApplications()) {
-        for (const ev of (app.events || [])) {
-          push(ev.date, {
-            type: ev.type || 'follow',
-            title: `${app.title} · ${ev.title}`,
-            time: ev.note || '全天',
-            app: app.company || app.title,
+      for (const a of apps) {
+        for (const ev of eventsOf(a)) {
+          const dateKey = fmtEventDate(ev.occurredAt);
+          if (!dateKey) continue;
+          push(dateKey, {
+            type: EVENT_TONE[ev.type] || 'follow',
+            title: `${appTitle(a)} · ${TYPE_LABEL[ev.type] || '事件'}`,
+            time: ev.occurredAt ? fmtEventTime(ev.occurredAt) + (ev.note ? ' · ' + ev.note : '') : (ev.note || '全天'),
+            app: appCompany(a),
+          });
+        }
+        if (a.nextDate) {
+          push(a.nextDate, {
+            type: 'deadline',
+            title: `${appTitle(a)} · 下一步：${a.nextAction || '待跟进'}`,
+            time: '待办提醒',
+            app: appCompany(a),
           });
         }
       }
@@ -1407,8 +1481,7 @@
     }
 
     function renderStats(eventsMap) {
-      const apps = api.readApplications();
-      const active = apps.filter(a => a.stage !== 'ended').length;
+      const active = apps.filter(a => !isEnded(a)).length;
       const monthPrefix = `${calYear}-${pad(calMonth + 1)}-`;
       let monthEvents = 0;
       for (const [k, list] of Object.entries(eventsMap)) {
@@ -1487,13 +1560,13 @@
           : '<p class="agenda-empty">暂无近期截止或面试节点。</p>';
       }
 
-      const doneIds = new Set(api.readTodos());
-      const activeApps = api.readApplications().filter(a => a.stage !== 'ended');
+      const doneIds = readTodos();
+      const activeApps = apps.filter(a => !isEnded(a) && a.nextDate);
       const items = activeApps.slice(0, 5).map(a => ({
-        id: 'todo-' + a.id,
+        id: 'todo-' + a.applicationId,
         title: a.nextAction || '跟进申请进度',
-        sub: `${a.company} · ${a.title} · ${a.nextDate || a.updated}`,
-        chip: a.stage === 'interview' ? ['面试中', 'warn'] : a.stage === 'test' ? ['笔试', 'info'] : ['跟进', ''],
+        sub: `${appCompany(a)} · ${appTitle(a)} · ${a.nextDate || ''}`,
+        chip: a.status === 'interview' ? ['面试中', 'warn'] : a.status === 'written_test' ? ['笔试', 'info'] : a.status === 'offer' ? ['Offer', 'ok'] : ['跟进', ''],
       }));
       if (todoListEl) {
         todoListEl.innerHTML = items.length
@@ -1513,8 +1586,8 @@
       const steps = stage === 'ended'
         ? [['投递', 'done'], ['推进', 'done'], ['已结束', 'done']]
         : [
-            ['投递', stage === 'applied' ? 'current' : 'done'],
-            ['筛选/笔试', stage === 'test' ? 'current' : ['interview', 'offer'].includes(stage) ? 'done' : ''],
+            ['投递', ['applied', 'screening', 'test', 'interview', 'offer'].includes(stage) ? (stage === 'applied' ? 'current' : 'done') : stage === 'preparing' ? 'current' : ''],
+            ['筛选/笔试', (stage === 'screening' || stage === 'test') ? 'current' : ['interview', 'offer'].includes(stage) ? 'done' : ''],
             ['面试', stage === 'interview' ? 'current' : stage === 'offer' ? 'done' : ''],
             ['结果', stage === 'offer' ? 'current' : ''],
           ];
@@ -1522,40 +1595,46 @@
     }
 
     function renderArchive() {
-      const apps = api.readApplications();
-      if (archiveSummaryEl) archiveSummaryEl.textContent = `Archive · ${apps.length} 条真实申请记录 · 点击行展开事件时间线`;
+      if (archiveSummaryEl) archiveSummaryEl.textContent = `Archive · ${apps.length} 条真实申请记录 · 事件驱动状态 · 点击行展开事件时间线`;
+      const localLegacy = api.readApplications();
+      const legacyNote = localLegacy.length
+        ? `<div class="ws-empty" style="padding:18px;margin-bottom:12px">本机还有 ${localLegacy.length} 条旧版申请记录（localStorage），未自动迁移到账号。如需要请手动重新录入，旧数据不会删除。</div>`
+        : '';
       if (!apps.length) {
-        archiveListEl.innerHTML = '<div class="ws-empty" style="padding:24px">还没有申请记录。点击上方「新增申请」，或到 <a href="jobs.html" style="text-decoration:underline">岗位探索</a> 点击任意岗位的「记录申请」。</div>';
+        archiveListEl.innerHTML = legacyNote + '<div class="ws-empty" style="padding:24px">还没有申请记录。点击上方「新增申请」，或到 <a href="jobs.html" style="text-decoration:underline">岗位探索</a> 点击任意岗位的「记录申请」。</div>';
         return;
       }
-      archiveListEl.innerHTML = apps.map((app, i) => `
-        <div class="archive-row" data-app-id="${esc(app.id)}">
+      archiveListEl.innerHTML = legacyNote + apps.map((app, i) => `
+        <div class="archive-row" data-app-id="${esc(app.applicationId)}">
           <button class="archive-toggle" type="button" aria-expanded="false">
-            <span class="company-mark" data-tone="${TONES[i % TONES.length]}">${esc((app.company || '申').slice(0, 1))}</span>
+            <span class="company-mark" data-tone="${TONES[i % TONES.length]}">${esc((appCompany(app) || '申').slice(0, 1))}</span>
             <span class="archive-role">
-              <strong>${esc(app.title)}</strong>
-              <span>${esc(app.company)} · ${esc(app.city || '—')} · ${esc(app.versionTitle || '未绑定版本')}</span>
-              ${stageTrackHtml(app.stage)}
+              <strong>${esc(appTitle(app))}</strong>
+              <span>${esc(appCompany(app))} · ${esc(appCity(app) || '—')} · ${esc(appVersionTitle(app))}</span>
+              ${stageTrackHtml(stageOf(app))}
             </span>
-            <span class="archive-next"><b>${esc(app.nextAction || '待跟进')}</b><span>${esc(app.nextDate || app.updated || '')}</span></span>
-            <span class="archive-ver"><b>${esc(app.versionTitle || '未绑定')}</b>更新 ${esc((app.updated || '').slice(5))}</span>
+            <span class="archive-next"><b>${esc(app.nextAction || '待跟进')}</b><span>${esc(app.nextDate || fmtEventDate(app.updatedAt) || '')}</span></span>
+            <span class="archive-ver"><b>${esc(appVersionTitle(app))}</b>更新 ${esc(fmtEventDate(app.updatedAt).slice(5))}</span>
             <span class="archive-caret">›</span>
           </button>
           <div class="archive-expand">
             <div class="archive-col">
-              <h4>事件时间线</h4>
+              <h4>事件时间线 <small style="color:var(--muted);font-weight:400">${esc(STATUS_LABEL[app.status] || app.status)}${app.hasOffer ? ' · 历史 Offer' : ''}</small></h4>
               <div class="timeline">
-                ${(app.events || []).map(ev => `<div class="timeline-item"><time>${esc((ev.date || '').slice(5))}</time><b>${esc(ev.title)}</b><span>${esc(TYPE_LABEL[ev.type] || '记录')} · ${esc(ev.note || '')}</span></div>`).join('')}
+                ${eventsOf(app).length
+                  ? eventsOf(app).map(ev => `<div class="timeline-item"><time>${esc(fmtEventDate(ev.occurredAt).slice(5))}</time><b>${esc(TYPE_LABEL[ev.type] || ev.type)}</b><span>${esc(ev.note || '')}</span></div>`).join('')
+                  : '<div class="timeline-item"><time>—</time><b>暂无事件</b><span>创建后尚未记录投递/笔试/面试等事件</span></div>'}
               </div>
             </div>
             <div class="archive-col">
               <h4>操作与记录</h4>
               <div class="comm-list">
-                ${(app.comms || []).map(c => `<div class="comm"><b>${esc((c.date || '').slice(5))}</b><span>${esc(c.channel)} · ${esc(c.text)}</span><span class="chip">${esc(c.status || '已记录')}</span></div>`).join('')}
+                <div class="comm"><b>${esc(fmtEventDate(app.createdAt).slice(5))}</b><span>创建申请 · ${esc(app.note || '无备注')}</span><span class="chip">${esc(STATUS_LABEL[app.status] || app.status)}</span></div>
+                ${detailOf(app).nextAction ? `<div class="comm"><b>${esc((app.nextDate || '').slice(5) || '—')}</b><span>下一步 · ${esc(detailOf(app).nextAction)}</span><span class="chip">待办</span></div>` : ''}
               </div>
               <div class="archive-more">
-                <button class="mini-btn primary" type="button" data-add-evt-for="${esc(app.id)}">记录事件</button>
-                ${app.stage !== 'ended' ? `<button class="mini-btn" type="button" data-end-app="${esc(app.id)}">结束申请</button>` : ''}
+                <button class="mini-btn primary" type="button" data-add-evt-for="${esc(app.applicationId)}">记录事件</button>
+                ${!isEnded(app) ? `<button class="mini-btn" type="button" data-end-app="${esc(app.applicationId)}">结束申请</button>` : `<button class="mini-btn" type="button" data-reopen-app="${esc(app.applicationId)}">取消归档</button>`}
                 ${app.jobId ? `<a class="mini-btn" href="jobs.html?job=${encodeURIComponent(app.jobId)}">查看原岗位</a>` : ''}
               </div>
             </div>
@@ -1578,24 +1657,30 @@
           jobsCache.map(j => `<option value="${esc(j.id)}">${esc(j.company)} · ${esc(j.title)}</option>`).join('');
       }
       if (verPicker) {
-        const vers = api.readVersions();
         verPicker.innerHTML = '<option value="">未绑定版本</option>' +
-          vers.map(v => `<option value="${esc(v.id)}">${esc(v.title)}</option>`).join('');
+          serverVersions.map(v => `<option value="${esc(v.versionId)}">${esc([v.jobTitle || v.target, v.templateName].filter(Boolean).join(' · '))}</option>`).join('');
       }
       if (evtAppPicker) {
-        const apps = api.readApplications();
         evtAppPicker.innerHTML = apps.length
-          ? apps.map(a => `<option value="${esc(a.id)}">${esc(a.company)} · ${esc(a.title)}</option>`).join('')
+          ? apps.map(a => `<option value="${esc(a.applicationId)}">${esc(appCompany(a))} · ${esc(appTitle(a))}</option>`).join('')
           : '<option value="">请先新增申请</option>';
       }
+    }
+
+    async function refresh() {
+      await loadApps();
+      renderAll();
     }
 
     jobPicker?.addEventListener('change', () => {
       const job = jobsCache.find(j => j.id === jobPicker.value);
       if (!job) return;
-      $('[data-app-company]').value = job.company || '';
-      $('[data-app-title]').value = job.title || '';
-      $('[data-app-city]').value = (job.cities || []).join('/');
+      const companyEl = $('[data-app-company]');
+      const titleEl = $('[data-app-title]');
+      const cityEl = $('[data-app-city]');
+      if (companyEl) companyEl.value = job.company || '';
+      if (titleEl) titleEl.value = job.title || '';
+      if (cityEl) cityEl.value = (job.cities || []).join('/');
     });
 
     calendar.addEventListener('click', event => {
@@ -1611,14 +1696,14 @@
     todoListEl?.addEventListener('change', event => {
       const box = event.target.closest('[data-todo-id]');
       if (!box) return;
-      const done = new Set(api.readTodos());
+      const done = readTodos();
       if (box.checked) done.add(box.dataset.todoId);
       else done.delete(box.dataset.todoId);
-      api.writeTodos([...done]);
+      writeTodos(done);
       renderSidePanels(buildEventsMap());
     });
 
-    document.addEventListener('click', event => {
+    document.addEventListener('click', async event => {
       if (event.target.closest('[data-cal-prev]')) {
         if (calMonth === 0) { calMonth = 11; calYear -= 1; } else calMonth -= 1;
         renderAll();
@@ -1637,7 +1722,7 @@
       }
       if (event.target.closest('[data-action="open-new-event"]')) {
         populatePickers();
-        if (!api.readApplications().length) {
+        if (!apps.length) {
           showToast('请先新增至少一条申请记录。');
           return;
         }
@@ -1653,58 +1738,80 @@
         return;
       }
       if (event.target.closest('[data-action="save-new-app"]')) {
+        if (busy) return;
         const company = $('[data-app-company]')?.value.trim();
         const title = $('[data-app-title]')?.value.trim();
-        if (!company || !title) { showToast('请填写公司名称与岗位名称。'); return; }
-        const city = $('[data-app-city]')?.value.trim() || '待确认';
         const jobId = jobPicker?.value || '';
+        if (!jobId && (!company || !title)) { showToast('请选择岗位或填写公司名称与岗位名称。'); return; }
+        const city = $('[data-app-city]')?.value.trim() || '';
         const verId = verPicker?.value || '';
-        const verObj = api.readVersions().find(v => v.id === verId);
-        api.upsertApplication({
-          id: 'app-' + (jobId || Date.now()),
-          jobId,
-          company,
-          title,
-          city,
-          stage: 'applied',
-          versionId: verId,
-          versionTitle: verObj?.title || '未绑定版本',
-          nextAction: '跟进简历筛选状态',
-          nextDate: todayStr,
-          updated: todayStr,
-          events: [{ date: todayStr, type: 'follow', title: '已投递', note: verObj ? `绑定 ${verObj.title}` : '手动记录' }],
-          comms: [{ date: todayStr, channel: '投递', text: `新增申请：${company} · ${title}`, status: '已记录' }],
-        });
-        if (appPanel) appPanel.hidden = true;
-        $('[data-app-company]').value = '';
-        $('[data-app-title]').value = '';
-        renderAll();
-        showToast('已保存申请记录！');
+        busy = true;
+        try {
+          await api.createApplication({
+            jobId,
+            ...(jobId ? {} : { jobSnapshot: { company, title, cities: city ? [city] : [], url: '' } }),
+            resumeVersionId: verId,
+            initialStatus: 'applied',
+            nextAction: '跟进简历筛选状态',
+            nextDate: todayStr,
+            requestId: crypto.randomUUID(),
+          });
+          if (appPanel) appPanel.hidden = true;
+          $('[data-app-company]').value = '';
+          $('[data-app-title]').value = '';
+          await refresh();
+          showToast('已保存申请记录（服务端）。');
+        } catch (err) {
+          showToast(err.message || '保存申请失败，请重试。');
+        } finally {
+          busy = false;
+        }
         return;
       }
       if (event.target.closest('[data-action="save-new-event"]')) {
+        if (busy) return;
         const appId = evtAppPicker?.value;
-        const type = $('[data-evt-type]')?.value || 'follow';
+        const formType = $('[data-evt-type]')?.value || 'follow';
         const date = $('[data-evt-date]')?.value || todayStr;
         const title = $('[data-evt-title]')?.value.trim();
         const note = $('[data-evt-note]')?.value.trim() || '';
         if (!appId || !title) { showToast('请选择申请并填写事项标题。'); return; }
-        const list = api.readApplications();
-        const target = list.find(a => a.id === appId);
-        if (!target) return;
-        target.events = [...(target.events || []), { date, type, title, note }];
-        target.comms = [...(target.comms || []), { date, channel: TYPE_LABEL[type] || '记录', text: `${title}${note ? ' · ' + note : ''}`, status: '已记录' }];
-        target.nextAction = title;
-        target.nextDate = date;
-        target.updated = todayStr;
-        if (type === 'interview') target.stage = 'interview';
-        else if (type === 'test' && target.stage === 'applied') target.stage = 'test';
-        api.writeApplications(list);
-        if (evtPanel) evtPanel.hidden = true;
-        $('[data-evt-title]').value = '';
-        $('[data-evt-note]').value = '';
-        renderAll();
-        showToast('已记录该事件并同步到日历！');
+        const detail = appDetails.get(appId);
+        if (!detail) { showToast('正在读取该申请详情，请稍后重试。'); return; }
+        busy = true;
+        try {
+          const backendType = FORM_EVENT_TYPE[formType];
+          if (backendType) {
+            const timeMatch = note.match(/(\d{1,2}):(\d{2})/);
+            const hh = timeMatch ? pad(timeMatch[1]) : '09';
+            const mm = timeMatch ? timeMatch[2] : '00';
+            await api.appendApplicationEvent(appId, {
+              expectedRevision: detail.revision,
+              type: backendType,
+              occurredAt: new Date(`${date}T${hh}:${mm}:00`).toISOString(),
+              note: `${title}${note ? ' · ' + note : ''}`.slice(0, 500),
+              requestId: crypto.randomUUID(),
+            });
+          } else {
+            // 截止/跟进：不编造状态事件，写为下一步待办（服务端真实字段）
+            await api.updateApplication(appId, {
+              expectedRevision: detail.revision,
+              nextAction: title.slice(0, 240),
+              nextDate: date,
+              requestId: crypto.randomUUID(),
+            });
+          }
+          if (evtPanel) evtPanel.hidden = true;
+          $('[data-evt-title]').value = '';
+          $('[data-evt-note]').value = '';
+          await refresh();
+          showToast(backendType ? '已记录该事件并同步到日历！' : '已保存为该申请的下一步待办。');
+        } catch (err) {
+          showToast(err.status === 409 ? '该申请已被更新，请刷新页面后重试。' : (err.message || '记录事件失败。'));
+          if (err.status === 409) await refresh();
+        } finally {
+          busy = false;
+        }
         return;
       }
       const addEvtFor = event.target.closest('[data-add-evt-for]');
@@ -1720,16 +1827,54 @@
       }
       const endBtn = event.target.closest('[data-end-app]');
       if (endBtn) {
-        const list = api.readApplications();
-        const target = list.find(a => a.id === endBtn.dataset.endApp);
-        if (!target || !confirm(`确定将「${target.company} · ${target.title}」标记为已结束归档？`)) return;
-        target.stage = 'ended';
-        target.nextAction = '已归档';
-        target.updated = todayStr;
-        target.events = [...(target.events || []), { date: todayStr, type: 'follow', title: '结束申请', note: '归档保留历史' }];
-        api.writeApplications(list);
-        renderAll();
-        showToast('该申请已归档。');
+        if (busy) return;
+        const target = apps.find(a => a.applicationId === endBtn.dataset.endApp);
+        const detail = target ? appDetails.get(target.applicationId) : null;
+        if (!target || !detail || !confirm(`确定将「${appCompany(target)} · ${appTitle(target)}」标记为已结束并归档？`)) return;
+        busy = true;
+        try {
+          await api.appendApplicationEvent(target.applicationId, {
+            expectedRevision: detail.revision,
+            type: 'withdrawn',
+            note: '主动结束申请，归档保留历史',
+            requestId: crypto.randomUUID(),
+          });
+          const fresh = await api.getApplication(target.applicationId);
+          await api.updateApplication(target.applicationId, {
+            expectedRevision: fresh.revision,
+            archived: true,
+            requestId: crypto.randomUUID(),
+          });
+          await refresh();
+          showToast('该申请已归档（可随时取消归档）。');
+        } catch (err) {
+          showToast(err.status === 409 ? '该申请已被更新，请刷新页面后重试。' : (err.message || '归档失败。'));
+          if (err.status === 409) await refresh();
+        } finally {
+          busy = false;
+        }
+        return;
+      }
+      const reopenBtn = event.target.closest('[data-reopen-app]');
+      if (reopenBtn) {
+        if (busy) return;
+        const target = apps.find(a => a.applicationId === reopenBtn.dataset.reopenApp);
+        const detail = target ? appDetails.get(target.applicationId) : null;
+        if (!target || !detail) return;
+        busy = true;
+        try {
+          await api.updateApplication(target.applicationId, {
+            expectedRevision: detail.revision,
+            archived: false,
+            requestId: crypto.randomUUID(),
+          });
+          await refresh();
+          showToast('已取消归档。');
+        } catch (err) {
+          showToast(err.message || '操作失败。');
+        } finally {
+          busy = false;
+        }
         return;
       }
       const toggle = event.target.closest('.archive-toggle');
@@ -1752,6 +1897,11 @@
         const feed = await api.getJobs();
         jobsCache = feed.jobs || [];
       } catch {}
+      try {
+        const vers = await api.listResumeVersions();
+        serverVersions = vers.versions || [];
+      } catch {}
+      await loadApps();
       renderAll();
     })();
   }

@@ -29,7 +29,7 @@
 <main id="main" class="shell">
   <div class="ws-ribbon">
     <span class="crumb">MOOWORK <i>/</i> 工作台 <i>/</i> <b>申请记录</b></span>
-    <span class="privacy">本机持久化记录 · 已联动岗位探索截止日与简历版本</span>
+    <span class="privacy">真实申请记录（/api/applications）· 已联动岗位截止日与简历版本</span>
   </div>
 
   <header class="ws-head">
@@ -82,8 +82,11 @@
         <select class="select" style="width:100%;margin-top:4px" data-evt-type>
           <option value="interview">面试</option>
           <option value="test">笔试</option>
-          <option value="deadline">截止</option>
-          <option value="follow">跟进</option>
+          <option value="screening_passed">筛选通过</option>
+          <option value="offer">Offer</option>
+          <option value="rejected">被拒</option>
+          <option value="deadline">截止（待办）</option>
+          <option value="follow">跟进（待办）</option>
         </select>
       </label>
       <label style="flex:0 1 140px;font-size:12px">日期

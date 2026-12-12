@@ -1072,6 +1072,7 @@
       direction: 'all',
       source: 'all',
       mobileDetail: false,
+      applications: [], // 服务端申请记录缓存（用于「已记录申请」判断）
       busy: false,
     };
     const tabs = $$('[data-mode]');
@@ -1285,7 +1286,7 @@
         detailEl.innerHTML = `<div class="v2-job-detail"><div class="v2-empty"><strong>没有匹配的岗位</strong>调整关键词或来源条件后重新浏览，或点击右上角「AI 全网搜岗」。</div></div>`;
         return;
       }
-      const existingApps = api.readApplications();
+      const existingApps = state.applications || [];
       const alreadyApplied = existingApps.some(a => a.jobId === job.id);
 
       const matchRows = [
@@ -1483,31 +1484,33 @@
       }
     }
 
-    function handleRecordApplication(jobId) {
+    async function handleRecordApplication(jobId) {
       const job = JOBS.find(j => j.id === jobId);
       if (!job) return;
+      if (state.busy) return;
+      state.busy = true;
       const today = api.todayIso();
-      api.upsertApplication({
-        id: 'app-' + job.id,
-        jobId: job.id,
-        title: job.title,
-        company: job.company,
-        city: job.city,
-        stage: 'applied',
-        versionTitle: '待绑定版本',
-        nextAction: job.deadline && job.deadline !== '待确认' ? `关注投递截止（${job.deadline}）` : '跟进简历筛选进度',
-        nextDate: job.deadline && /^\d{4}-\d{2}-\d{2}$/.test(job.deadline) ? job.deadline : today,
-        updated: today,
-        events: [
-          { date: today, type: 'follow', title: '已记录投递', note: `来自岗位探索 · ${job.company}` },
-          ...(job.deadline && /^\d{4}-\d{2}-\d{2}$/.test(job.deadline)
-            ? [{ date: job.deadline, type: 'deadline', title: `${job.title} · 投递截止`, note: '岗位来源截止日' }]
-            : []),
-        ],
-        comms: [{ date: today, channel: '记录', text: `已从岗位探索加入申请档案（来源：${job.raw.source || '公开招聘'}）`, status: '已记录' }],
-      });
-      renderJobDetail();
-      showToast('已写入「申请记录」（保存在本机浏览器），可前往申请记录页追踪进度。');
+      const deadline = job.deadline && /^\d{4}-\d{2}-\d{2}$/.test(job.deadline) ? job.deadline : today;
+      try {
+        await api.createApplication({
+          jobId: job.id,
+          resumeVersionId: '',
+          initialStatus: 'applied',
+          nextAction: job.deadline && job.deadline !== '待确认' ? `关注投递截止（${job.deadline}）` : '跟进简历筛选进度',
+          nextDate: deadline,
+          requestId: crypto.randomUUID(),
+        });
+        try {
+          const data = await api.listApplications();
+          state.applications = data.applications || [];
+        } catch {}
+        renderJobDetail();
+        showToast('已写入「申请记录」（服务端），可前往申请记录页追踪进度。');
+      } catch (err) {
+        showToast(err.message || '记录申请失败，请重试。');
+      } finally {
+        state.busy = false;
+      }
     }
 
     document.addEventListener('click', event => {
@@ -1585,11 +1588,15 @@
     directionSelect?.addEventListener('change', () => { state.direction = directionSelect.value; renderSearch(); });
     sourceSelect?.addEventListener('change', () => { state.source = sourceSelect.value; renderSearch(); });
 
-    // 初始化：读取真实岗位目录
+    // 初始化：读取真实岗位目录与申请记录（用于「已记录申请」状态）
     (async () => {
       leadEl.innerHTML = '<div class="v2-empty"><strong>正在加载真实岗位目录…</strong></div>';
       try {
-        const feed = await api.getJobs();
+        const [feed, appsData] = await Promise.all([
+          api.getJobs(),
+          api.listApplications().catch(() => ({ applications: [] })),
+        ]);
+        state.applications = appsData.applications || [];
         applyFeed(feed);
         const params = new URLSearchParams(location.search);
         const targetId = params.get('job');

@@ -242,6 +242,13 @@
     }
   }
 
+  /* ---------- 申请记录 API（事件驱动状态 + expectedRevision 乐观锁） ---------- */
+  const listApplications = () => requestJson('/api/applications');
+  const getApplication = id => requestJson('/api/applications/' + encodeURIComponent(id));
+  const createApplication = payload => postJson('/api/applications', payload);
+  const updateApplication = (id, payload) => postJson('/api/applications/' + encodeURIComponent(id), payload);
+  const appendApplicationEvent = (id, payload) => postJson('/api/applications/' + encodeURIComponent(id) + '/events', payload);
+
   /* ---------- 岗位收藏（与原站共用 career-radar-saved） ---------- */
   function readSavedJobs() {
     try {
@@ -325,6 +332,7 @@
     getProjectSources, getProjectSourceDetail, projectSourceDownloadUrl, uploadProjectSource,
     getBuilder, saveDeepSeekKey, draftResume, exportResume, uploadWordTemplate,
     listResumeVersions, getResumeVersion, saveResumeVersion, exportResumeVersion,
+    listApplications, getApplication, createApplication, updateApplication, appendApplicationEvent,
     readSavedJobs, writeSavedJobs,
     readVersions, saveVersion, deleteVersion,
     readApplications, writeApplications, upsertApplication,
