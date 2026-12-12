@@ -7,7 +7,7 @@
 <title>经历库 · MOOWORK</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="shared/site.css?v=20261210f">
-<link rel="stylesheet" href="shared/workspace-v2.css?v=20261210f">
+<link rel="stylesheet" href="shared/workspace-v2.css?v=20261213a">
 <link rel="stylesheet" href="shared/layout-guard.css?v=20261210f">
 </head>
 <body class="v2 v2-exp" data-v2-page="experience">
@@ -34,13 +34,17 @@
     </div>
     <div class="v2-page-actions">
       <input type="file" accept=".pdf,.docx,.pptx,.md,.txt,.json" data-material-file hidden>
+      <input type="file" accept=".pdf,.docx" data-resume-import hidden>
+      <button class="v2-btn v2-btn--primary" type="button" data-action="import-resume">
+        <svg class="icon" aria-hidden="true"><use href="#i-file-text"></use></svg>从简历导入
+      </button>
+      <button class="v2-btn" type="button" data-action="new">
+        <svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg>新建经历
+      </button>
       <button class="v2-btn" type="button" data-action="upload-material">
         <svg class="icon" aria-hidden="true"><use href="#i-upload"></use></svg>上传材料
       </button>
-      <button class="v2-btn v2-btn--primary" type="button" data-action="new">
-        <svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg>新建经历
-      </button>
-      <button class="v2-btn" type="button" data-action="reset-device" style="color:#8A4439">初始化网站</button>
+      <button class="v2-btn v2-btn--quiet" type="button" data-action="reset-device" style="color:#8A4439">初始化网站</button>
     </div>
   </header>
 
@@ -111,7 +115,7 @@
 </svg>
 
 <script src="shared/pdf-readers.js?v=20261210live"></script>
-<script src="shared/api-client.js?v=20261210live"></script>
-<script src="shared/workspace-v2.js?v=20261210live"></script>
+<script src="shared/api-client.js?v=20261213a"></script>
+<script src="shared/workspace-v2.js?v=20261213a"></script>
 </body>
 </html>

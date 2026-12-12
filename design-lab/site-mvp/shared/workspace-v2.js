@@ -48,6 +48,7 @@
     const searchEl = $('[data-exp-search]');
     const countEl = $('[data-exp-count]');
     const fileInput = $('[data-material-file]');
+    const resumeImportInput = $('[data-resume-import]');
     if (!listEl || !detailEl) return;
 
     const TYPE_TO_UI = {
@@ -184,6 +185,7 @@
       const sort = Number(startVal.replace(/-/g, '').slice(0, 6)) || 0;
 
       const brief = exp.brief || {};
+      const cleanLine = s => String(s || '').trim().replace(/^(?:[-–—*•·▪▸◆])\s*/, '');
       const activeFacts = (exp.facts || []).filter(f => f.verification?.status !== 'rejected');
       const verifiedCount = activeFacts.filter(f => ['user_confirmed', 'evidence_checked'].includes(f.verification?.status)).length;
       const hasBrief = Boolean(brief.overview || brief.contribution || brief.methods || brief.outcomes || brief.notes);
@@ -202,7 +204,7 @@
       }
 
       const summary = brief.overview?.trim()
-        || brief.notes?.trim().split(/\r?\n/)[0]
+        || cleanLine(brief.notes?.trim().split(/\r?\n/)[0])
         || activeFacts.find(f => f.kind === 'background' || f.kind === 'legacy_note')?.text
         || activeFacts[0]?.text
         || '暂无概括描述，点击「编辑」补充。';
@@ -216,7 +218,9 @@
           .forEach(f => contributions.push(f.text));
       }
       if (!contributions.length && brief.notes?.trim()) {
-        contributions.push(...brief.notes.split(/\r?\n/).map(s => s.trim()).filter(Boolean));
+        const noteLines = brief.notes.split(/\r?\n/).map(cleanLine).filter(Boolean);
+        // 首行已作为摘要展示时不重复出现在贡献列表中
+        contributions.push(...(noteLines[0] === summary ? noteLines.slice(1) : noteLines));
       }
 
       const outcomes = [];
@@ -403,8 +407,15 @@
 
     function renderList(list = filtered()) {
       if (!list.length) {
-        listEl.innerHTML = `<div class="v2-empty"><strong>${state.records.length ? '没有匹配的经历' : '经历库暂时为空'}</strong>${state.records.length ? '换一个关键词或类型，或者清除筛选。' : '点击右上角「新建经历」开始录入，或在旧版工作台上传 PDF 简历自动同步。'}</div>
-          ${state.records.length ? '<div style="padding:12px 20px"><button class="v2-textbtn" type="button" data-reset-filters>清除筛选</button></div>' : ''}`;
+        const hasAny = state.records.length > 0;
+        listEl.innerHTML = `<div class="v2-empty">
+            ${hasAny ? '' : '<figure class="v2-empty-photo"><img src="assets/home/library.jpg" alt="图书馆书架的编辑摄影，象征按年份归档的经历" loading="lazy"></figure>'}
+            <span class="v2-empty-mark" aria-hidden="true"></span>
+            <p class="v2-empty-kicker">${hasAny ? 'EXPERIENCE · NO MATCH' : 'EXPERIENCE · 00 RECORDS'}</p>
+            <strong>${hasAny ? '没有匹配的经历' : '经历库暂时为空'}</strong>
+            <p>${hasAny ? '换一个关键词或类型，或者清除筛选。' : '点击右上角「从简历导入」上传 PDF/DOCX 自动读取经历，也可以「新建经历」手动录入。'}</p>
+          </div>
+          ${hasAny ? '<div style="padding:12px 20px"><button class="v2-textbtn" type="button" data-reset-filters>清除筛选</button></div>' : ''}`;
         return;
       }
       const groups = [];
@@ -489,7 +500,13 @@
           <div class="v2-detail-head-main">
             <p class="v2-detail-kicker">${esc(record.type)} · ${esc(record.dates)}</p>
             <h2 class="v2-detail-title" tabindex="-1">${esc(record.title)}</h2>
-            <p class="v2-detail-meta"><span>${esc(record.org)}</span><span>${esc(record.role)}</span></p>
+            <p class="v2-detail-meta"><span>${esc(record.org)}</span><span>${esc(record.role)}</span><span class="v2-detail-ref">REF · ${esc(String(record.id).slice(0, 8).toUpperCase())}</span></p>
+            <dl class="v2-detail-stats">
+              <div><dt>类型</dt><dd>${esc(record.type)}</dd></div>
+              <div><dt>事实</dt><dd>${record.facts.length}<i>条</i></dd></div>
+              <div><dt>材料</dt><dd>${record.materials.length}<i>份</i></dd></div>
+              <div><dt>核验</dt><dd>${esc(record.status)}</dd></div>
+            </dl>
           </div>
           <div class="v2-detail-actions">
             <span class="v2-status" data-kind="${record.statusKind}">${esc(record.status)}</span>
@@ -523,7 +540,7 @@
       const raw = record?.rawExp;
       const brief = raw?.brief || {};
       const defaultSummary = isNew ? '' : (brief.overview || record.summary || '');
-      const defaultContrib = isNew ? '' : (brief.contribution || record.facts.filter(f => !['outcome', 'credential'].includes(f.kindCode)).map(f => f.text).join('\n'));
+      const defaultContrib = isNew ? '' : (brief.contribution || record.facts.filter(f => !['outcome', 'credential'].includes(f.kindCode)).map(f => f.text).join('\n') || String(brief.notes || '').split(/\r?\n/).map(s => s.trim().replace(/^(?:[-–—*•·▪▸◆])\s*/, '')).filter(Boolean).join('\n'));
       const defaultOutcomes = isNew ? '' : (brief.outcomes || record.facts.filter(f => ['outcome', 'credential'].includes(f.kindCode)).map(f => f.text).join('\n'));
       const defaultMethods = isNew ? '' : (brief.methods || '');
       // 记录表单初始展示的文本行：保存时只有「展示过且被用户移除」的事实才删除，
@@ -579,7 +596,12 @@
       }
       const record = state.records.find(item => item.id === state.selected);
       if (!record) {
-        detailEl.innerHTML = `<div class="v2-detail"><div class="v2-empty"><strong>选择一段经历</strong>左侧列表展示真实经历事实库中的经历、事实与材料。</div></div>`;
+        detailEl.innerHTML = `<div class="v2-detail"><div class="v2-empty">
+            <span class="v2-empty-mark" aria-hidden="true"></span>
+            <p class="v2-empty-kicker">EXPERIENCE · SELECT A RECORD</p>
+            <strong>选择一段经历</strong>
+            <p>左侧列表展示真实经历事实库中的经历、事实与材料。</p>
+          </div></div>`;
         return;
       }
       if (state.mode === 'edit') {
@@ -592,7 +614,12 @@
 
     function renderGallery(list = filtered()) {
       if (!list.length) {
-        galleryEl.innerHTML = `<div class="v2-empty" style="grid-column:1/-1"><strong>没有匹配的经历</strong>换一个关键词或类型，或者清除筛选。</div>`;
+        galleryEl.innerHTML = `<div class="v2-empty" style="grid-column:1/-1">
+            <span class="v2-empty-mark" aria-hidden="true"></span>
+            <p class="v2-empty-kicker">EXPERIENCE · NO MATCH</p>
+            <strong>没有匹配的经历</strong>
+            <p>换一个关键词或类型，或者清除筛选。</p>
+          </div>`;
         return;
       }
       galleryEl.innerHTML = list.map(record => {
@@ -686,8 +713,9 @@
       const org = form.elements.org.value.trim();
       const tags = [...new Set(form.elements.tags.value.split(/[、,，;；\s]+/).map(s => s.trim().slice(0, 80)).filter(Boolean))].slice(0, 32);
       const summary = form.elements.summary.value.trim();
-      const contribLines = form.elements.contributions.value.split('\n').map(s => s.trim()).filter(Boolean);
-      const outcomeLines = form.elements.outcomes.value.split('\n').map(s => s.trim()).filter(Boolean);
+      const stripBullet = s => s.trim().replace(/^(?:[-–—*•·▪▸◆])\s*/, '');
+      const contribLines = form.elements.contributions.value.split('\n').map(stripBullet).filter(Boolean);
+      const outcomeLines = form.elements.outcomes.value.split('\n').map(stripBullet).filter(Boolean);
       const methods = form.elements.methods.value.trim();
       const autoConfirm = form.elements.autoConfirm?.checked;
 
@@ -811,6 +839,66 @@
       }
     }
 
+    /* 从整份简历（PDF/DOCX）导入：上传原件 → 浏览器解析 → sync-resume 同步为经历与待确认事实 */
+    async function handleResumeImport(file) {
+      if (!file) return;
+      if (state.busy) return;
+      if (!/\.(pdf|docx)$/i.test(file.name)) {
+        showToast('请上传 PDF 或 DOCX 格式的简历文件。');
+        return;
+      }
+      if (file.size > 5 * 1024 * 1024) {
+        showToast('简历文件不能超过 5 MB。');
+        return;
+      }
+      if (!window.ProjectMaterials?.readResumeSnapshot) {
+        showToast('简历解析组件未加载，请刷新页面后重试。');
+        return;
+      }
+      state.busy = true;
+      showToast('正在上传并解析简历…');
+      try {
+        // ① 上传原件（保留文件供后续预览/下载）
+        const resume = await api.getResume();
+        const up = new FormData();
+        up.append('action', 'resume');
+        up.append('revision', resume.revision);
+        up.append('summary', resume.summary || '');
+        up.append('file', file);
+        let record = await api.putResumeForm(up);
+        // ② 浏览器端解析
+        showToast('正在读取简历内容并整理经历…');
+        const snapshot = await window.ProjectMaterials.readResumeSnapshot(file);
+        if (snapshot?.readable !== true || !Array.isArray(snapshot.projects)) {
+          throw new Error('这份文件暂无可读取文字。扫描件请先做 OCR，或上传带文本层的 PDF/DOCX。');
+        }
+        snapshot.updateSummary = true;
+        // ③ 同步到经历事实库（新事实以「待确认」入库，不自动确认）
+        const form = new FormData();
+        form.append('action', 'sync-resume');
+        form.append('revision', record.revision);
+        form.append('fileUpdated', record.file?.updated || '');
+        form.append('force', 'false');
+        form.append('snapshot', JSON.stringify(snapshot));
+        record = await api.putResumeForm(form);
+        // ④ 重新加载事实库
+        const data = await api.getCareerProfile();
+        syncFromProfile(data);
+        ensureSelection();
+        renderToolbar();
+        renderList();
+        renderDetail();
+        const count = Array.isArray(snapshot.projects) ? snapshot.projects.length : 0;
+        showToast(count
+          ? `已从简历导入 ${count} 个项目 / 比赛经历，事实以「待确认」入库，请在左侧核对后点「本人确认」。`
+          : '简历已上传并同步基础资料；未在简历中识别到项目条目，可点击「新建经历」补充。');
+      } catch (err) {
+        showToast(err.message || '简历导入失败，请重试。');
+      } finally {
+        state.busy = false;
+      }
+    }
+
     async function handleReviewFact(factId, nextStatus) {
       if (state.busy || !state.selected) return;
       state.busy = true;
@@ -891,6 +979,13 @@
       button.addEventListener('click', () => setView(button.dataset.view || 'list'));
     });
 
+    resumeImportInput?.addEventListener('change', async () => {
+      const file = resumeImportInput.files?.[0];
+      resumeImportInput.value = '';
+      if (!file) return;
+      await handleResumeImport(file);
+    });
+
     fileInput?.addEventListener('change', async () => {
       const file = fileInput.files?.[0];
       fileInput.value = '';
@@ -927,6 +1022,11 @@
         } catch (err) {
           showToast(err.message || '初始化失败。');
         }
+        return;
+      }
+      if (event.target.closest('[data-action="import-resume"]')) {
+        if (state.busy) return;
+        resumeImportInput?.click();
         return;
       }
       if (event.target.closest('[data-action="upload-material"]')) {
