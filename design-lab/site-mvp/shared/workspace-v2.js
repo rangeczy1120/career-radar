@@ -521,11 +521,15 @@
         <p class="v2-detail-summary">${esc(record.summary)}</p>
         <section class="v2-section">
           <div class="v2-section-head"><h2>职责与贡献</h2></div>
-          <ul class="v2-bullets">${record.contributions.map(item => `<li>${esc(item)}</li>`).join('')}</ul>
+          ${record.contributions.every(item => item.startsWith('暂无'))
+            ? `<p class="v2-note">${esc(record.contributions[0])}</p>`
+            : `<ul class="v2-bullets">${record.contributions.map(item => `<li>${esc(item)}</li>`).join('')}</ul>`}
         </section>
         <section class="v2-section">
           <div class="v2-section-head"><h2>成果摘要</h2></div>
-          <ul class="v2-bullets">${record.outcomes.map(item => `<li>${esc(item)}</li>`).join('')}</ul>
+          ${record.outcomes.every(item => item.startsWith('暂无'))
+            ? `<p class="v2-note">${esc(record.outcomes[0])}</p>`
+            : `<ul class="v2-bullets">${record.outcomes.map(item => `<li>${esc(item)}</li>`).join('')}</ul>`}
         </section>
         <section class="v2-section">
           <div class="v2-section-head"><h2>相关事实 <small>${record.facts.length} 条</small></h2></div>
@@ -600,9 +604,7 @@
       }
       const record = state.records.find(item => item.id === state.selected);
       if (!record) {
-        detailEl.innerHTML = `<div class="v2-detail"><div class="v2-empty">
-            <span class="v2-empty-mark" aria-hidden="true"></span>
-            <p class="v2-empty-kicker">EXPERIENCE · SELECT A RECORD</p>
+        detailEl.innerHTML = `<div class="v2-detail"><div class="v2-empty v2-empty--quiet">
             <strong>选择一段经历</strong>
             <p>左侧列表展示真实经历事实库中的经历、事实与材料。</p>
           </div></div>`;
