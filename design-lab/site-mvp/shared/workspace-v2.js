@@ -1244,6 +1244,7 @@
         requirements: raw.detail?.requirements?.length ? raw.detail.requirements : [raw.requirement].filter(Boolean),
         extras: raw.detail?.extras || [],
         conditions,
+        conditionsFallback: !(raw.detail?.conditions?.length),
         matchLines: raw.detail?.match || [],
         evidence: raw.evidence || '',
         gaps: raw.gaps || '',
@@ -1313,18 +1314,17 @@
         <article class="v2-feature">
           ${job.photo ? `<figure><img src="${esc(job.photo)}" alt="${esc(job.photoLabel)}"><figcaption>${esc(job.photoLabel)}</figcaption></figure>` : ''}
           <div class="v2-feature-body">
-            <p class="v2-industry-label">${esc(job.direction)} · ${esc(job.industry)} · 匹配 ${job.score} 分</p>
+            <p class="v2-industry-label">${esc(job.direction)} · ${esc(job.industry)}</p>
             <h2>${esc(job.title)}</h2>
             <p class="v2-company">${esc(job.company)} · ${esc(job.city)}</p>
             <div class="v2-job-meta">
-              <span>${esc(job.type)}</span><span>${esc(job.duration)}</span>
               <span class="v2-status" data-kind="${job.statusKind}">${esc(job.status)}</span>
               <span>核验 ${esc(job.verified)}</span>
+              <span class="meta-score">匹配 ${job.score} 分</span>
             </div>
             <p class="v2-job-work">${esc(job.summary)}</p>
             <dl class="v2-qual">
               <div><dt>核心工作</dt><dd>${esc(job.work[0] || '详见岗位详情')}</dd></div>
-              <div><dt>匹配依据</dt><dd>${esc(job.evidence || job.requirements[0] || '查看详情核对')}</dd></div>
             </dl>
             <div class="v2-feature-actions">
               <button class="v2-btn v2-btn--primary" type="button" data-open-job="${esc(job.id)}">查看详情</button>
@@ -1340,8 +1340,8 @@
         <div class="v2-recent-row">
           <button class="v2-recent-main" type="button" data-open-job="${esc(job.id)}">
             <span class="t">${esc(job.title)}</span>
-            <span class="c">${esc(job.company)} · ${esc(job.city)} · 匹配 ${job.score} 分</span>
-            <span class="m"><span>${esc(job.type)}</span><span class="v2-status" data-kind="${job.statusKind}">${esc(job.status)}</span><span>核验 ${esc(job.verified)}</span></span>
+            <span class="c">${esc(job.company)} · ${esc(job.city)}</span>
+            <span class="m"><span class="v2-status" data-kind="${job.statusKind}">${esc(job.status)}</span><span>核验 ${esc(job.verified)}</span><span class="meta-score">${job.score} 分</span></span>
           </button>
           ${bookmarkButton(job)}
         </div>`;
@@ -1378,8 +1378,8 @@
         <div class="v2-job-row${job.id === state.selected ? ' is-selected' : ''}">
           <button class="v2-job-main" type="button" data-select-job="${esc(job.id)}">
             <span class="title">${esc(job.title)}</span>
-            <span class="company">${esc(job.company)} · 匹配 ${job.score} 分</span>
-            <span class="meta"><span>${esc(job.city)} · ${esc(job.type)}</span><span class="v2-status" data-kind="${job.statusKind}">${esc(job.status)}</span><span>核验 ${esc(job.verified)}</span></span>
+            <span class="company">${esc(job.company)}</span>
+            <span class="meta"><span>${esc(job.city)}</span><span class="v2-status" data-kind="${job.statusKind}">${esc(job.status)}</span><span>核验 ${esc(job.verified)}</span><span class="meta-score">${job.score} 分</span></span>
           </button>
           ${bookmarkButton(job)}
         </div>`).join('');
@@ -1404,7 +1404,7 @@
       ].filter(Boolean);
 
       const matchHtml = `
-        <p class="match-summary">综合匹配 <strong>${job.score} / 100</strong>（JD 技能 ${job.scores[0]}/40 · 简历证据 ${job.scores[1]}/35 · 可迁移性 ${job.scores[2]}/25）</p>
+        <p class="match-summary">综合匹配 <strong>${job.score} / 100</strong><span class="match-dims">技能 ${job.scores[0]}/40 · 证据 ${job.scores[1]}/35 · 迁移 ${job.scores[2]}/25</span></p>
         <div class="match-list">
           ${matchRows.map(row => `
             <div class="match-row">
@@ -1413,7 +1413,7 @@
               <span class="match-evidence">${esc(row.text)}</span>
             </div>`).join('')}
         </div>
-        <p class="match-note">评分基于你当前的个人简历与经历事实库。更新简历后可点击页面顶部「AI 重新匹配」刷新评分。</p>`;
+        <p class="match-note">基于你的简历与事实库计算；更新资料后可重新匹配。</p>`;
 
       detailEl.innerHTML = `
         <div class="v2-job-detail">
@@ -1424,10 +1424,10 @@
             <h2 tabindex="-1">${esc(job.title)}</h2>
             <p class="company-line">${esc(job.company)}</p>
             <div class="meta-line">
-              <span>${esc(job.city)}</span><span>${esc(job.type)}</span><span>${esc(job.duration)}</span>
+              <span>${esc(job.city)}</span>
               <span class="v2-status" data-kind="${job.statusKind}">${esc(job.status)}</span>
-              <span>匹配 ${job.score} 分</span>
               <span>核验 ${esc(job.verified)}</span>
+              ${job.deadline && job.deadline !== '待确认' ? `<span>截止 ${esc(job.deadline)}</span>` : ''}
             </div>
           </div>
           <div class="v2-job-actions">
@@ -1438,14 +1438,14 @@
         </div>
         <section class="v2-job-section"><h3>岗位职责</h3><ul>${job.work.map(item => `<li>${esc(item)}</li>`).join('')}</ul></section>
         <section class="v2-job-section"><h3>任职资格</h3><ul>${job.requirements.map(item => `<li>${esc(item)}</li>`).join('')}${job.extras.map(item => `<li>加分项：${esc(item)}</li>`).join('')}</ul></section>
-        <section class="v2-job-section"><h3>申请条件</h3><ul>${job.conditions.map(item => `<li>${esc(item)}</li>`).join('')}</ul></section>
+        ${job.conditionsFallback ? '' : `<section class="v2-job-section"><h3>申请条件</h3><ul>${job.conditions.map(item => `<li>${esc(item)}</li>`).join('')}</ul></section>`}
         <section class="v2-job-section"><h3>与你经历的匹配</h3>${matchHtml}</section>
         <div class="source-block">
           <p><strong>来源与核验</strong> ${esc(job.sourceNote)}</p>
           <div class="source-actions">
             <span class="v2-status" data-kind="${job.sourceKind}">${esc(job.sourceState)}</span>
             <span>核验 ${esc(job.verified)}</span>
-            <span>截止 ${esc(job.deadline)}</span>
+            ${job.deadline && job.deadline !== '待确认' ? `<span>截止 ${esc(job.deadline)}</span>` : ''}
             <a class="v2-textbtn" href="${esc(job.url)}" target="_blank" rel="noopener noreferrer">查看原始招聘页 ${icon('external-link')}</a>
             ${job.apply && job.apply !== job.url ? `<a class="v2-textbtn" href="${esc(job.apply)}" target="_blank" rel="noopener noreferrer">投递入口</a>` : ''}
             <button class="v2-textbtn" type="button" data-remove-job="${esc(job.id)}" style="margin-left:auto;color:#8A4439">移除岗位</button>
