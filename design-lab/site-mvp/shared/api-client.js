@@ -217,6 +217,31 @@
     }
   }
 
+  /* ---------- 简历版本 API（服务端不可变快照） ---------- */
+  const listResumeVersions = () => requestJson('/api/resume-versions');
+  const getResumeVersion = id => requestJson('/api/resume-versions/' + encodeURIComponent(id));
+  const saveResumeVersion = payload => postJson('/api/resume-versions', payload);
+  async function exportResumeVersion(versionId) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(new DOMException('导出超时', 'TimeoutError')), TIMEOUTS.export);
+    try {
+      const res = await fetch('/api/resume-versions/' + encodeURIComponent(versionId) + '/export', { signal: ctrl.signal });
+      if (!res.ok) {
+        let msg = '下载版本文件失败';
+        try { msg = (await res.json()).error || msg; } catch {}
+        throw new Error(msg);
+      }
+      const blob = await res.blob();
+      const encoded = res.headers.get('content-disposition')?.match(/filename\*=UTF-8''([^;]+)/i)?.[1];
+      const filename = encoded ? decodeURIComponent(encoded) : '简历版本.docx';
+      return { blob, filename, checksum: res.headers.get('x-checksum-sha256') || '' };
+    } catch (err) {
+      throw toUserError(err);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   /* ---------- 岗位收藏（与原站共用 career-radar-saved） ---------- */
   function readSavedJobs() {
     try {
@@ -299,6 +324,7 @@
     getCareerProfile, postCareerProfile, ensureCareerProfile,
     getProjectSources, getProjectSourceDetail, projectSourceDownloadUrl, uploadProjectSource,
     getBuilder, saveDeepSeekKey, draftResume, exportResume, uploadWordTemplate,
+    listResumeVersions, getResumeVersion, saveResumeVersion, exportResumeVersion,
     readSavedJobs, writeSavedJobs,
     readVersions, saveVersion, deleteVersion,
     readApplications, writeApplications, upsertApplication,

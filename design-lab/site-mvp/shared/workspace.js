@@ -500,16 +500,42 @@
       }
     }
 
-    function handleSaveVersion() {
+    async function handleSaveVersion() {
+      if (state.busy) return;
       readInlineEditsFromPaper();
       const job = currentJob();
-      const sections = state.draft ? state.draft.sections : buildPreviewSectionsBeforeDraft();
+      const hasDraft = Boolean(state.draft && state.items.length);
+      if (hasDraft) {
+        // 已生成 AI 草稿：保存为服务端不可变版本快照（服务端校验事实引用并冻结 Word）
+        state.busy = true;
+        updateStatus('正在保存服务端版本快照…', '保存中…', 'info');
+        try {
+          await api.saveResumeVersion({
+            name: cleanStr(state.name || ''),
+            contact: cleanStr(state.contact || ''),
+            target: cleanStr(state.target || job?.title || ''),
+            jobId: job?.id || '',
+            template: state.templateId || 'finance-classic',
+            items: state.items,
+            derivedFrom: state.derivedFrom || null,
+            requestId: crypto.randomUUID(),
+          });
+          updateStatus('版本已保存到服务端，Word 已冻结', '已保存版本', 'ok');
+          showToast('已保存为服务端版本快照（含冻结 Word），可前往「简历管理」查看、对比或导出。');
+        } catch (err) {
+          updateStatus('保存版本失败：' + (err.message || '请重试'), '保存失败', 'err');
+          showToast(err.message || '保存版本失败，请重试。');
+        } finally {
+          state.busy = false;
+        }
+        return;
+      }
+      // 尚未生成 AI 草稿：仅保存本机素材预览快照（不可作为可导出版本，服务端需真实草稿）
+      const sections = buildPreviewSectionsBeforeDraft();
       const tplName = state.builder?.templates?.find(t => t.id === state.templateId)?.name || '专业单页';
       const now = api.nowTimeLabel();
-      const id = 'ver-' + Date.now();
-      const citeCount = state.items.reduce((sum, it) => sum + (it.citations?.length || 0), 0);
       const snapshot = {
-        id,
+        id: 'ver-' + Date.now(),
         title: `${job ? job.title : '通用简历'} · ${now.slice(5, 10)}`,
         jobId: job?.id || '',
         company: job?.company || '',
@@ -519,23 +545,18 @@
         name: state.name || '候选人',
         contact: state.contact || '',
         sections,
-        items: state.draft ? JSON.parse(JSON.stringify(state.items)) : null,
-        draftMeta: state.draft ? {
-          profileRevision: state.draft.profileRevision,
-          basicsRevision: state.draft.basicsRevision,
-        } : null,
-        factsLabel: state.draft ? `AI 定制 · ${citeCount} 处事实引用` : `素材预览 · ${state.selectedMaterials.size} 项素材`,
-        status: state.draft ? 'generated' : 'incomplete',
-        statusText: state.draft ? '已生成' : '素材草稿',
-        statusCls: state.draft ? 'info' : 'warn',
+        items: null,
+        draftMeta: null,
+        factsLabel: `素材预览 · ${state.selectedMaterials.size} 项素材`,
+        status: 'incomplete',
+        statusText: '素材草稿',
+        statusCls: 'warn',
         createdAt: now,
         boundApp: '未绑定投递',
-        note: state.draft
-          ? '独立版本快照：冻结了目标岗位、编辑后的正文、事实引用与 Word 模板。'
-          : '素材预览快照：建议运行「DeepSeek 生成简历」后再保存正式可导出版本。',
+        note: '素材预览快照（仅本机）：如需服务端可导出版本，请先运行「DeepSeek 生成简历」。',
       };
       api.saveVersion(snapshot);
-      showToast('已保存为独立版本快照！可前往「简历管理」查看、对比或导出。');
+      showToast('已保存本机素材预览快照；如需可导出的正式版本，请先运行 DeepSeek 生成简历。');
     }
 
     async function handleSaveSelection() {
@@ -851,6 +872,64 @@
     let activeStatus = 'all';
     let currentId = '';
     const picked = [];
+    let loadingVersions = false;
+
+    function fmtVersionTime(iso) {
+      if (!iso) return '—';
+      const d = new Date(iso);
+      if (Number.isNaN(d.getTime())) return String(iso).slice(0, 16).replace('T', ' ');
+      const pad = n => String(n).padStart(2, '0');
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+
+    /* 服务端版本对象 → 版本库卡片结构（列表接口不含正文，观展时按需拉详情）。 */
+    function mapServerVersion(v) {
+      const targetText = v.jobCompany || v.jobTitle
+        ? [v.jobCompany, v.jobTitle].filter(Boolean).join(' · ')
+        : (v.target || '通用简历');
+      return {
+        id: v.versionId,
+        isServerVersion: true,
+        serverVersionId: v.versionId,
+        title: `${v.jobTitle || v.target || '通用简历'} · ${fmtVersionTime(v.createdAt).slice(5, 10)}`,
+        jobId: v.jobId || '',
+        company: v.jobCompany || '',
+        jobCompany: v.jobCompany || '',
+        jobTitle: v.jobTitle || '',
+        target: v.target || targetText,
+        templateId: v.templateId,
+        templateName: v.templateName,
+        name: v.name,
+        contact: '',
+        sections: [],
+        items: null,
+        sectionsLoaded: false,
+        factsLabel: `基于经历库 r${v.profileRevision}${v.derivedFrom ? ' · 自历史版本继续' : ''}`,
+        status: 'generated',
+        statusText: '已生成',
+        statusCls: 'ok',
+        createdAt: fmtVersionTime(v.createdAt),
+        boundApp: targetText || '未绑定投递',
+        note: '服务端不可变快照：保存时的正文与事实引用已冻结，导出 Word 与保存时字节一致（带 SHA-256 校验）。',
+        checksum: v.docxChecksum || '',
+      };
+    }
+
+    async function loadServerVersionSections(v) {
+      if (!v?.isServerVersion || v.sectionsLoaded) return v;
+      const data = await api.getResumeVersion(v.id);
+      const detail = data.version || {};
+      v.sections = detail.sections || [];
+      v.factsSnapshot = detail.factsSnapshot || [];
+      v.factStatus = data.factStatus || [];
+      v.factsMissing = data.factsMissing || 0;
+      v.factsChanged = data.factsChanged || 0;
+      v.sectionsLoaded = true;
+      v.factsLabel = `基于经历库 r${detail.profileRevision ?? '?'}${detail.derivedFrom ? ' · 自历史版本继续' : ''} · ${detail.templateName || v.templateName}`;
+      if (v.factsMissing) v.note = '该版本引用的部分事实已不存在，导出内容保持当时版本。';
+      else if (v.factsChanged) v.note = '该版本引用的部分事实已更新，导出内容保持当时版本。';
+      return v;
+    }
 
     function buildBackendCurrentCard(res) {
       const basics = res.basics || {};
@@ -929,10 +1008,20 @@
       });
     }
 
-    function openVersion(id, scroll = false) {
+    async function openVersion(id, scroll = false) {
       const v = allVersions.find(item => item.id === id);
       if (!v) return;
       currentId = id;
+      if (v.isServerVersion && !v.sectionsLoaded) {
+        stageDoc.innerHTML = '<p class="ws-empty">正在读取服务端版本详情…</p>';
+        try {
+          await loadServerVersionSections(v);
+        } catch (err) {
+          stageDoc.innerHTML = `<p class="ws-empty">版本详情加载失败：${esc(err.message || '请稍后重试')}</p>`;
+          return;
+        }
+        renderWall();
+      }
       stageDoc.innerHTML = renderDocPageHtml({
         name: v.name, contact: v.contact, target: v.target, sections: v.sections,
         note: v.isBackendBase ? '来自真实后台 /api/resume' : `版本快照 · 保存于 ${v.createdAt}`,
@@ -941,7 +1030,9 @@
         if (card.dataset.version === id) card.setAttribute('aria-current', 'true');
         else card.removeAttribute('aria-current');
       });
-      if (meta.tag) meta.tag.textContent = v.isBackendBase ? 'Backend · 实时底稿' : 'Snapshot · 独立快照';
+      if (meta.tag) meta.tag.textContent = v.isBackendBase
+        ? 'Backend · 实时底稿'
+        : (v.isServerVersion ? 'Server · 冻结快照' : 'Local · 本机快照');
       if (meta.title) meta.title.textContent = v.title;
       if (meta.sub) meta.sub.textContent = `${v.target} · ${v.createdAt}`;
       if (meta.status) { meta.status.textContent = v.statusText; meta.status.className = 'chip ' + v.statusCls; }
@@ -1001,7 +1092,7 @@
             <div class="v-body">
               <div class="v-foot" style="justify-content:flex-start">
                 <span class="chip ${esc(v.statusCls)}">${esc(v.statusText)}</span>
-                <span class="chip">${v.isBackendBase ? '后台底稿' : esc(v.boundApp || '未绑定')}</span>
+                <span class="chip">${v.isBackendBase ? '后台底稿' : v.isLocalVersion ? '本机' : esc(v.boundApp || '未绑定')}</span>
               </div>
               <h3>${esc(v.title)}</h3>
               <p>${esc(v.target)} · ${esc(v.createdAt)}</p>
@@ -1015,13 +1106,30 @@
       syncDock();
     }
 
-    function reloadVersions() {
-      const localSnaps = api.readVersions();
-      allVersions = backendResume ? [buildBackendCurrentCard(backendResume), ...localSnaps] : localSnaps;
+    async function reloadVersions() {
+      if (loadingVersions) return;
+      loadingVersions = true;
+      let serverVersions = [];
+      let loadError = '';
+      try {
+        const data = await api.listResumeVersions();
+        serverVersions = (data.versions || []).map(mapServerVersion);
+      } catch (err) {
+        loadError = err.message || '服务端版本列表加载失败';
+      }
+      // 本机旧数据（未登录时期的浏览器快照）继续只读展示，标注「本机」，不静默删除。
+      const localSnaps = api.readVersions().map(v => ({ ...v, isLocalVersion: true }));
+      allVersions = [
+        ...(backendResume ? [buildBackendCurrentCard(backendResume)] : []),
+        ...serverVersions,
+        ...localSnaps,
+      ];
+      loadingVersions = false;
       syncStats();
       if (!allVersions.some(v => v.id === currentId)) currentId = allVersions[0]?.id || '';
       renderWall();
       if (currentId) openVersion(currentId);
+      if (loadError) showToast('服务端版本加载失败：' + loadError);
     }
 
     wall.addEventListener('click', event => {
@@ -1050,9 +1158,37 @@
     });
     search?.addEventListener('input', renderWall);
 
-    $('[data-vm-copy]')?.addEventListener('click', () => {
+    $('[data-vm-copy]')?.addEventListener('click', async () => {
       const v = allVersions.find(item => item.id === currentId);
       if (!v) return;
+      if (v.isServerVersion) {
+        // 服务端版本不可变：读取详情后以 derivedFrom 保存为新版本
+        try {
+          await loadServerVersionSections(v);
+          const items = (v.sections || []).flatMap(sec => sec.items || []);
+          if (!items.length) { showToast('该版本没有可复制的正文。'); return; }
+          const contact = cleanStr(backendResume?.basics?.contact || '');
+          if (!contact) {
+            showToast('缺少联系方式，无法复制为新版本。请先在「AI 简历」页完善基础信息。');
+            return;
+          }
+          await api.saveResumeVersion({
+            name: cleanStr(v.name || ''),
+            contact,
+            target: cleanStr(v.target || ''),
+            jobId: v.jobId || '',
+            template: v.templateId || 'finance-classic',
+            items,
+            derivedFrom: v.id,
+            requestId: crypto.randomUUID(),
+          });
+          await reloadVersions();
+          showToast('已复制为新的服务端版本（来源标注为原版本）。');
+        } catch (err) {
+          showToast(err.message || '复制版本失败。');
+        }
+        return;
+      }
       const copy = {
         ...JSON.parse(JSON.stringify(v)),
         id: 'ver-' + Date.now(),
@@ -1073,6 +1209,17 @@
     $('[data-vm-export]')?.addEventListener('click', async () => {
       const v = allVersions.find(item => item.id === currentId);
       if (!v) return;
+      if (v.isServerVersion) {
+        showToast('正在下载服务端冻结的 Word 版本…');
+        try {
+          const { blob, filename } = await api.exportResumeVersion(v.id);
+          downloadBlob(blob, filename);
+          showToast(`已下载冻结版本：${filename}（保存时字节，未重新渲染）`);
+        } catch (err) {
+          showToast(err.message || '下载版本文件失败。');
+        }
+        return;
+      }
       const isAiSnap = !v.isBackendBase && Boolean(v.items?.length);
       const exportItems = isAiSnap ? v.items : buildDirectExportItems(backendResume, null);
       if (!exportItems.length) {
@@ -1132,10 +1279,16 @@
     });
 
     $('[data-compare-clear]')?.addEventListener('click', () => { picked.length = 0; syncDock(); });
-    runBtn?.addEventListener('click', () => {
+    runBtn?.addEventListener('click', async () => {
       if (picked.length !== 2) return;
       const [a, b] = picked.map(id => allVersions.find(v => v.id === id)).filter(Boolean);
       if (!a || !b) return;
+      try {
+        await Promise.all([a, b].map(v => (v.isServerVersion ? loadServerVersionSections(v) : v)));
+      } catch (err) {
+        showToast('读取版本详情失败：' + (err.message || '请稍后重试'));
+        return;
+      }
       dialogBody.innerHTML = [a, b].map(v => `
         <div class="dialog-doc">
           <h3>${esc(v.title)}</h3>
