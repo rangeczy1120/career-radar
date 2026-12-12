@@ -7,7 +7,7 @@
 <title>岗位探索 · MOOWORK</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="shared/site.css?v=20261210f">
-<link rel="stylesheet" href="shared/workspace-v2.css?v=20261213d">
+<link rel="stylesheet" href="shared/workspace-v2.css?v=20261213e">
 <link rel="stylesheet" href="shared/layout-guard.css?v=20261210f">
 </head>
 <body class="v2 v2-jobs" data-v2-page="jobs">
@@ -27,8 +27,13 @@
 </header>
 
 <main id="main" class="shell v2-main">
+  <figure class="v2-page-banner" aria-hidden="true">
+    <img src="assets/industry/office.webp" alt="" loading="eager">
+    <figcaption class="v2-page-banner-cap">CAREER SCENE · 职业场景摄影</figcaption>
+  </figure>
   <header class="v2-page-head">
     <div class="v2-page-head-main">
+      <p class="v2-page-kicker">Job discovery <span aria-hidden="true">03 / 05</span></p>
       <h1 class="v2-page-title">岗位探索</h1>
       <p class="v2-page-lede">按行业、城市与来源研究外部岗位。公共招聘事实、来源核验与个人匹配分开呈现；未知条件明确标注。</p>
     </div>
@@ -39,7 +44,7 @@
     </div>
   </header>
 
-  <section class="v2-discover-panel" data-discover-panel hidden style="margin:0 0 18px;padding:16px 18px;border:1px solid var(--v2-line, #dcd7ca);border-radius:8px;background:var(--v2-surface, #fbf9f4)">
+  <section class="v2-discover-panel" data-discover-panel hidden>
     <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end">
       <label class="v2-field" style="flex:1 1 220px;margin:0">关键词（可选，留空自动按简历规划）
         <input type="text" placeholder="如：AI Agent、量化、产品实习生、数据分析" data-discover-keywords>
@@ -142,6 +147,6 @@
 </svg>
 
 <script src="shared/api-client.js?v=20261213a"></script>
-<script src="shared/workspace-v2.js?v=20261213d"></script>
+<script src="shared/workspace-v2.js?v=20261213e"></script>
 </body>
 </html>
