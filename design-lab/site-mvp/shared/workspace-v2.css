@@ -19,8 +19,9 @@
   --v2-muted:var(--muted);
   --v2-faint:var(--faint);
   background:
-    url("../assets/home/leaf-shadow.png") right -70px top -60px / 980px no-repeat,
-    url("../assets/home/leaf-shadow.png") left -160px bottom -140px / 760px no-repeat,
+    url("../assets/home/leaf-shadow.png") right -80px top -70px / 1240px no-repeat,
+    url("../assets/home/leaf-shadow.png") left -200px bottom -170px / 980px no-repeat,
+    url("../assets/home/leaf-shadow.png") center top 62% / 720px no-repeat,
     var(--cream);
   color:var(--ink);
   overflow-x:clip;
@@ -29,7 +30,7 @@
 .v2 .shell{width:min(1280px,calc(100% - 48px))}
 .v2-main{padding:0 0 64px;position:relative}
 /* 纸张颗粒：延续首页的纸本质感，仅覆盖主内容区，不拦截交互 */
-.v2-main::before{content:"";position:absolute;inset:0;background:url("../assets/home/grain.png") repeat;opacity:.38;pointer-events:none;mix-blend-mode:multiply;z-index:0}
+.v2-main::before{content:"";position:absolute;inset:0;background:url("../assets/home/grain.png") repeat;opacity:.58;pointer-events:none;mix-blend-mode:multiply;z-index:0}
 .v2-main>*{position:relative;z-index:1}
 .v2 :focus-visible{outline:2px solid var(--v2-deep);outline-offset:2px}
 .v2 button{font:inherit}
