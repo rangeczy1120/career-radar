@@ -1,5 +1,5 @@
 const educationHeading = /^(?:教育(?:背景|经历|与课程|情况)?|学业背景|education(?:albackground)?)[：:]?$/i;
-const projectHeading = /^(?:(?:项目|科研项目|课程项目|技术项目)(?:经历|经验)?|科研经历|projects?|projectexperience|researchprojects)[：:]?$/i;
+const projectHeading = /^(?:(?:项目|科研项目|课程项目|技术项目)(?:经历|经验)?|项目(?:与|及|和|[／/])?(?:竞赛|比赛|实习|实践|校园|科研)(?:经历|经验)?|(?:研究|实践|科研)(?:与|及|和|[／/])(?:实习|实践|研究|科研)(?:经历|经验)|(?:研究|实践|实训)(?:经历|经验)|科研经历|projects?|projectexperience|researchprojects)[：:]?$/i;
 const competitionHeading = /^(?:(?:比赛|竞赛|参赛)(?:经历|经验)?|competitions?|competitionexperience)[：:]?$/i;
 const campusHeading = /^(?:(?:校园|组织|社团|学工|学生工作|志愿服务)(?:经历|活动|经验)?|学工[／/与及]校园活动|课外活动|activities)[：:]?$/i;
 const skillsHeading = /^(?:(?:专业|技术|个人)?技[能巧](?:(?:与|及|和|[、／/])?证书)?|资格证书|skills|certifications)[：:]?$/i;
@@ -25,7 +25,8 @@ export function cleanPdfLine(raw) {
 }
 
 function sectionType(line) {
-  const label = line.replace(/\s+/g, '');
+  // 兼容「教育背景 EDUCATION」「项目与竞赛经历 PROJECTS & COMPETITIONS」等中英混排标题
+  const label = line.replace(/\s+/g, '').replace(/[A-Za-z&＆·|｜].*$/, '');
   if (educationHeading.test(label)) return 'education';
   if (projectHeading.test(label)) return 'projects';
   if (competitionHeading.test(label)) return 'competitions';
@@ -44,28 +45,45 @@ function datedLine(line) {
 
 function groupedProjects(lines) {
   const groups = [];
-  let current;
-  let unassignedDate = '';
+  let current = null;
+  let pendingTitle = '';
+  const pushGroup = (title, period) => {
+    const clean = String(title || '').trim().slice(0, 120);
+    if (clean.length < 2) { pendingTitle = ''; return; }
+    current = { title: clean, notes: [], ...(period ? { period } : {}) };
+    groups.push(current);
+    pendingTitle = '';
+  };
   for (const line of lines) {
     if (bullet.test(line)) {
+      if (!current && pendingTitle) pushGroup(pendingTitle);
       if (current) current.notes.push(line);
       continue;
     }
     const date = datedLine(line);
+    if (date && date.title) { pushGroup(date.title, date.period); continue; }
     if (date && !date.title) {
-      unassignedDate = date.period;
+      // 纯日期行：简历常见「标题一行、日期下一行」，优先作为上一行标题的日期
+      if (pendingTitle) pushGroup(pendingTitle, date.period);
+      else if (current && !current.period) current.period = date.period;
+      continue;
+    }
+    if (/^20\d{2}$/.test(line.trim())) {
+      // 单独年份行（如「2026」）
+      if (pendingTitle) pushGroup(pendingTitle, line.trim());
+      else if (current && !current.period) current.period = line.trim();
       continue;
     }
     const labelled = line.match(/^(?:项目|比赛|竞赛)(?:名称)?\s*[：:]\s*(.+)$/)?.[1];
-    const title = date?.title || labelled || ((!current || unassignedDate) && line.length <= 105 ? line : '');
-    if (title) {
-      unassignedDate = '';
-      if (title.length > 120) continue;
-      current = { title, notes: [] };
-      groups.push(current);
-    } else if (current) current.notes.push(line);
+    if (labelled && (!current || pendingTitle)) { pushGroup(labelled); continue; }
+    // 短句且无句读的行视为标题候选（等待下一行日期或 bullet）；其余进入当前条目备注
+    if (line.length <= 80 && !/[，,。；;]/.test(line)) { pendingTitle = line; continue; }
+    if (!current && pendingTitle) pushGroup(pendingTitle);
+    if (current) current.notes.push(line);
+    else pendingTitle = line;
   }
-  return groups.map(item => ({ title: item.title, notes: item.notes.join('\n').slice(0, 1200) })).slice(0, 24);
+  if (!current && pendingTitle) pushGroup(pendingTitle);
+  return groups.map(item => ({ title: item.title, ...(item.period ? { period: item.period } : {}), notes: item.notes.join('\n').slice(0, 1200) })).slice(0, 24);
 }
 
 function groupedEducation(lines) {
@@ -119,17 +137,25 @@ export function parseResumeText(text) {
   const heading = blocks.header.slice(0, 12);
   const identity = heading.find(line => /^姓名\s*[：:]/.test(line))?.match(/^姓名\s*[：:]\s*([^\s|｜]+)/)?.[1] ||
     heading.slice(0, 3).find(line => !/^(?:个人简历|求职简历|简历|curriculum vitae)$/i.test(line) &&
-      (/^[\p{Script=Han}·\s]{2,6}$/u.test(line) || /^[A-Za-z][A-Za-z.'-]+(?:\s+[A-Za-z][A-Za-z.'-]+){1,4}$/.test(line))) || '';
+      (/^[\p{Script=Han}·\s]{2,6}$/u.test(line) ||
+        /^\p{Script=Han}{2,4}\s*[A-Za-z·.\s]{2,40}$/u.test(line) ||
+        /^[A-Za-z][A-Za-z.'-]+(?:\s+[A-Za-z][A-Za-z.'-]+){1,4}$/.test(line))) || '';
+  // 中英混排姓名（如「郭芷萱GUO ZHIXUAN」）取中文部分
+  const name = identity.match(/^(\p{Script=Han}{2,4})/u)?.[1]
+    || (/^\p{Script=Han}(?:\s*\p{Script=Han})+$/u.test(identity) ? identity.replace(/\s+/g, '') : identity);
   const header = heading.join('\n');
   const phones = (header.match(mobilePattern) || []).map(phone => phone.replace(/[\s-]/g, ''));
   const mail = header.match(emailPattern) || [];
+  const competitionHint = /(?:竞赛|大赛|挑战赛|数模|建模|APMCM|杯)/i;
   return {
     readable: lines.length > 0,
     rawText: lines.join('\n').slice(0, 7800),
-    basics: { name: /^\p{Script=Han}(?:\s*\p{Script=Han})+$/u.test(identity) ? identity.replace(/\s+/g, '') : identity,
+    basics: { name,
       contact: [...new Set([...phones.slice(0, 1), ...mail.slice(0, 1)])].join(' · '), education: groupedEducation(blocks.education),
       campus: groupedBullets(blocks.campus), skills: groupedBullets(blocks.skills) },
-    projects: [...groupedProjects(blocks.projects),
-      ...groupedProjects(blocks.competitions).map(item => ({ ...item, type: 'competition' }))],
+    projects: [
+      ...groupedProjects(blocks.projects).map(item => competitionHint.test(item.title) ? { ...item, type: 'competition' } : item),
+      ...groupedProjects(blocks.competitions).map(item => ({ ...item, type: 'competition' })),
+    ],
   };
 }

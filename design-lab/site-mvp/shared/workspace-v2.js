@@ -409,7 +409,6 @@
       if (!list.length) {
         const hasAny = state.records.length > 0;
         listEl.innerHTML = `<div class="v2-empty">
-            ${hasAny ? '' : '<figure class="v2-empty-photo"><img src="assets/home/library.jpg" alt="图书馆书架的编辑摄影，象征按年份归档的经历" loading="lazy"></figure>'}
             <span class="v2-empty-mark" aria-hidden="true"></span>
             <p class="v2-empty-kicker">${hasAny ? 'EXPERIENCE · NO MATCH' : 'EXPERIENCE · 00 RECORDS'}</p>
             <strong>${hasAny ? '没有匹配的经历' : '经历库暂时为空'}</strong>
