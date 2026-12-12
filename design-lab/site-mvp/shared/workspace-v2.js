@@ -394,15 +394,8 @@
     }
 
     function renderToolbar() {
-      if (countEl) {
-        countEl.textContent = `${state.records.length} 段经历 · ${countVerified()} 条已确认事实 · ${countMaterials()} 份材料`;
-      }
-      typeButtons.forEach(button => {
-        const type = button.dataset.typeFilter;
-        const count = type === 'all' ? state.records.length : state.records.filter(r => r.type === type).length;
-        const slot = $(`[data-count-for="${type}"]`, button);
-        if (slot) slot.textContent = count;
-      });
+      // 工具栏不再展示统计计数（信息精简）；筛选仅按类型过滤
+      typeButtons.forEach(button => button.setAttribute('aria-pressed', String(state.type === (button.dataset.typeFilter || 'all'))));
     }
 
     function renderList(list = filtered()) {
@@ -438,8 +431,6 @@
             <span class="v2-row-summary">${esc(record.summary)}</span>
             <span class="v2-row-meta">
               <span class="v2-status" data-kind="${record.statusKind}">${esc(record.status)}</span>
-              <span>${record.facts.length} 条事实</span>
-              <span>${record.materials.length} 份材料</span>
             </span>
           </button>
         `).join('')}
@@ -504,18 +495,12 @@
           <div class="v2-detail-head-main">
             <p class="v2-detail-kicker">${esc(record.type)} · ${esc(record.dates)}</p>
             <h2 class="v2-detail-title" tabindex="-1">${esc(record.title)}</h2>
-            <p class="v2-detail-meta"><span>${esc(record.org)}</span><span>${esc(record.role)}</span><span class="v2-detail-ref">REF · ${esc(String(record.id).slice(0, 8).toUpperCase())}</span></p>
-            <dl class="v2-detail-stats">
-              <div><dt>类型</dt><dd>${esc(record.type)}</dd></div>
-              <div><dt>事实</dt><dd>${record.facts.length}<i>条</i></dd></div>
-              <div><dt>材料</dt><dd>${record.materials.length}<i>份</i></dd></div>
-              <div><dt>核验</dt><dd>${esc(record.status)}</dd></div>
-            </dl>
+            <p class="v2-detail-meta"><span>${esc(record.org)}</span><span>${esc(record.role)}</span></p>
           </div>
           <div class="v2-detail-actions">
             <span class="v2-status" data-kind="${record.statusKind}">${esc(record.status)}</span>
             <button class="v2-btn v2-btn--sm" type="button" data-action="edit">${icon('pencil')}编辑</button>
-            <button class="v2-btn v2-btn--sm" type="button" data-action="archive">归档</button>
+            <button class="v2-btn v2-btn--sm" type="button" data-action="archive">删除</button>
           </div>
         </div>
         <p class="v2-detail-summary">${esc(record.summary)}</p>
@@ -930,7 +915,7 @@
     async function handleArchive() {
       if (state.busy || !state.selected) return;
       const rec = state.records.find(r => r.id === state.selected);
-      if (!rec || !confirm(`确定归档经历「${rec.title}」吗？（可在旧版工作台恢复）`)) return;
+      if (!rec || !confirm(`确定删除经历「${rec.title}」吗？`)) return;
       state.busy = true;
       try {
         const updated = await api.postCareerProfile('/archive', {
@@ -942,9 +927,9 @@
         renderToolbar();
         renderList();
         renderDetail();
-        showToast('已归档该经历。');
+        showToast('已删除该经历。');
       } catch (err) {
-        showToast(err.message || '归档失败。');
+        showToast(err.message || '删除失败。');
       } finally {
         state.busy = false;
       }
