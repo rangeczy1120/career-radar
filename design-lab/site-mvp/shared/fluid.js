@@ -39,7 +39,7 @@
   let quad, velocity, dye, divergence, pressure;
 
   const INK_TINT = inkMode ? 'vec3(0.36, 0.44, 0.38)' : 'vec3(0.96, 0.98, 0.93)';
-  const INK_SMOOTH = inkMode ? 'smoothstep(0.003, 0.14, energy) * 0.9' : 'smoothstep(0.006, 0.24, energy)';
+  const INK_SMOOTH = inkMode ? 'smoothstep(0.003, 0.14, energy) * 0.85' : 'smoothstep(0.006, 0.24, energy)';
   const shaders = {
     vertex: `#version 300 es
       in vec2 aPosition;
@@ -304,7 +304,7 @@
   function display() {
     gl.useProgram(programs.display);
     gl.uniform1i(uniforms.display.uTexture, 0);
-    gl.uniform1f(uniforms.display.uOpacity, inkMode ? 0.6 : 0.22);
+    gl.uniform1f(uniforms.display.uOpacity, inkMode ? 0.17 : 0.22);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, dye.read.texture);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, canvas.width, canvas.height);
