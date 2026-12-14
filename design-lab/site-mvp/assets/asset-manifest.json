@@ -2,7 +2,7 @@
   "schemaVersion": "0.6",
   "project": "MOOWORK refined editorial photography / professional workspaces",
   "direction": "low-saturation warm grey-green career photography, unified product UI, scroll-driven editorial motion",
-  "updatedAt": "2026-12-14",
+  "updatedAt": "2026-12-15",
   "source": "StockSnap.io CC0 photography and screenshots of this project's demo pages",
   "assets": [
     {
@@ -336,6 +336,36 @@
       "photographer": "Kris Tian",
       "license": "Unsplash License",
       "note": "岗位发现页 · 美团演示岗位配图（本地生活骑手）"
+    },
+    {
+      "file": "industry/role-product.webp",
+      "title": "Person writing on white board",
+      "source": "Unsplash",
+      "sourceId": "photo-1590103514966-5e2a11c13e21",
+      "sourceUrl": "https://unsplash.com/photos/person-writing-on-white-board-iW9oP7Ljkbg",
+      "photographer": "Slidebean",
+      "license": "Unsplash License",
+      "note": "岗位发现页 · 产品 / 运营岗位配图（产品路线图白板）"
+    },
+    {
+      "file": "industry/role-data.webp",
+      "title": "Woman working on laptop with charts and graphs",
+      "source": "Unsplash",
+      "sourceId": "photo-1763038311036-6d18805537e5",
+      "sourceUrl": "https://unsplash.com/photos/woman-working-on-laptop-with-charts-and-graphs-KNQUEQwTCY4",
+      "photographer": "Apex Virtual Education",
+      "license": "Unsplash License",
+      "note": "岗位发现页 · 数据分析岗位配图（笔记本电脑上的图表）"
+    },
+    {
+      "file": "industry/role-business.webp",
+      "title": "Person holding pencil near laptop computer",
+      "source": "Unsplash",
+      "sourceId": "photo-1454165804606-c3d57bc86b40",
+      "sourceUrl": "https://unsplash.com/photos/person-holding-pencil-near-laptop-computer-5fNmWej4tAA",
+      "photographer": "Scott Graham",
+      "license": "Unsplash License",
+      "note": "岗位发现页 · 商业分析岗位配图（数据图表讨论）"
     }
   ],
   "notes": [

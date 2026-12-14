@@ -1203,8 +1203,18 @@
       [/毕马威|普华永道|德勤|安永|咨询/, 'assets/industry/consulting.webp'],
       [/证券|基金|银行|中金|中信/, 'assets/industry/finance.webp'],
     ];
+    // 岗位方向 → 职业场景摄影（优先于公司配图，让画面更贴近岗位本身的工作内容）
+    const ROLE_PHOTOS = [
+      [/数据分析|数据科学|数据运营|数据挖掘/, 'assets/industry/role-data.webp'],
+      [/商业分析|经营分析|战略|行业研究|行研|咨询/, 'assets/industry/role-business.webp'],
+      [/产品运营|产品经理|产品助理|产品|用户运营|用户增长|增长运营/, 'assets/industry/role-product.webp'],
+    ];
     function pickJobPhoto(raw) {
       const company = String(raw?.company || '');
+      const context = [raw?.title, ...(raw?.tracks || [])].join(' ');
+      for (const [re, src] of ROLE_PHOTOS) {
+        if (re.test(context)) return { src, label: '职业场景摄影' };
+      }
       for (const [re, src] of COMPANY_PHOTOS) {
         if (re.test(company)) return { src, label: '职业场景摄影' };
       }
