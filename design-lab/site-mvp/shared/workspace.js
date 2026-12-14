@@ -848,8 +848,11 @@
     const dockCount = $('[data-dock-count]');
     const runBtn = $('[data-compare-run]');
     const pdfBtn = $('[data-download-pdf]');
-    const delFileBtn = $('[data-action="delete-resume-file"]');
     const deleteBtn = $('[data-vm-delete]');
+    const wallAll = $('[data-wall-all]');
+    const wallBatchDelete = $('[data-wall-batch-delete]');
+    const wallSelected = $('[data-wall-selected]');
+    const wallSortSelect = $('[data-wall-sort]');
 
     const meta = {
       tag: $('[data-exhibit-tag]'), title: $('[data-vm-title]'), sub: $('[data-vm-sub]'),
@@ -865,6 +868,9 @@
     let currentId = '';
     const picked = [];
     let loadingVersions = false;
+    let wallSort = 'time';
+    let visibleVersions = [];
+    const checkedVersions = new Set();
 
     function fmtVersionTime(iso) {
       if (!iso) return '—';
@@ -1040,7 +1046,7 @@
       if (meta.created) meta.created.textContent = v.createdAt;
       if (meta.used) meta.used.textContent = v.boundApp || '未绑定投递';
       if (meta.editLink) meta.editLink.href = v.isBackendBase ? 'resume.html' : `resume.html?version=${encodeURIComponent(v.id)}`;
-      if (deleteBtn) deleteBtn.hidden = Boolean(v.isBackendBase);
+      if (deleteBtn) deleteBtn.hidden = false;
       if (scroll && stage) {
         const top = stage.getBoundingClientRect().top + window.scrollY - 84;
         window.scrollTo({ top, behavior: reduceMotion.matches ? 'auto' : 'smooth' });
@@ -1061,25 +1067,82 @@
       });
     }
 
+    function versionTime(v) {
+      const t = Date.parse(String(v.createdAt || '').replace(' ', 'T'));
+      return Number.isNaN(t) ? Number.MAX_SAFE_INTEGER : t;
+    }
+    const roleKey = v => (v.target || (v.jobTitle ? [v.jobCompany, v.jobTitle].filter(Boolean).join(' · ') : '') || '未指定岗位').trim();
+    function sortVersions(list) {
+      if (wallSort !== 'role') return [...list].sort((a, b) => versionTime(b) - versionTime(a));
+      const groups = new Map();
+      for (const v of list) {
+        const key = roleKey(v).toLowerCase();
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key).push(v);
+      }
+      return [...groups.values()]
+        .map(items => ({ items: items.sort((a, b) => versionTime(b) - versionTime(a)), latest: Math.max(...items.map(versionTime)) }))
+        .sort((a, b) => b.latest - a.latest || roleKey(a.items[0]).localeCompare(roleKey(b.items[0]), 'zh'))
+        .flatMap(group => group.items);
+    }
+    const deleteConfirmText = v => v.isBackendBase
+      ? '确定删除当前后台底稿吗？将删除已上传的简历文件与提取的摘要/基础信息，已保存的版本快照不受影响。'
+      : `确定删除简历版本「${v.title}」吗？删除后不可恢复。`;
+    async function removeVersion(v) {
+      if (v.isBackendBase) {
+        if (!backendResume) return;
+        backendResume = await api.deleteResumeFile(backendResume.revision, true);
+        if (pdfBtn) pdfBtn.hidden = !backendResume.file;
+        return;
+      }
+      if (v.isServerVersion) { await api.deleteResumeVersion(v.id); return; }
+      api.deleteVersion(v.id);
+    }
+    async function deleteVersions(ids) {
+      const failed = [];
+      for (const id of ids) {
+        const v = allVersions.find(item => item.id === id);
+        if (!v) continue;
+        try { await removeVersion(v); } catch (err) { failed.push(err.message || '删除失败'); }
+      }
+      ids.forEach(id => checkedVersions.delete(id));
+      await reloadVersions();
+      return failed;
+    }
+    function syncWallTools() {
+      const count = checkedVersions.size;
+      if (wallSelected) wallSelected.textContent = String(count);
+      if (wallBatchDelete) wallBatchDelete.disabled = count === 0;
+      if (wallAll) {
+        const ids = visibleVersions.map(v => v.id);
+        const pickedCount = ids.filter(id => checkedVersions.has(id)).length;
+        wallAll.checked = ids.length > 0 && pickedCount === ids.length;
+        wallAll.indeterminate = pickedCount > 0 && pickedCount < ids.length;
+      }
+    }
+
     function renderWall() {
       const q = (search?.value || '').trim().toLowerCase();
-      const visible = allVersions.filter(v => {
+      visibleVersions = sortVersions(allVersions.filter(v => {
         const stOk = activeStatus === 'all' || v.status === activeStatus;
         const textOk = !q || [v.title, v.target, v.templateName, v.boundApp].join(' ').toLowerCase().includes(q);
         return stOk && textOk;
-      });
-      if (countEl) countEl.textContent = `${visible.length} 个版本`;
-      if (!visible.length) {
+      }));
+      if (countEl) countEl.textContent = `${visibleVersions.length} 个版本`;
+      if (!visibleVersions.length) {
         wall.innerHTML = '<p class="ws-empty" style="grid-column:1/-1">没有匹配的版本。去 <a href="resume.html" style="text-decoration:underline">AI 简历</a> 生成并保存一个新版本试试。</p>';
+        syncWallTools();
         return;
       }
-      wall.innerHTML = visible.map(v => {
+      wall.innerHTML = visibleVersions.map(v => {
         const firstItems = (v.sections || []).slice(0, 3).map(sec =>
           `<h4>${esc(sec.title)}</h4><p>${esc((sec.items || []).map(i => i.title).join(' · ') || '—')}</p>`
         ).join('');
+        const checked = checkedVersions.has(v.id);
         return `
           <article class="v-card${picked.includes(v.id) ? ' is-picked' : ''}" data-version="${esc(v.id)}" data-status="${esc(v.status)}" ${v.id === currentId ? 'aria-current="true"' : ''}>
             <div class="v-thumb">
+              <label class="v-check" title="勾选后可批量删除"><input type="checkbox" data-wall-check="${esc(v.id)}" aria-label="选择版本：${esc(v.title)}" ${checked ? 'checked' : ''}></label>
               <div class="doc-mini" aria-hidden="true">
                 <div class="mini-name"><b>${esc(v.name)}</b><span>${esc((v.contact || '').slice(0, 40))}</span></div>
                 <p class="mini-work">${esc(v.target)}</p>
@@ -1095,12 +1158,14 @@
               <p>${esc(v.target)} · ${esc(v.createdAt)}</p>
               <div class="v-foot">
                 <button class="mini-btn" type="button" data-open="${esc(v.id)}">展台查看</button>
+                <button class="v-del" type="button" data-vdel="${esc(v.id)}">删除</button>
                 <button class="pick" type="button" data-pick="${esc(v.id)}" aria-pressed="${picked.includes(v.id)}">${picked.includes(v.id) ? '已选' : '比较'}</button>
               </div>
             </div>
           </article>`;
       }).join('');
       syncDock();
+      syncWallTools();
     }
 
     async function reloadVersions() {
@@ -1125,6 +1190,9 @@
       for (let i = picked.length - 1; i >= 0; i--) {
         if (!allVersions.some(v => v.id === picked[i])) picked.splice(i, 1);
       }
+      for (const id of [...checkedVersions]) {
+        if (!allVersions.some(v => v.id === id)) checkedVersions.delete(id);
+      }
       syncStats();
       if (!allVersions.some(v => v.id === currentId)) currentId = allVersions[0]?.id || '';
       renderWall();
@@ -1132,9 +1200,17 @@
       if (loadError) showToast('服务端版本加载失败：' + loadError);
     }
 
-    wall.addEventListener('click', event => {
+    wall.addEventListener('click', async event => {
       const openBtn = event.target.closest('[data-open]');
       if (openBtn) { openVersion(openBtn.dataset.open, true); return; }
+      const delCardBtn = event.target.closest('[data-vdel]');
+      if (delCardBtn) {
+        const v = allVersions.find(item => item.id === delCardBtn.dataset.vdel);
+        if (!v || !confirm(deleteConfirmText(v))) return;
+        const failed = await deleteVersions([v.id]);
+        showToast(failed.length ? '删除失败：' + failed[0] : '已删除该版本。');
+        return;
+      }
       const pickBtn = event.target.closest('[data-pick]');
       if (pickBtn) {
         const id = pickBtn.dataset.pick;
@@ -1146,6 +1222,30 @@
         }
         syncDock();
       }
+    });
+    wall.addEventListener('change', event => {
+      const box = event.target.closest('[data-wall-check]');
+      if (!box) return;
+      if (box.checked) checkedVersions.add(box.dataset.wallCheck);
+      else checkedVersions.delete(box.dataset.wallCheck);
+      syncWallTools();
+    });
+    wallAll?.addEventListener('change', () => {
+      if (wallAll.checked) visibleVersions.forEach(v => checkedVersions.add(v.id));
+      else visibleVersions.forEach(v => checkedVersions.delete(v.id));
+      renderWall();
+    });
+    wallSortSelect?.addEventListener('change', () => {
+      wallSort = wallSortSelect.value === 'role' ? 'role' : 'time';
+      renderWall();
+    });
+    wallBatchDelete?.addEventListener('click', async () => {
+      const ids = [...checkedVersions].filter(id => allVersions.some(v => v.id === id));
+      if (!ids.length) return;
+      if (!confirm(`确定删除所选的 ${ids.length} 个版本吗？删除后不可恢复。`)) return;
+      wallBatchDelete.disabled = true;
+      const failed = await deleteVersions(ids);
+      showToast(failed.length ? '部分版本删除失败：' + failed[0] : `已删除 ${ids.length} 个版本。`);
     });
 
     $$('[data-version-filter]').forEach(tab => {
@@ -1250,34 +1350,9 @@
 
     deleteBtn?.addEventListener('click', async () => {
       const v = allVersions.find(item => item.id === currentId);
-      if (!v || v.isBackendBase) return;
-      if (!confirm(`确定删除简历版本「${v.title}」吗？删除后不可恢复。`)) return;
-      try {
-        if (v.isServerVersion) {
-          await api.deleteResumeVersion(v.id);
-          showToast('已删除该版本快照。');
-        } else {
-          api.deleteVersion(v.id);
-          showToast('已删除该本机版本快照。');
-        }
-        await reloadVersions();
-      } catch (err) {
-        showToast(err.message || '删除版本失败，请重试。');
-      }
-    });
-
-    delFileBtn?.addEventListener('click', async () => {
-      if (!backendResume?.file) return;
-      if (!confirm(`确定删除已上传的简历文件「${backendResume.file.name}」吗？\n\n将同时清空已提取的简历摘要；已保存的版本快照不受影响。`)) return;
-      try {
-        backendResume = await api.deleteResumeFile(backendResume.revision, true);
-        if (pdfBtn) pdfBtn.hidden = !backendResume.file;
-        if (delFileBtn) delFileBtn.hidden = !backendResume.file;
-        await reloadVersions();
-        showToast('已删除已上传的简历文件及摘要。');
-      } catch (err) {
-        showToast(err.message || '删除简历失败。');
-      }
+      if (!v || !confirm(deleteConfirmText(v))) return;
+      const failed = await deleteVersions([v.id]);
+      showToast(failed.length ? '删除失败：' + failed[0] : '已删除该版本。');
     });
 
     $('[data-vm-apply]')?.addEventListener('click', async () => {
@@ -1361,7 +1436,6 @@
       try {
         backendResume = await api.getResume();
         if (pdfBtn) pdfBtn.hidden = !backendResume.file;
-        if (delFileBtn) delFileBtn.hidden = !backendResume.file;
       } catch {}
       reloadVersions();
     })();

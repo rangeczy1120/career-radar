@@ -750,6 +750,20 @@
 .v2 .version-wall-head{margin:28px 0 12px;padding-bottom:9px;border-bottom:1px solid var(--v2-line-strong)}
 .v2 .version-wall-head h2{font-family:var(--v2-serif);font-size:22px;font-weight:600}
 .v2 .version-wall-head p{font-family:var(--mono);font-size:9px;letter-spacing:.1em;color:var(--v2-faint)}
+.v2 .version-wall-head{align-items:center;gap:10px 16px}
+.v2 .wall-tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}
+.v2 .wall-all{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--v2-muted);cursor:pointer;white-space:nowrap}
+.v2 .wall-all input,.v2 .v-check input{-webkit-appearance:none;appearance:none;width:15px;height:15px;margin:0;border:1.5px solid var(--v2-line-strong);border-radius:3px;background:#fff;cursor:pointer;display:grid;place-items:center}
+.v2 .wall-all input:checked,.v2 .v-check input:checked{background:var(--v2-deep) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2 6.2 4.7 9 10 3.4' fill='none' stroke='%23fff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 10px 10px no-repeat;border-color:var(--v2-deep)}
+.v2 .wall-all input:indeterminate{background:var(--v2-deep) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6h7' fill='none' stroke='%23fff' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E") center / 10px 10px no-repeat;border-color:var(--v2-deep)}
+.v2 .wall-del{padding:0;border:0;background:none;font-size:12.5px;color:#8A4439;cursor:pointer;text-decoration:underline;text-underline-offset:3px;white-space:nowrap}
+.v2 .wall-del:disabled{opacity:.4;cursor:default;text-decoration:none}
+.v2 .wall-del span{font-family:var(--mono);font-size:11px}
+.v2 .wall-sort{min-height:32px;font-size:12.5px}
+.v2 .v-thumb{position:relative}
+.v2 .v-check{position:absolute;left:10px;top:10px;z-index:2;display:inline-flex;padding:3px;background:rgb(251 248 241 / 88%);border-radius:3px;cursor:pointer}
+.v2 .v-del{padding:0;border:0;background:none;font-size:11px;color:#8A4439;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.v2 .v-del:hover{color:#6E3229}
 .v2 .version-wall{gap:14px}
 .v2 .v-card{border:1px solid var(--v2-line);border-radius:0;background:rgb(251 248 241 / 62%);transition:border-color .18s var(--ease),background .18s var(--ease)}
 .v2 .v-card:hover{transform:none;box-shadow:none;border-color:var(--v2-line-strong);background:rgb(251 248 241 / 92%)}
