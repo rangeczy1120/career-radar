@@ -2,7 +2,7 @@
 // 身份约定：登录后由 Worker 入口把 oai-authenticated-user-id 覆盖为 'user:' + userId；
 // 未登录保持原身份（本地预览 device:、生产网关注入），行为不变。
 export const sessionCookieName = 'cr_session';
-export const passwordMinLength = 12;
+export const passwordMinLength = 6;
 export const passwordMaxLength = 128;
 const usernameMinLength = 3;
 const usernameMaxLength = 32;
@@ -74,11 +74,11 @@ function clearCookieHeader(request) {
   return `${sessionCookieName}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax` + secureFlag(request);
 }
 
-async function readJsonBody(request) {
+async function readJsonBody(request, limit = 8192) {
   if (!request.headers.get('content-type')?.startsWith('application/json')) {
     throw new AuthError('请求须为 JSON。', 415, 'VALIDATION');
   }
-  if (!request.body || Number(request.headers.get('content-length')) > 8192) {
+  if (!request.body || Number(request.headers.get('content-length')) > limit) {
     throw new AuthError('请求内容过大或为空。', 413, 'VALIDATION');
   }
   const text = await request.text();
@@ -203,9 +203,40 @@ function publicUser(account) {
   return {
     id: account.userId,
     username: account.username,
-    ...(account.email ? { email: account.email } : { email: null }),
+    email: account.email || null,
     createdAt: account.createdAt,
+    birthday: account.birthday || null,
+    gender: account.gender || null,
+    city: account.city || '',
+    school: account.school || '',
+    avatarUpdatedAt: account.avatarUpdatedAt || null,
   };
+}
+
+const indexEntry = account => ({
+  userId: account.userId, username: account.username, email: account.email || null, createdAt: account.createdAt,
+  birthday: account.birthday || null, gender: account.gender || null,
+  city: account.city || '', school: account.school || '', avatarUpdatedAt: account.avatarUpdatedAt || null,
+});
+const avatarKey = userId => 'auth-avatars/' + userId;
+
+async function accountByUserId(bucket, userId) {
+  const object = await bucket.get(accountByIdKey(userId));
+  if (!object) return null;
+  let index;
+  try { index = await object.json(); } catch { return null; }
+  if (!index?.username) return null;
+  const account = await getAccount(bucket, normalizeUsername(index.username));
+  return account && account.userId === userId ? account : null;
+}
+
+async function writeAccount(bucket, account) {
+  await bucket.put(await accountKey(account.usernameNorm || normalizeUsername(account.username)), JSON.stringify(account), {
+    httpMetadata: { contentType: 'application/json' },
+  });
+  await bucket.put(accountByIdKey(account.userId), JSON.stringify(indexEntry(account)), {
+    httpMetadata: { contentType: 'application/json' },
+  });
 }
 
 function validateCredentials(body) {
@@ -247,9 +278,9 @@ async function register(bucket, request, body) {
   });
   if (!saved) throw new AuthError('这个用户名已被使用，请换一个。', 409, 'USERNAME_TAKEN');
   await recordRegisterAttempt(bucket, registerKey);
-  await bucket.put(accountByIdKey(account.userId), JSON.stringify({
-    username: account.username, email: account.email, createdAt: account.createdAt,
-  }), { onlyIf: { etagDoesNotMatch: '*' }, httpMetadata: { contentType: 'application/json' } });
+  await bucket.put(accountByIdKey(account.userId), JSON.stringify(indexEntry(account)), {
+    onlyIf: { etagDoesNotMatch: '*' }, httpMetadata: { contentType: 'application/json' },
+  });
   const token = await createSession(bucket, account.userId);
   return json({ user: publicUser(account), authenticated: true }, 201, {
     'set-cookie': sessionCookieHeader(request, token, sessionTtlMs / 1000),
@@ -290,6 +321,118 @@ async function logout(bucket, request) {
   return json({ ok: true }, 200, { 'set-cookie': clearCookieHeader(request) });
 }
 
+function validateProfile(body) {
+  const username = typeof body?.username === 'string' ? body.username.trim() : '';
+  if (username.length < usernameMinLength || username.length > usernameMaxLength || !usernamePattern.test(username)) {
+    throw new AuthError('用户名需为 3 至 32 位字母、数字、下划线或连字符。', 400, 'VALIDATION');
+  }
+  const emailRaw = typeof body?.email === 'string' ? body.email.trim() : '';
+  if (emailRaw && (emailRaw.length > 200 || !emailPattern.test(emailRaw))) {
+    throw new AuthError('邮箱格式不正确。', 400, 'VALIDATION');
+  }
+  const birthdayRaw = typeof body?.birthday === 'string' ? body.birthday.trim() : '';
+  let birthday = null;
+  if (birthdayRaw) {
+    const matched = birthdayRaw.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    const parsed = matched ? new Date(birthdayRaw + 'T00:00:00Z') : null;
+    if (!matched || Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== birthdayRaw) {
+      throw new AuthError('生日格式不正确。', 400, 'VALIDATION');
+    }
+    if (Number(matched[1]) < 1940 || parsed.getTime() > Date.now()) {
+      throw new AuthError('请填写有效的生日日期。', 400, 'VALIDATION');
+    }
+    birthday = birthdayRaw;
+  }
+  const genderRaw = typeof body?.gender === 'string' ? body.gender : '';
+  const gender = ['male', 'female', 'other'].includes(genderRaw) ? genderRaw : null;
+  const short = (value, max) => typeof value === 'string' ? value.trim().slice(0, max) : '';
+  return {
+    username, email: emailRaw || null, birthday, gender,
+    city: short(body?.city, 40), school: short(body?.school, 60),
+  };
+}
+
+async function updateProfile(bucket, request, body) {
+  const userId = await identityFromSession(bucket, request);
+  if (!userId) throw new AuthError('请先登录。', 401, 'UNAUTHORIZED');
+  const account = await accountByUserId(bucket, userId);
+  if (!account) throw new AuthError('账号不存在，请重新登录。', 404, 'NOT_FOUND');
+  const next = validateProfile(body);
+  const oldNorm = normalizeUsername(account.username);
+  const newNorm = normalizeUsername(next.username);
+  const updated = {
+    ...account, username: next.username, usernameNorm: newNorm, email: next.email,
+    birthday: next.birthday, gender: next.gender, city: next.city, school: next.school,
+    updatedAt: new Date().toISOString(),
+  };
+  if (newNorm !== oldNorm) {
+    const existing = await getAccount(bucket, newNorm);
+    if (existing && existing.userId !== userId) throw new AuthError('这个用户名已被使用，请换一个。', 409, 'USERNAME_TAKEN');
+    const saved = await bucket.put(await accountKey(newNorm), JSON.stringify(updated), {
+      onlyIf: { etagDoesNotMatch: '*' }, httpMetadata: { contentType: 'application/json' },
+    });
+    if (!saved) throw new AuthError('这个用户名已被使用，请换一个。', 409, 'USERNAME_TAKEN');
+    await bucket.delete(await accountKey(oldNorm));
+    await bucket.put(accountByIdKey(userId), JSON.stringify(indexEntry(updated)), {
+      httpMetadata: { contentType: 'application/json' },
+    });
+  } else {
+    await writeAccount(bucket, updated);
+  }
+  return json({ ok: true, user: publicUser(updated) });
+}
+
+async function saveAvatar(bucket, request) {
+  const userId = await identityFromSession(bucket, request);
+  if (!userId) throw new AuthError('请先登录。', 401, 'UNAUTHORIZED');
+  const account = await accountByUserId(bucket, userId);
+  if (!account) throw new AuthError('账号不存在，请重新登录。', 404, 'NOT_FOUND');
+  const body = await readJsonBody(request, 3 * 1024 * 1024);
+  const dataUrl = typeof body?.dataUrl === 'string' ? body.dataUrl : '';
+  const matched = dataUrl.match(/^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/);
+  if (!matched) throw new AuthError('请选择 JPG、PNG 或 WebP 图片。', 400, 'VALIDATION');
+  const mime = matched[1];
+  const bytes = fromBase64(matched[2]);
+  if (!bytes.length || bytes.length > 2 * 1024 * 1024) throw new AuthError('头像图片不能超过 2 MB。', 413, 'VALIDATION');
+  const magicOk = (mime === 'image/png' && bytes[0] === 0x89 && bytes[1] === 0x50) ||
+    (mime === 'image/jpeg' && bytes[0] === 0xff && bytes[1] === 0xd8) ||
+    (mime === 'image/webp' && bytes[8] === 0x57 && bytes[9] === 0x45 && bytes[10] === 0x42 && bytes[11] === 0x50);
+  if (!magicOk) throw new AuthError('图片文件格式不正确。', 400, 'VALIDATION');
+  await bucket.put(avatarKey(userId), bytes, {
+    httpMetadata: { contentType: mime }, customMetadata: { contentType: mime },
+  });
+  const updated = { ...account, avatarUpdatedAt: new Date().toISOString() };
+  await writeAccount(bucket, updated);
+  return json({ ok: true, user: publicUser(updated) });
+}
+
+async function sendAvatar(bucket, request) {
+  const userId = await identityFromSession(bucket, request);
+  if (!userId) return json({ error: '请先登录。' }, 401);
+  const object = await bucket.get(avatarKey(userId));
+  if (!object) return json({ error: '尚未上传头像。' }, 404);
+  const bytes = new Uint8Array(await object.arrayBuffer());
+  return new Response(bytes, {
+    status: 200,
+    headers: {
+      'content-type': object.httpMetadata?.contentType || object.customMetadata?.contentType || 'image/png',
+      'cache-control': 'private, no-cache',
+      'x-content-type-options': 'nosniff',
+    },
+  });
+}
+
+async function removeAvatar(bucket, request) {
+  const userId = await identityFromSession(bucket, request);
+  if (!userId) throw new AuthError('请先登录。', 401, 'UNAUTHORIZED');
+  const account = await accountByUserId(bucket, userId);
+  if (!account) throw new AuthError('账号不存在，请重新登录。', 404, 'NOT_FOUND');
+  await bucket.delete(avatarKey(userId));
+  const updated = { ...account, avatarUpdatedAt: null };
+  await writeAccount(bucket, updated);
+  return json({ ok: true, user: publicUser(updated) });
+}
+
 export async function authEndpoint(env, request, url) {
   const path = url.pathname.slice('/api/auth'.length) || '/session';
   const bucket = env.BUCKET;
@@ -300,14 +443,21 @@ export async function authEndpoint(env, request, url) {
       if (!userId) return json({ authenticated: false });
       const object = await bucket.get(accountByIdKey(userId));
       const account = object ? await object.json().catch(() => null) : null;
-      return json({ authenticated: true, user: publicUser(account) });
+      return json({ authenticated: true, user: { ...publicUser(account || {}), id: userId } });
     }
-    if (request.method !== 'POST') return json({ error: '操作不支持。' }, 405);
+    if (request.method === 'GET' && path === '/avatar') return await sendAvatar(bucket, request);
+    if (request.method !== 'POST' && request.method !== 'DELETE') return json({ error: '操作不支持。' }, 405);
     if (request.headers.get('origin') !== url.origin) {
       throw new AuthError('请求必须来自本站。', 403, 'FORBIDDEN');
     }
-    if (path === '/logout') return await logout(bucket, request);
+    if (path === '/logout' && request.method === 'POST') return await logout(bucket, request);
+    if (path === '/avatar') {
+      if (request.method === 'DELETE') return await removeAvatar(bucket, request);
+      return await saveAvatar(bucket, request);
+    }
+    if (request.method !== 'POST') return json({ error: '操作不支持。' }, 405);
     const body = await readJsonBody(request);
+    if (path === '/profile') return await updateProfile(bucket, request, body);
     if (path === '/register') return await register(bucket, request, body);
     if (path === '/login') return await login(bucket, request, body);
     if (path === '/change-password' || path === '/import-device') {

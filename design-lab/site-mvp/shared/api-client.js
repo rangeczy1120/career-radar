@@ -271,6 +271,7 @@
   const listResumeVersions = () => requestJson('/api/resume-versions');
   const getResumeVersion = id => requestJson('/api/resume-versions/' + encodeURIComponent(id));
   const saveResumeVersion = payload => postJson('/api/resume-versions', payload);
+  const deleteResumeVersion = versionId => requestJson('/api/resume-versions/' + encodeURIComponent(versionId), { method: 'DELETE' });
   async function exportResumeVersion(versionId) {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(new DOMException('导出超时', 'TimeoutError')), TIMEOUTS.export);
@@ -385,7 +386,7 @@
     getCareerProfile, postCareerProfile, ensureCareerProfile,
     getProjectSources, getProjectSourceDetail, projectSourceDownloadUrl, uploadProjectSource,
     getBuilder, saveDeepSeekKey, draftResume, exportResume, uploadWordTemplate,
-    listResumeVersions, getResumeVersion, saveResumeVersion, exportResumeVersion,
+    listResumeVersions, getResumeVersion, saveResumeVersion, deleteResumeVersion, exportResumeVersion,
     listApplications, getApplication, createApplication, updateApplication, appendApplicationEvent,
     readSavedJobs, writeSavedJobs,
     readVersions, saveVersion, deleteVersion,

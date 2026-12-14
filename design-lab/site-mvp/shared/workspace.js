@@ -164,10 +164,22 @@
       draft: null, // result from POST /api/resume-builder/draft
       items: [],   // flat editable items for /export
       busy: false,
+      hasCandidate: false, // 是否已导入自己的经历/简历（未导入时不展示演示岗位自带的匹配分）
+      feedIsDemo: true, // 岗位目录仍是演示数据（匹配分未按用户简历重新计算）
     };
 
     const jobScore = job => (job?.scores || []).reduce((a, b) => a + (Number(b) || 0), 0);
+    const matchReady = () => state.hasCandidate && !state.feedIsDemo;
     const currentJob = () => state.jobs.find(j => j.id === state.selectedJobId) || null;
+    function hasCandidateData(profileData, resumeData) {
+      const profile = profileData?.profile || {};
+      if ((profile.experiences || []).some(exp => exp.state !== 'archived')) return true;
+      if (!resumeData) return false;
+      if (String(resumeData.summary || '').trim()) return true;
+      const basics = resumeData.basics || {};
+      if ((basics.education || []).length || (basics.skills || []).length || (basics.campus || []).length) return true;
+      return (resumeData.materials || []).length > 0;
+    }
 
     function isMaterialEligible(item) {
       const counts = state.resume?.confirmedFactCounts;
@@ -234,7 +246,7 @@
       state.target = `${job.company} / ${job.title}`;
       if (jobMark) jobMark.textContent = (job.company || '岗').slice(0, 1);
       if (jobCompany) jobCompany.textContent = `${job.company} · ${(job.cities || []).join('/')}`;
-      if (jobSub) jobSub.textContent = `${job.title} · 匹配 ${jobScore(job)} 分`;
+      if (jobSub) jobSub.textContent = matchReady() ? `${job.title} · 匹配 ${jobScore(job)} 分` : job.title;
       if (jobHint) jobHint.textContent = job.jd?.[0] || job.requirement || '已载入岗位 JD 与匹配分析。';
 
       // 自动读取该岗位已保存的素材组合，或默认勾选前 4 个可用素材
@@ -251,8 +263,6 @@
     function renderMaterials() {
       if (!materialsBox) return;
       const list = state.resume?.materials || [];
-      const counts = state.resume?.confirmedFactCounts;
-      const briefs = new Set(state.resume?.projectBriefIds || []);
       if (!list.length) {
         materialsBox.innerHTML = '<p class="hint">素材库为空。请先到 <a href="experience.html" style="text-decoration:underline">经历库</a> 添加经历。</p>';
         syncProgress();
@@ -260,20 +270,10 @@
       }
       materialsBox.innerHTML = list.map(item => {
         const eligible = isMaterialEligible(item);
-        const hasBrief = briefs.has(item.id);
-        const confirmed = counts ? (counts[item.id] || 0) : null;
-        const badge = hasBrief
-          ? '<span class="chip ok">项目简介</span>'
-          : confirmed === null
-            ? `<span class="chip ok">${esc(item.category)}</span>`
-            : confirmed > 0
-              ? `<span class="chip ok">${confirmed} 条已确认</span>`
-              : '<span class="chip warn">需先在经历库确认</span>';
         const checked = eligible && state.selectedMaterials.has(item.id);
         return `<label class="ws-check" style="${eligible ? '' : 'opacity:.65'}">
           <input type="checkbox" value="${esc(item.id)}" data-mat-box ${checked ? 'checked' : ''} ${eligible ? '' : 'disabled'}>
           <span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(item.title)}">${esc(item.title)}</span>
-          ${badge}
         </label>`;
       }).join('') + '<p class="hint">仅展示有「项目简介」或「已确认事实」的可勾选素材；未确认项请先到 <a href="experience.html" style="text-decoration:underline">经历库</a> 一键确认。</p>';
       syncProgress();
@@ -371,9 +371,15 @@
       return sections;
     }
 
+    function applyTemplatePreview() {
+      if (!paper) return;
+      paper.setAttribute('data-paper-template', state.templateId || 'finance-classic');
+    }
+
     function renderPaper() {
       if (!paper) return;
       paper.classList.add('word-classic');
+      applyTemplatePreview();
       const sections = state.draft ? state.draft.sections : buildPreviewSectionsBeforeDraft();
       let flatIdx = 0;
       const sectionsHtml = sections.map(sec => `
@@ -584,13 +590,11 @@
       updateStatus('', '待生成', 'warn');
     });
 
+    const sampleHref = id => '/api/resume-builder/sample?template=' + encodeURIComponent(id || 'finance-classic');
     templateSelect?.addEventListener('change', () => {
       state.templateId = templateSelect.value;
-      if (sampleLink) {
-        sampleLink.href = state.templateId === 'standard'
-          ? '/api/resume-builder/sample'
-          : '/api/resume-builder/sample?template=finance-classic';
-      }
+      if (sampleLink) sampleLink.href = sampleHref(state.templateId);
+      applyTemplatePreview();
     });
 
     templateUploadInput?.addEventListener('change', async () => {
@@ -605,6 +609,8 @@
           templateSelect.innerHTML = res.templates.map(t => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('');
           state.templateId = res.selected || res.templates[0].id;
           templateSelect.value = state.templateId;
+          if (sampleLink) sampleLink.href = sampleHref(state.templateId);
+          applyTemplatePreview();
         }
         showToast(`Word 模板「${file.name}」已保存并设为当前导出模板！`);
       } catch (err) {
@@ -757,13 +763,6 @@
         }
         return;
       }
-      const pill = event.target.closest('[data-template]');
-      if (pill) {
-        $$('[data-template]').forEach(item => item.setAttribute('aria-pressed', String(item === pill)));
-        paper?.classList.toggle('compact', pill.dataset.template === 'compact');
-        showToast(pill.dataset.template === 'compact' ? '预览已切换为紧凑单页。' : '预览已切换为专业单页。');
-        return;
-      }
       const collapse = event.target.closest('[data-collapse]');
       if (collapse) {
         const side = collapse.dataset.collapse;
@@ -777,8 +776,13 @@
       updateStatus('正在加载岗位、经历素材与 Word 模板…', '加载中', 'info');
       try {
         await api.ready;
-        const [feed, resume, builder] = await Promise.all([api.getJobs(), api.getResume(), api.getBuilder()]);
-        state.jobs = (feed.jobs || []).slice().sort((a, b) => jobScore(b) - jobScore(a));
+        const [feed, resume, builder, profileData] = await Promise.all([
+          api.getJobs(), api.getResume(), api.getBuilder(), Promise.resolve(api.getCareerProfile?.()).catch(() => null),
+        ]);
+        state.feedIsDemo = /合成演示数据/.test(String(feed.note || ''));
+        state.hasCandidate = hasCandidateData(profileData, resume);
+        state.jobs = (feed.jobs || []).slice();
+        if (matchReady()) state.jobs.sort((a, b) => jobScore(b) - jobScore(a));
         state.resume = resume;
         state.builder = builder;
         state.name = resume.basics?.name || '';
@@ -789,13 +793,14 @@
           const preferred = builder.templates.find(t => t.id === 'finance-classic') || builder.templates[0];
           state.templateId = preferred.id;
           templateSelect.value = state.templateId;
+          if (sampleLink) sampleLink.href = sampleHref(state.templateId);
         }
         renderDeepSeekBadge();
         renderPdfStatus();
 
         if (jobSelect) {
           jobSelect.innerHTML = state.jobs.length
-            ? state.jobs.map(j => `<option value="${esc(j.id)}">${esc(j.company)} · ${esc(j.title)} · ${jobScore(j)} 分</option>`).join('')
+            ? state.jobs.map(j => `<option value="${esc(j.id)}">${esc(j.company)} · ${esc(j.title)}${matchReady() ? ` · ${jobScore(j)} 分` : ''}</option>`).join('')
             : '<option value="">暂无岗位</option>';
         }
 
@@ -815,6 +820,7 @@
             if (savedVer.templateId && templateSelect) {
               state.templateId = savedVer.templateId;
               templateSelect.value = savedVer.templateId;
+              if (sampleLink) sampleLink.href = sampleHref(state.templateId);
             }
             if (savedVer.items?.length) {
               state.draft = {
@@ -859,6 +865,15 @@
     const dockCount = $('[data-dock-count]');
     const runBtn = $('[data-compare-run]');
     const pdfBtn = $('[data-download-pdf]');
+    const deleteBtn = $('[data-vm-delete]');
+    const wallAll = $('[data-wall-all]');
+    const wallBatchDelete = $('[data-wall-batch-delete]');
+    const wallSelected = $('[data-wall-selected]');
+    const wallSortSelect = $('[data-wall-sort]');
+    const exhibitEl = $('.exhibit');
+    const wallHeadEl = $('.version-wall-head');
+    const versionsBarEl = $('.versions-bar');
+    const versionsEmptyEl = $('[data-versions-empty]');
 
     const meta = {
       tag: $('[data-exhibit-tag]'), title: $('[data-vm-title]'), sub: $('[data-vm-sub]'),
@@ -874,6 +889,9 @@
     let currentId = '';
     const picked = [];
     let loadingVersions = false;
+    let wallSort = 'time';
+    let visibleVersions = [];
+    const checkedVersions = new Set();
 
     function fmtVersionTime(iso) {
       if (!iso) return '—';
@@ -901,8 +919,11 @@
         templateId: v.templateId,
         templateName: v.templateName,
         name: v.name,
-        contact: '',
-        sections: [],
+        contact: v.contact || '',
+        sections: (Array.isArray(v.preview) ? v.preview : []).map(section => ({
+          title: section.title,
+          items: (section.items || []).map(title => ({ title })),
+        })),
         items: null,
         sectionsLoaded: false,
         factsLabel: `基于经历库 r${v.profileRevision}${v.derivedFrom ? ' · 自历史版本继续' : ''}`,
@@ -921,6 +942,7 @@
       const data = await api.getResumeVersion(v.id);
       const detail = data.version || {};
       v.sections = detail.sections || [];
+      if (detail.contact) v.contact = detail.contact;
       v.factsSnapshot = detail.factsSnapshot || [];
       v.factStatus = data.factStatus || [];
       v.factsMissing = data.factsMissing || 0;
@@ -972,22 +994,32 @@
       return {
         id: 'backend-current',
         isBackendBase: true,
-        title: res.file ? `当前已上传 PDF · ${res.file.name}` : '当前后台基础档案',
-        target: '通用基础简历（来自 /api/resume）',
-        templateName: res.file ? `PDF 原件 (${Math.round(res.file.size / 1024)} KB)` : '后台结构化素材',
-        name: basics.name || '未提取姓名',
+        title: res.file ? `已上传简历 · ${res.file.name}` : '当前基础简历',
+        target: '通用基础简历',
+        templateName: res.file ? `PDF 原件 (${Math.round(res.file.size / 1024)} KB)` : '基础信息汇总',
+        name: basics.name || '未填写姓名',
         contact: basics.contact || '',
         sections,
-        factsLabel: `${res.materials?.length || 0} 条后台素材`,
+        factsLabel: `经历素材 ${res.materials?.length || 0} 条`,
         status: 'generated',
-        statusText: res.file ? '已上传 PDF' : '基础档案',
+        statusText: res.file ? '已上传 PDF' : '基础简历',
         statusCls: 'ok',
         createdAt: res.file?.updated ? res.file.updated.slice(0, 16).replace('T', ' ') : (res.summaryUpdated?.slice(0, 16).replace('T', ' ') || '实时读取'),
-        boundApp: '基础底稿',
+        boundApp: '基础简历',
         note: res.file
-          ? '这是你上传到后端的真实 PDF 简历及解析出的结构化素材。点击上方「下载已上传 PDF」可下载原件，或在「AI 简历」中针对具体岗位生成定制版本。'
-          : '当前显示你在后端保存的真实基础资料。可在「AI 简历」中上传 PDF 或生成岗位定制版并保存快照。',
+          ? '这是你上传的简历文件及解析出的内容；可在「AI 简历」里针对具体岗位生成并保存版本快照。'
+          : '当前基础简历由经历库与简历基本信息实时汇总；在「AI 简历」里选岗位生成并保存后，会在这里留下不可变的版本快照。',
       };
+    }
+
+    function hasBaseContent(res) {
+      if (!res) return false;
+      if (res.file) return true;
+      const basics = res.basics || {};
+      if (String(basics.name || '').trim() || String(basics.contact || '').trim()) return true;
+      if ((basics.education || []).length || (basics.campus || []).length || (basics.skills || []).length) return true;
+      if (String(res.summary || '').trim()) return true;
+      return (res.materials || []).length > 0;
     }
 
     function syncStats() {
@@ -1025,15 +1057,15 @@
       }
       stageDoc.innerHTML = renderDocPageHtml({
         name: v.name, contact: v.contact, target: v.target, sections: v.sections,
-        note: v.isBackendBase ? '来自真实后台 /api/resume' : `版本快照 · 保存于 ${v.createdAt}`,
+        note: v.isBackendBase ? '基础简历 · 实时汇总自经历库与简历信息' : `版本快照 · 保存于 ${v.createdAt}`,
       });
       $$('.v-card', wall).forEach(card => {
         if (card.dataset.version === id) card.setAttribute('aria-current', 'true');
         else card.removeAttribute('aria-current');
       });
       if (meta.tag) meta.tag.textContent = v.isBackendBase
-        ? 'Backend · 实时底稿'
-        : (v.isServerVersion ? 'Server · 冻结快照' : 'Local · 本机快照');
+        ? '基础简历 · 实时汇总'
+        : (v.isServerVersion ? '版本快照 · 服务端' : '版本快照 · 本机');
       if (meta.title) meta.title.textContent = v.title;
       if (meta.sub) meta.sub.textContent = `${v.target} · ${v.createdAt}`;
       if (meta.status) { meta.status.textContent = v.statusText; meta.status.className = 'chip ' + v.statusCls; }
@@ -1045,6 +1077,7 @@
       if (meta.created) meta.created.textContent = v.createdAt;
       if (meta.used) meta.used.textContent = v.boundApp || '未绑定投递';
       if (meta.editLink) meta.editLink.href = v.isBackendBase ? 'resume.html' : `resume.html?version=${encodeURIComponent(v.id)}`;
+      if (deleteBtn) deleteBtn.hidden = false;
       if (scroll && stage) {
         const top = stage.getBoundingClientRect().top + window.scrollY - 84;
         window.scrollTo({ top, behavior: reduceMotion.matches ? 'auto' : 'smooth' });
@@ -1065,25 +1098,82 @@
       });
     }
 
+    function versionTime(v) {
+      const t = Date.parse(String(v.createdAt || '').replace(' ', 'T'));
+      return Number.isNaN(t) ? Number.MAX_SAFE_INTEGER : t;
+    }
+    const roleKey = v => (v.target || (v.jobTitle ? [v.jobCompany, v.jobTitle].filter(Boolean).join(' · ') : '') || '未指定岗位').trim();
+    function sortVersions(list) {
+      if (wallSort !== 'role') return [...list].sort((a, b) => versionTime(b) - versionTime(a));
+      const groups = new Map();
+      for (const v of list) {
+        const key = roleKey(v).toLowerCase();
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key).push(v);
+      }
+      return [...groups.values()]
+        .map(items => ({ items: items.sort((a, b) => versionTime(b) - versionTime(a)), latest: Math.max(...items.map(versionTime)) }))
+        .sort((a, b) => b.latest - a.latest || roleKey(a.items[0]).localeCompare(roleKey(b.items[0]), 'zh'))
+        .flatMap(group => group.items);
+    }
+    const deleteConfirmText = v => v.isBackendBase
+      ? '确定删除当前基础简历吗？将删除已上传的简历文件与提取的摘要/基础信息，已保存的版本快照不受影响。'
+      : `确定删除简历版本「${v.title}」吗？删除后不可恢复。`;
+    async function removeVersion(v) {
+      if (v.isBackendBase) {
+        if (!backendResume) return;
+        backendResume = await api.deleteResumeFile(backendResume.revision, true);
+        if (pdfBtn) pdfBtn.hidden = !backendResume.file;
+        return;
+      }
+      if (v.isServerVersion) { await api.deleteResumeVersion(v.id); return; }
+      api.deleteVersion(v.id);
+    }
+    async function deleteVersions(ids) {
+      const failed = [];
+      for (const id of ids) {
+        const v = allVersions.find(item => item.id === id);
+        if (!v) continue;
+        try { await removeVersion(v); } catch (err) { failed.push(err.message || '删除失败'); }
+      }
+      ids.forEach(id => checkedVersions.delete(id));
+      await reloadVersions();
+      return failed;
+    }
+    function syncWallTools() {
+      const count = checkedVersions.size;
+      if (wallSelected) wallSelected.textContent = String(count);
+      if (wallBatchDelete) wallBatchDelete.disabled = count === 0;
+      if (wallAll) {
+        const ids = visibleVersions.map(v => v.id);
+        const pickedCount = ids.filter(id => checkedVersions.has(id)).length;
+        wallAll.checked = ids.length > 0 && pickedCount === ids.length;
+        wallAll.indeterminate = pickedCount > 0 && pickedCount < ids.length;
+      }
+    }
+
     function renderWall() {
       const q = (search?.value || '').trim().toLowerCase();
-      const visible = allVersions.filter(v => {
+      visibleVersions = sortVersions(allVersions.filter(v => {
         const stOk = activeStatus === 'all' || v.status === activeStatus;
         const textOk = !q || [v.title, v.target, v.templateName, v.boundApp].join(' ').toLowerCase().includes(q);
         return stOk && textOk;
-      });
-      if (countEl) countEl.textContent = `${visible.length} 个版本`;
-      if (!visible.length) {
+      }));
+      if (countEl) countEl.textContent = `${visibleVersions.length} 个版本`;
+      if (!visibleVersions.length) {
         wall.innerHTML = '<p class="ws-empty" style="grid-column:1/-1">没有匹配的版本。去 <a href="resume.html" style="text-decoration:underline">AI 简历</a> 生成并保存一个新版本试试。</p>';
+        syncWallTools();
         return;
       }
-      wall.innerHTML = visible.map(v => {
+      wall.innerHTML = visibleVersions.map(v => {
         const firstItems = (v.sections || []).slice(0, 3).map(sec =>
           `<h4>${esc(sec.title)}</h4><p>${esc((sec.items || []).map(i => i.title).join(' · ') || '—')}</p>`
         ).join('');
+        const checked = checkedVersions.has(v.id);
         return `
           <article class="v-card${picked.includes(v.id) ? ' is-picked' : ''}" data-version="${esc(v.id)}" data-status="${esc(v.status)}" ${v.id === currentId ? 'aria-current="true"' : ''}>
             <div class="v-thumb">
+              <label class="v-check" title="勾选后可批量删除"><input type="checkbox" data-wall-check="${esc(v.id)}" aria-label="选择版本：${esc(v.title)}" ${checked ? 'checked' : ''}></label>
               <div class="doc-mini" aria-hidden="true">
                 <div class="mini-name"><b>${esc(v.name)}</b><span>${esc((v.contact || '').slice(0, 40))}</span></div>
                 <p class="mini-work">${esc(v.target)}</p>
@@ -1093,18 +1183,20 @@
             <div class="v-body">
               <div class="v-foot" style="justify-content:flex-start">
                 <span class="chip ${esc(v.statusCls)}">${esc(v.statusText)}</span>
-                <span class="chip">${v.isBackendBase ? '后台底稿' : v.isLocalVersion ? '本机' : esc(v.boundApp || '未绑定')}</span>
+                <span class="chip">${v.isBackendBase ? '基础简历' : v.isLocalVersion ? '本机' : esc(v.boundApp || '未绑定')}</span>
               </div>
               <h3>${esc(v.title)}</h3>
               <p>${esc(v.target)} · ${esc(v.createdAt)}</p>
               <div class="v-foot">
                 <button class="mini-btn" type="button" data-open="${esc(v.id)}">展台查看</button>
+                <button class="v-del" type="button" data-vdel="${esc(v.id)}">删除</button>
                 <button class="pick" type="button" data-pick="${esc(v.id)}" aria-pressed="${picked.includes(v.id)}">${picked.includes(v.id) ? '已选' : '比较'}</button>
               </div>
             </div>
           </article>`;
       }).join('');
       syncDock();
+      syncWallTools();
     }
 
     async function reloadVersions() {
@@ -1120,22 +1212,43 @@
       }
       // 本机旧数据（未登录时期的浏览器快照）继续只读展示，标注「本机」，不静默删除。
       const localSnaps = api.readVersions().map(v => ({ ...v, isLocalVersion: true }));
+      const baseCard = backendResume && hasBaseContent(backendResume) ? buildBackendCurrentCard(backendResume) : null;
       allVersions = [
-        ...(backendResume ? [buildBackendCurrentCard(backendResume)] : []),
+        ...(baseCard ? [baseCard] : []),
         ...serverVersions,
         ...localSnaps,
       ];
       loadingVersions = false;
+      for (let i = picked.length - 1; i >= 0; i--) {
+        if (!allVersions.some(v => v.id === picked[i])) picked.splice(i, 1);
+      }
+      for (const id of [...checkedVersions]) {
+        if (!allVersions.some(v => v.id === id)) checkedVersions.delete(id);
+      }
       syncStats();
+      const isEmpty = allVersions.length === 0;
       if (!allVersions.some(v => v.id === currentId)) currentId = allVersions[0]?.id || '';
+      if (exhibitEl) exhibitEl.hidden = isEmpty;
+      if (wallHeadEl) wallHeadEl.hidden = isEmpty;
+      if (versionsBarEl) versionsBarEl.hidden = isEmpty;
+      if (versionsEmptyEl) versionsEmptyEl.hidden = !isEmpty;
       renderWall();
+      wall.hidden = isEmpty;
       if (currentId) openVersion(currentId);
       if (loadError) showToast('服务端版本加载失败：' + loadError);
     }
 
-    wall.addEventListener('click', event => {
+    wall.addEventListener('click', async event => {
       const openBtn = event.target.closest('[data-open]');
       if (openBtn) { openVersion(openBtn.dataset.open, true); return; }
+      const delCardBtn = event.target.closest('[data-vdel]');
+      if (delCardBtn) {
+        const v = allVersions.find(item => item.id === delCardBtn.dataset.vdel);
+        if (!v || !confirm(deleteConfirmText(v))) return;
+        const failed = await deleteVersions([v.id]);
+        showToast(failed.length ? '删除失败：' + failed[0] : '已删除该版本。');
+        return;
+      }
       const pickBtn = event.target.closest('[data-pick]');
       if (pickBtn) {
         const id = pickBtn.dataset.pick;
@@ -1147,6 +1260,30 @@
         }
         syncDock();
       }
+    });
+    wall.addEventListener('change', event => {
+      const box = event.target.closest('[data-wall-check]');
+      if (!box) return;
+      if (box.checked) checkedVersions.add(box.dataset.wallCheck);
+      else checkedVersions.delete(box.dataset.wallCheck);
+      syncWallTools();
+    });
+    wallAll?.addEventListener('change', () => {
+      if (wallAll.checked) visibleVersions.forEach(v => checkedVersions.add(v.id));
+      else visibleVersions.forEach(v => checkedVersions.delete(v.id));
+      renderWall();
+    });
+    wallSortSelect?.addEventListener('change', () => {
+      wallSort = wallSortSelect.value === 'role' ? 'role' : 'time';
+      renderWall();
+    });
+    wallBatchDelete?.addEventListener('click', async () => {
+      const ids = [...checkedVersions].filter(id => allVersions.some(v => v.id === id));
+      if (!ids.length) return;
+      if (!confirm(`确定删除所选的 ${ids.length} 个版本吗？删除后不可恢复。`)) return;
+      wallBatchDelete.disabled = true;
+      const failed = await deleteVersions(ids);
+      showToast(failed.length ? '部分版本删除失败：' + failed[0] : `已删除 ${ids.length} 个版本。`);
     });
 
     $$('[data-version-filter]').forEach(tab => {
@@ -1249,11 +1386,18 @@
       }
     });
 
+    deleteBtn?.addEventListener('click', async () => {
+      const v = allVersions.find(item => item.id === currentId);
+      if (!v || !confirm(deleteConfirmText(v))) return;
+      const failed = await deleteVersions([v.id]);
+      showToast(failed.length ? '删除失败：' + failed[0] : '已删除该版本。');
+    });
+
     $('[data-vm-apply]')?.addEventListener('click', async () => {
       const v = allVersions.find(item => item.id === currentId);
       if (!v) return;
       if (v.isBackendBase) {
-        showToast('基础底稿不能直接记录投递，请先生成并保存一个岗位定制版本。');
+        showToast('基础简历不能直接记录投递，请先生成并保存一个岗位定制版本。');
         return;
       }
       try {

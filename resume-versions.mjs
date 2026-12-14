@@ -109,13 +109,25 @@ function factStatusFor(record, snapshot) {
   });
 }
 
+// 版本陈列卡片的缩略预览：章节标题 + 条目名称（不含正文，随列表接口返回即可对应该份简历）
+function previewOf(version) {
+  const sections = Array.isArray(version.sections) ? version.sections : [];
+  return sections.slice(0, 4).map(section => ({
+    title: String(section.title || '').slice(0, 30),
+    items: (Array.isArray(section.items) ? section.items : []).slice(0, 6)
+      .map(item => String(item?.title || '').slice(0, 80)).filter(Boolean),
+  }));
+}
+
 function summaryOf(version) {
   return {
     versionId: version.versionId, createdAt: version.createdAt, name: version.name,
+    contact: version.contact || '',
     target: version.target, jobId: version.jobId, jobCompany: version.jobCompany, jobTitle: version.jobTitle,
     templateId: version.templateId, templateName: version.templateName,
     profileRevision: version.profileRevision, derivedFrom: version.derivedFrom,
     docxChecksum: version.docxChecksum,
+    preview: previewOf(version),
   };
 }
 
@@ -224,8 +236,25 @@ async function saveVersion(env, resumePath, request, data, findJob) {
 }
 
 async function listVersions(bucket, resumePath) {
-  const index = await readIndex(bucket, indexKey(hashPart(resumePath)));
-  return json({ versions: index.versions, count: index.versions.length });
+  const hash = hashPart(resumePath);
+  const index = await readIndex(bucket, indexKey(hash));
+  let changed = false;
+  const versions = [];
+  for (const entry of index.versions) {
+    if (Array.isArray(entry?.preview) && typeof entry.contact === 'string') { versions.push(entry); continue; }
+    try {
+      const object = await bucket.get(versionKey(hash, entry.versionId));
+      if (!object) { versions.push(entry); continue; }
+      const version = await object.json();
+      versions.push({ ...entry, contact: version.contact || '', preview: previewOf(version) });
+      changed = true;
+    } catch { versions.push(entry); }
+  }
+  // 旧索引条目缺预览：顺手回填，下次列表直接可用（失败不影响读取）
+  if (changed) {
+    try { await writeIndex(bucket, indexKey(hash), versions, index.recentRequestIds, index.etag); } catch {}
+  }
+  return json({ versions, count: versions.length });
 }
 
 async function versionDetail(bucket, resumePath, versionId) {
@@ -242,6 +271,18 @@ async function versionDetail(bucket, resumePath, versionId) {
     factsChanged: factStatus.filter(f => f.status === 'changed').length,
     checksum: version.docxChecksum,
   });
+}
+
+async function deleteVersion(bucket, resumePath, versionId) {
+  const hash = hashPart(resumePath);
+  const index = await readIndex(bucket, indexKey(hash));
+  if (!index.versions.some(entry => entry.versionId === versionId)) throw new VersionsError('找不到该简历版本。', 404);
+  await bucket.delete(versionKey(hash, versionId));
+  const nextVersions = index.versions.filter(entry => entry.versionId !== versionId);
+  const nextRequests = index.recentRequestIds.filter(entry => entry.versionId !== versionId);
+  const updated = await writeIndex(bucket, indexKey(hash), nextVersions, nextRequests, index.etag);
+  if (!updated) throw new VersionsError('检测到并发操作，请重试。', 409);
+  return json({ versions: nextVersions, count: nextVersions.length, deleted: versionId });
 }
 
 async function exportVersion(bucket, resumePath, versionId) {
@@ -277,6 +318,10 @@ export async function resumeVersionsEndpoint(env, request, url, findJob) {
     const match = path.match(/^\/([a-f0-9-]{1,80})(?:\/export)?$/);
     if (!match) return json({ error: '找不到该操作。' }, 404);
     const versionId = match[1];
+    if (request.method === 'DELETE' && !path.endsWith('/export')) {
+      if (request.headers.get('origin') !== url.origin) throw new VersionsError('请求必须来自本站。', 403);
+      return await deleteVersion(env.BUCKET, resumePath, versionId);
+    }
     if (request.method !== 'GET') return json({ error: '操作不支持。' }, 405);
     if (path.endsWith('/export')) return await exportVersion(env.BUCKET, resumePath, versionId);
     return await versionDetail(env.BUCKET, resumePath, versionId);

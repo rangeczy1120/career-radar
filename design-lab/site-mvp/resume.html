@@ -6,10 +6,11 @@
 <meta name="robots" content="noindex,nofollow">
 <title>AI 简历 · MOOWORK</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="shared/site.css?v=20261210f">
+<link rel="stylesheet" href="shared/site.css?v=20261215a">
 <link rel="stylesheet" href="shared/workspace.css?v=20261213f">
-<link rel="stylesheet" href="shared/workspace-v2.css?v=20261215h">
+<link rel="stylesheet" href="shared/workspace-v2.css?v=20261215s">
 <link rel="stylesheet" href="shared/layout-guard.css?v=20261210f">
+<script src="shared/auth-guard.js?v=20261214a"></script>
 </head>
 <body class="v2 v2-resume" data-ws-page="resume" data-fluid="ink">
 <a class="skip" href="#main">跳到主要内容</a>
@@ -23,6 +24,7 @@
       <a href="resume.html" aria-current="page">AI 简历</a>
       <a href="versions.html">简历管理</a>
       <a href="applications.html">申请记录</a>
+      <a href="login.html">登录</a>
     </nav>
   </div>
 </header>
@@ -37,10 +39,11 @@
       <h1 class="v2-page-title">AI 简历</h1>
     </div>
     <div class="v2-page-actions v2-jobs-actions">
-      <button class="v2-btn v2-btn--primary" type="button" data-action="generate-draft">生成简历</button>
-      <button class="v2-btn" type="button" data-action="save-version">保存版本快照</button>
-      <button class="v2-btn" type="button" data-action="export-docx">导出 Word</button>
-      <button class="v2-btn v2-btn--quiet" type="button" data-action="reset-device" style="color:#8A4439" title="清空本设备上的全部数据">初始化网站</button>
+      <button class="v2-act v2-act--primary" type="button" data-action="generate-draft">生成简历 <span class="arrow" aria-hidden="true">↗</span></button>
+      <button class="v2-act" type="button" data-action="save-version">保存版本快照</button>
+      <button class="v2-act" type="button" data-action="export-docx">导出 Word</button>
+      <span class="v2-action-rule" aria-hidden="true"></span>
+      <button class="v2-act" type="button" data-action="reset-device" style="color:#8A4439" title="清空本设备上的全部数据">初始化网站</button>
     </div>
   </header>
 
@@ -122,7 +125,7 @@
       </section>
 
       <section class="rail-card">
-        <div class="rail-head">事实依据与引用 <span class="step" data-citation-count>0 条</span></div>
+        <div class="rail-head">事实依据与引用</div>
         <div class="rail-body">
           <div class="assist-evidence" data-citations>
             <p class="hint">点击「生成简历」后，这里展示每条经历所引用的真实核验事实与项目原文。</p>
@@ -133,10 +136,6 @@
       <section class="rail-card">
         <div class="rail-head">版式与导出 <span class="step">Output</span></div>
         <div class="rail-body">
-          <div class="template-pills">
-            <button class="template-pill" type="button" aria-pressed="true" data-template="classic"><b>经典单栏</b>Word 标准</button>
-            <button class="template-pill" type="button" aria-pressed="false" data-template="compact"><b>紧凑单页</b>信息密集</button>
-          </div>
           <select class="select" aria-label="Word 导出模板" style="width:100%" data-word-template><option value="finance-classic">内置 · 金融商科经典单栏（推荐）</option></select>
           <div class="rail-links">
             <a class="v2-textbtn" href="/api/resume-builder/sample?template=finance-classic" data-sample-link>下载 Word 模板</a>
@@ -161,9 +160,10 @@
   </div>
 </footer>
 <script src="shared/pdf-readers.js?v=20261214g"></script>
-<script src="shared/api-client.js?v=20261213a"></script>
+<script src="shared/api-client.js?v=20261214a"></script>
 <script src="shared/site.js?v=20261214a"></script>
-<script src="shared/workspace.js?v=20261214e"></script>
+<script src="shared/workspace.js?v=20261214n"></script>
+<script src="shared/auth-nav.js?v=20261215c"></script>
 <script src="shared/fluid.js?v=20261213u"></script>
 </body>
 </html>

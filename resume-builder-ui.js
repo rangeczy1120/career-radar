@@ -92,13 +92,11 @@
 
   function templateChanged() {
     const picked = templates.find(template => template.id === templateInput.value);
-    const isBuiltin = !picked || ['standard', 'finance-classic'].includes(picked.id);
+    const isBuiltin = !picked || picked.builtin === true;
     $('builder-remove').hidden = isBuiltin;
     const sampleLink = document.querySelector('a[href^="/api/resume-builder/sample"]');
     if (sampleLink) {
-      sampleLink.href = picked?.id === 'finance-classic'
-        ? '/api/resume-builder/sample?template=finance-classic'
-        : '/api/resume-builder/sample';
+      sampleLink.href = '/api/resume-builder/sample?template=' + encodeURIComponent(picked?.id || 'standard');
     }
     resetDraft();
   }

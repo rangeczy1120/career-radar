@@ -5,7 +5,10 @@ export const templateLimit = 2 * 1024 * 1024;
 export const templateFields = ['姓名', '联系方式', '目标岗位', '简历内容'];
 export const defaultTemplate = { id: 'standard', name: '内置 · 墨蓝单栏', fields: templateFields };
 export const classicFinanceTemplate = { id: 'finance-classic', name: '内置 · 金融商科经典单栏（推荐）', fields: [] };
-export const builtinTemplates = [classicFinanceTemplate, defaultTemplate];
+export const modernMinimalTemplate = { id: 'modern-minimal', name: '内置 · 现代极简单栏', fields: [] };
+export const mossBusinessTemplate = { id: 'moss-business', name: '内置 · 墨绿商务单栏', fields: [] };
+export const academicSerifTemplate = { id: 'academic-serif', name: '内置 · 学术科研单栏', fields: [] };
+export const builtinTemplates = [classicFinanceTemplate, modernMinimalTemplate, mossBusinessTemplate, academicSerifTemplate, defaultTemplate];
 export class TemplateError extends Error {}
 
 const xmlHeader = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
@@ -242,3 +245,160 @@ export function classicFinanceWord() {
   };
   return zipSync(Object.fromEntries(Object.entries(entries).map(([key, xml]) => [key, strToU8(xml)])), { level: 3 });
 }
+
+/* ---------- 系统内置模板：现代极简 / 墨绿商务 / 学术科研 ---------- */
+const sampleHeadingSections = [
+  { title: '教育背景', rows: [
+    ['entry', '示例大学', '金融科技 · 本科', '2023.09 – 2027.06'],
+    ['plain', '主修课程：数据分析、金融科技导论、产品设计基础；GPA 3.8/4.0。'],
+  ] },
+  { title: '实习经历', rows: [
+    ['entry', '示例科技', '产品运营实习生', '2026.06 – 2026.09'],
+    ['bullet', '负责校园产品的用户增长与活动运营，跟进数据复盘与策略迭代。'],
+    ['bullet', '策划 3 场拉新活动，累计参与 600+ 人次，转化率提升 12%。'],
+  ] },
+  { title: '项目经历', rows: [
+    ['entry', 'AI Agent 求职分析项目', '项目组长', '2026.03 – 2026.06'],
+    ['bullet', '整理岗位 JD 与真实经历，设计岗位匹配与简历草稿流程。'],
+    ['bullet', '核对 20 条岗位信息的来源与核验时间，输出可复核的交付。'],
+  ] },
+  { title: '比赛经历', rows: [
+    ['entry', '案例分析大赛', '团队队长', '2025.10'],
+    ['bullet', '以消费品牌为案例完成市场与渠道分析，输出汇报方案。'],
+  ] },
+  { title: '学工／校园活动', rows: [
+    ['entry', '学生会职业发展部', '活动负责人', '2025.09 – 2026.06'],
+    ['bullet', '策划并主持 2 场行业分享会，组织简历工作坊并联系校友嘉宾。'],
+  ] },
+  { title: '技能与证书', rows: [
+    ['entry', '专业能力与资质', '', ''],
+    ['bullet', '英语 CET-6 607，可流畅阅读英文行业报告。'],
+    ['bullet', 'Excel（透视表、函数、预算模型）、Python 与 SQL 基础。'],
+  ] },
+  { title: '其他信息', rows: [
+    ['entry', '补充说明', '', ''],
+    ['bullet', '每周可到岗 5 天，持续 3 个月以上。'],
+    ['plain', '可提供项目作品集与证明材料。'],
+  ] },
+];
+
+function packDocument(body) {
+  const entries = {
+    '[Content_Types].xml': xmlHeader + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+      '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+      '<Default Extension="xml" ContentType="application/xml"/>' +
+      '<Override PartName="/word/document.xml" ContentType="' + wordType + '.main+xml"/></Types>',
+    '_rels/.rels': xmlHeader + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+      '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>' +
+      '</Relationships>',
+    'word/document.xml': xmlHeader + '<w:document xmlns:w="' + wordNamespace + '"><w:body>' + body + '</w:body></w:document>',
+  };
+  return zipSync(Object.fromEntries(Object.entries(entries).map(([key, xml]) => [key, strToU8(xml)])), { level: 3 });
+}
+
+function themedResumeWord(theme) {
+  const font = '<w:rFonts w:ascii="' + theme.ascii + '" w:hAnsi="' + theme.ascii + '" w:eastAsia="' + theme.eastAsia + '" w:cs="' + theme.ascii + '"/>';
+  const rPr = ({ size = theme.size, bold = false, color = theme.body } = {}) =>
+    '<w:rPr>' + font + (bold ? '<w:b/>' : '') + '<w:color w:val="' + color + '"/><w:sz w:val="' + size + '"/><w:szCs w:val="' + size + '"/></w:rPr>';
+  const run = (text, opts) => '<w:r>' + rPr(opts) + '<w:t xml:space="preserve">' + escapeXml(text) + '</w:t></w:r>';
+  const pageWidth = 11906 - theme.margin.left - theme.margin.right;
+  const align = theme.nameCenter ? '<w:jc w:val="center"/>' : '';
+  const paragraphs = [];
+
+  paragraphs.push(
+    '<w:p><w:pPr>' + align + '<w:spacing w:after="40" w:line="240" w:lineRule="auto"/></w:pPr>' +
+    run('林一', { size: theme.nameSize, bold: true, color: theme.nameColor }) + '</w:p>'
+  );
+  paragraphs.push(
+    '<w:p><w:pPr>' + align +
+    (theme.contactRule ? '<w:pBdr><w:bottom w:val="single" w:sz="6" w:space="6" w:color="' + theme.contactRule + '"/></w:pBdr>' : '') +
+    '<w:spacing w:after="' + (theme.contactRule ? 140 : 90) + '" w:line="240" w:lineRule="auto"/></w:pPr>' +
+    run('电话：138-0000-0000 | 邮箱：linyi@example.edu', { size: theme.contactSize, color: theme.contactColor }) + '</w:p>'
+  );
+
+  for (const section of sampleHeadingSections) {
+    paragraphs.push(
+      '<w:p><w:pPr><w:pBdr><w:bottom w:val="single" w:sz="' + theme.headingRuleSz + '" w:space="3" w:color="' + theme.headingRuleColor + '"/></w:pBdr>' +
+      '<w:spacing w:before="' + theme.headingBefore + '" w:after="' + theme.headingAfter + '" w:line="240" w:lineRule="auto"/></w:pPr>' +
+      run(section.title, { size: theme.headingSize, bold: true, color: theme.headingColor }) + '</w:p>'
+    );
+    for (const [kind, ...value] of section.rows) {
+      if (kind === 'entry') {
+        const [left, mid, right] = value;
+        paragraphs.push(
+          '<w:p><w:pPr><w:tabs><w:tab w:val="' + theme.midTab + '" w:pos="' + theme.midPos + '"/>' +
+          '<w:tab w:val="right" w:pos="' + pageWidth + '"/></w:tabs>' +
+          '<w:spacing w:before="70" w:after="30" w:line="260" w:lineRule="auto"/></w:pPr>' +
+          run(left, { size: theme.entrySize, bold: true, color: theme.entryLeftColor }) +
+          '<w:r>' + rPr({ size: theme.entrySize, color: theme.entryMidColor }) + '<w:tab/></w:r>' +
+          run(mid, { size: theme.entrySize, color: theme.entryMidColor }) +
+          '<w:r>' + rPr({ size: theme.entrySize, color: theme.entryRightColor }) + '<w:tab/></w:r>' +
+          run(right, { size: theme.entrySize, color: theme.entryRightColor }) + '</w:p>'
+        );
+      } else if (kind === 'bullet') {
+        paragraphs.push(
+          '<w:p><w:pPr><w:ind w:left="240" w:hanging="180"/><w:spacing w:after="35" w:line="' + theme.line + '" w:lineRule="auto"/></w:pPr>' +
+          run('• ' + value[0], { size: theme.size, color: theme.bulletColor }) + '</w:p>'
+        );
+      } else {
+        paragraphs.push(
+          '<w:p><w:pPr><w:spacing w:after="35" w:line="' + theme.line + '" w:lineRule="auto"/></w:pPr>' +
+          run(value[0], { size: theme.size, color: theme.plainColor }) + '</w:p>'
+        );
+      }
+    }
+  }
+  const paper = '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="' + theme.margin.top + '" w:right="' + theme.margin.right +
+    '" w:bottom="' + theme.margin.bottom + '" w:left="' + theme.margin.left + '" w:header="400" w:footer="400" w:gutter="0"/></w:sectPr>';
+  return packDocument(paragraphs.join('') + paper);
+}
+
+export function modernMinimalWord() {
+  return themedResumeWord({
+    ascii: 'Aptos', eastAsia: 'Microsoft YaHei',
+    margin: { top: 800, right: 900, bottom: 800, left: 900 },
+    nameCenter: false, nameSize: 36, nameColor: '1F3029',
+    contactSize: 19, contactColor: '5D6B60', contactRule: 'B7C99C',
+    headingSize: 21, headingColor: '3F5834', headingRuleSz: 8, headingRuleColor: 'B7C99C',
+    headingBefore: 210, headingAfter: 70,
+    size: 19, line: 260, body: '1F3029', plainColor: '5D6B60', bulletColor: '2F3A33',
+    entrySize: 20, entryLeftColor: '1F3029', entryMidColor: '5D6B60', entryRightColor: '8B978D',
+    midTab: 'left', midPos: 4300,
+  });
+}
+
+export function mossBusinessWord() {
+  return themedResumeWord({
+    ascii: 'Calibri', eastAsia: 'Microsoft YaHei',
+    margin: { top: 720, right: 860, bottom: 720, left: 860 },
+    nameCenter: true, nameSize: 34, nameColor: '14352A',
+    contactSize: 19, contactColor: '506B42', contactRule: '',
+    headingSize: 22, headingColor: '14352A', headingRuleSz: 12, headingRuleColor: '14352A',
+    headingBefore: 190, headingAfter: 70,
+    size: 19, line: 260, body: '1F3029', plainColor: '3E4C44', bulletColor: '2F3A33',
+    entrySize: 20, entryLeftColor: '14352A', entryMidColor: '14352A', entryRightColor: '506B42',
+    midTab: 'center', midPos: 4700,
+  });
+}
+
+export function academicSerifWord() {
+  return themedResumeWord({
+    ascii: 'Times New Roman', eastAsia: 'SimSun',
+    margin: { top: 900, right: 1000, bottom: 900, left: 1000 },
+    nameCenter: true, nameSize: 32, nameColor: '111111',
+    contactSize: 19, contactColor: '444444', contactRule: '',
+    headingSize: 22, headingColor: '111111', headingRuleSz: 6, headingRuleColor: '222222',
+    headingBefore: 200, headingAfter: 70,
+    size: 20, line: 270, body: '111111', plainColor: '333333', bulletColor: '1F1F1F',
+    entrySize: 20, entryLeftColor: '111111', entryMidColor: '333333', entryRightColor: '333333',
+    midTab: 'center', midPos: 4700,
+  });
+}
+
+export const builtinSampleWords = {
+  [classicFinanceTemplate.id]: { bytes: classicFinanceWord, fields: classicFinanceTemplate.fields, title: '金融商科经典单栏简历模板' },
+  [modernMinimalTemplate.id]: { bytes: modernMinimalWord, fields: modernMinimalTemplate.fields, title: '现代极简单栏简历模板' },
+  [mossBusinessTemplate.id]: { bytes: mossBusinessWord, fields: mossBusinessTemplate.fields, title: '墨绿商务单栏简历模板' },
+  [academicSerifTemplate.id]: { bytes: academicSerifWord, fields: academicSerifTemplate.fields, title: '学术科研单栏简历模板' },
+  [defaultTemplate.id]: { bytes: standardWord, fields: defaultTemplate.fields, title: '墨蓝单栏简历模板' },
+};

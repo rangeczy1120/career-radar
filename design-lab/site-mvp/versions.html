@@ -6,10 +6,11 @@
 <meta name="robots" content="noindex,nofollow">
 <title>简历管理 · MOOWORK</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="shared/site.css?v=20261210f">
+<link rel="stylesheet" href="shared/site.css?v=20261215a">
 <link rel="stylesheet" href="shared/workspace.css?v=20261213f">
-<link rel="stylesheet" href="shared/workspace-v2.css?v=20261215h">
+<link rel="stylesheet" href="shared/workspace-v2.css?v=20261215s">
 <link rel="stylesheet" href="shared/layout-guard.css?v=20261210f">
+<script src="shared/auth-guard.js?v=20261214a"></script>
 </head>
 <body class="v2 v2-versions" data-ws-page="versions" data-fluid="ink">
 <a class="skip" href="#main">跳到主要内容</a>
@@ -23,6 +24,7 @@
       <a href="resume.html">AI 简历</a>
       <a href="versions.html" aria-current="page">简历管理</a>
       <a href="applications.html">申请记录</a>
+      <a href="login.html">登录</a>
     </nav>
   </div>
 </header>
@@ -37,15 +39,16 @@
       <h1 class="v2-page-title">简历管理</h1>
     </div>
     <div class="v2-head-side">
-      <div class="v2-page-actions">
-        <a class="v2-btn v2-btn--primary" href="resume.html">去 AI 简历生成新版本</a>
-        <a class="v2-btn" href="/api/resume/file" data-download-pdf hidden>下载原上传简历</a>
-        <button class="v2-btn v2-btn--quiet" type="button" data-action="reset-device" style="color:#8A4439">初始化网站</button>
+      <div class="v2-page-actions v2-jobs-actions">
+        <a class="v2-act v2-act--primary" href="resume.html">去 AI 简历生成新版本 <span class="arrow" aria-hidden="true">↗</span></a>
+        <a class="v2-act" href="/api/resume/file" data-download-pdf hidden>下载原上传简历</a>
+        <span class="v2-action-rule" aria-hidden="true"></span>
+        <button class="v2-act" type="button" data-action="reset-device" style="color:#8A4439">初始化网站</button>
       </div>
       <div class="ws-stats" aria-label="版本统计">
         <div class="ws-stat"><b data-stat-total>00</b><span><i class="dot"></i>版本快照</span></div>
         <div class="ws-stat"><b data-stat-used>00</b><span>已绑定投递</span></div>
-        <div class="ws-stat"><b data-stat-materials>00</b><span>后台素材数</span></div>
+        <div class="ws-stat"><b data-stat-materials>00</b><span>经历素材</span></div>
       </div>
     </div>
   </header>
@@ -62,6 +65,21 @@
     </div>
     <span class="sort">按最近更新 · <span data-version-count>4 个版本</span></span>
   </div>
+
+  <section class="versions-empty" data-versions-empty hidden aria-label="还没有简历版本">
+    <p class="v2-empty-kicker">Start here</p>
+    <h2>还没有简历版本</h2>
+    <p class="versions-empty-lede">先在经历库整理好经历，再到「AI 简历」里选一个目标岗位生成并保存，这里就会出现你的第一份版本快照。</p>
+    <ol class="versions-steps">
+      <li><span class="n">01</span><div><b>整理经历</b><span>在经历库导入简历或新建经历，确认要写进简历的事实。</span></div></li>
+      <li><span class="n">02</span><div><b>生成简历</b><span>在 AI 简历里选择岗位、勾选素材，生成并微调正文。</span></div></li>
+      <li><span class="n">03</span><div><b>保存版本</b><span>保存后在这里形成独立快照，可比较、导出与记录投递。</span></div></li>
+    </ol>
+    <div class="versions-empty-actions">
+      <a class="v2-btn v2-btn--primary" href="resume.html">去 AI 简历生成 ↗</a>
+      <a class="v2-btn" href="experience.html">先整理经历</a>
+    </div>
+  </section>
 
   <div class="exhibit">
     <section class="exhibit-stage" aria-label="版本展台">
@@ -161,6 +179,7 @@
         <button class="btn sm secondary" type="button" data-vm-copy>复制版本</button>
         <button class="btn sm secondary" type="button" data-vm-export>导出 Word</button>
         <button class="btn sm ghost" type="button" data-vm-apply>用此版本记录投递</button>
+        <button class="btn sm ghost" type="button" data-vm-delete style="color:#8A4439" hidden>删除此版本</button>
       </div>
       <div class="ws-note" data-vm-note>快照绑定资料、事实、证据定位、模板与生成规则；事实库后续更新不会改动此版本，也不会改写已投递内容。</div>
       <div class="version-timeline">
@@ -173,7 +192,14 @@
 
   <div class="version-wall-head">
     <h2>版本陈列</h2>
-    <p>SELECT 1–2 TO COMPARE</p>
+    <div class="wall-tools" role="toolbar" aria-label="版本陈列管理">
+      <label class="wall-all"><input type="checkbox" data-wall-all><span>全选</span></label>
+      <button class="wall-del" type="button" data-wall-batch-delete disabled>删除所选 <span data-wall-selected>0</span></button>
+      <select class="select wall-sort" aria-label="版本排序" data-wall-sort>
+        <option value="time">按时间排序</option>
+        <option value="role">按岗位排序</option>
+      </select>
+    </div>
   </div>
   <section class="version-wall" aria-label="版本陈列" data-version-wall>
     <article class="v-card" data-version="v1" data-status="used" aria-current="true">
@@ -292,9 +318,10 @@
     <nav aria-label="页脚导航"><a href="index.html">首页</a><a href="experience.html">经历库</a><a href="jobs.html">岗位探索</a><a href="resume.html">AI 简历</a><a href="applications.html">申请记录</a><a href="/">旧版工作台</a></nav>
   </div>
 </footer>
-<script src="shared/api-client.js?v=20261213a"></script>
+<script src="shared/api-client.js?v=20261214a"></script>
 <script src="shared/site.js?v=20261214a"></script>
-<script src="shared/workspace.js?v=20261214e"></script>
+<script src="shared/workspace.js?v=20261214n"></script>
+<script src="shared/auth-nav.js?v=20261215c"></script>
 <script src="shared/fluid.js?v=20261213u"></script>
 </body>
 </html>
