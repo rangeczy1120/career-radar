@@ -22,7 +22,7 @@ POST /api/auth/register
 { "username": "wangpr", "password": "mypassword123", "email": "wangpr@example.com" }
 ```
 
-字段规则：username 3-32 字符（字母数字、下划线、连字符，不区分大小写）；password **12-128 字符**（无多因素认证，按安全要求提高最低长度）；email 可选。
+字段规则：username 3-32 字符（字母数字、下划线、连字符，不区分大小写）；password **6-128 字符**；email 可选。
 
 **成功响应（201）**
 ```json

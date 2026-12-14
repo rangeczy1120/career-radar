@@ -75,8 +75,8 @@
     if (!/^[A-Za-z0-9_-]{3,32}$/.test(username)) {
       return { field: 'username', message: '用户名需为 3–32 位字母、数字、下划线或连字符。' };
     }
-    if (values.password.length < 12 || values.password.length > 128) {
-      return { field: 'password', message: '密码长度需为 12–128 位。' };
+    if (values.password.length < 6 || values.password.length > 128) {
+      return { field: 'password', message: '密码长度需为 6–128 位。' };
     }
     if (mode === 'register' && values.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email)) {
       return { field: 'email', message: '邮箱格式看起来不对，可以留空。' };

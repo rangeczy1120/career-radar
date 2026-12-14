@@ -69,8 +69,8 @@ const duplicate = await post('/api/auth/register', { username: 'alice_' + unique
 assert.equal(duplicate.status, 409, '大小写不敏感的重复用户名应 409');
 assert.equal(duplicate.data.code, 'USERNAME_TAKEN');
 
-const shortPassword = await post('/api/auth/register', { username: 'Bob_' + unique, password: 'short123' });
-assert.equal(shortPassword.status, 400, '密码短于 12 位应 400');
+const shortPassword = await post('/api/auth/register', { username: 'Bob_' + unique, password: 'short' });
+assert.equal(shortPassword.status, 400, '密码短于 6 位应 400');
 const badUsername = await post('/api/auth/register', { username: '坏名字', password: 'correct-horse-12' });
 assert.equal(badUsername.status, 400, '非法用户名字符应 400');
 

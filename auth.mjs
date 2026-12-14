@@ -2,7 +2,7 @@
 // 身份约定：登录后由 Worker 入口把 oai-authenticated-user-id 覆盖为 'user:' + userId；
 // 未登录保持原身份（本地预览 device:、生产网关注入），行为不变。
 export const sessionCookieName = 'cr_session';
-export const passwordMinLength = 12;
+export const passwordMinLength = 6;
 export const passwordMaxLength = 128;
 const usernameMinLength = 3;
 const usernameMaxLength = 32;
