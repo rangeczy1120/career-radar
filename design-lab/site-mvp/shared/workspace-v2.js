@@ -589,7 +589,7 @@
       }
       const record = state.records.find(item => item.id === state.selected);
       if (!record) {
-        detailEl.innerHTML = `<div class="v2-detail"><div class="v2-empty v2-empty--quiet v2-empty--viewer">
+        detailEl.innerHTML = `<div class="v2-detail v2-detail--empty"><div class="v2-empty v2-empty--quiet v2-empty--viewer">
             <span class="v2-viewer-mark" aria-hidden="true"></span>
             <strong>选择一段经历</strong>
             <p>左侧列表展示经历、事实与材料；选中后可核对事实、查看原件与编辑。</p>
