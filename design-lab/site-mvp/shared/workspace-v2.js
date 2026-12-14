@@ -1146,7 +1146,6 @@
     const directionSelect = $('[data-direction]');
     const sourceSelect = $('[data-source]');
     const countEl = $('[data-job-count]');
-    const feedNoteEl = $('[data-jobs-feed-note]');
     const discoverPanel = $('[data-discover-panel]');
     const discoverKeywords = $('[data-discover-keywords]');
     const discoverCities = $('[data-discover-cities]');
@@ -1616,9 +1615,6 @@
       JOBS = (feed.jobs || []).map(mapBackendJob);
       state.feedIsDemo = /合成演示数据/.test(String(feed.note || ''));
       populateFilterSelects();
-      if (feedNoteEl) {
-        feedNoteEl.textContent = `已连接真实岗位目录 · 共 ${JOBS.length} 个岗位 · 更新 ${feed.updated || '—'}${feed.note ? ' · ' + feed.note : ''}`;
-      }
       if (state.mode === 'discover') renderDiscovery();
       else renderSearch();
     }
