@@ -1153,6 +1153,11 @@
     const discoverKeywords = $('[data-discover-keywords]');
     const discoverCities = $('[data-discover-cities]');
     const discoverStatus = $('[data-discover-status]');
+    const discoverProgress = $('[data-discover-progress]');
+    const discoverProgressTrack = $('[data-discover-progress-track]');
+    const discoverProgressBar = $('[data-discover-progress-bar]');
+    const discoverProgressPct = $('[data-discover-progress-pct]');
+    const discoverRunBtn = $('[data-action="run-discover"]');
     if (!leadEl || !listEl || !detailEl) return;
 
     let JOBS = [];
@@ -1623,27 +1628,64 @@
       else renderSearch();
     }
 
+    let discoverProgressTimer = 0;
+    function setDiscoverProgress(value) {
+      const pct = Math.max(0, Math.min(100, Math.round(value)));
+      if (discoverProgressBar) discoverProgressBar.style.width = pct + '%';
+      if (discoverProgressPct) discoverProgressPct.textContent = pct + '%';
+      if (discoverProgressTrack) discoverProgressTrack.setAttribute('aria-valuenow', String(pct));
+    }
+    function startDiscoverProgress() {
+      if (!discoverProgress) return;
+      clearInterval(discoverProgressTimer);
+      discoverProgress.hidden = false;
+      let value = 4;
+      setDiscoverProgress(value);
+      // 接口返回前按等待时间平滑推进并逐渐放慢（上限 94%），完成后补到 100%
+      discoverProgressTimer = setInterval(() => {
+        value += (94 - value) * 0.035;
+        setDiscoverProgress(value);
+      }, 400);
+    }
+    function stopDiscoverProgress(done) {
+      clearInterval(discoverProgressTimer);
+      discoverProgressTimer = 0;
+      if (!discoverProgress) return;
+      if (done) {
+        setDiscoverProgress(100);
+        setTimeout(() => { if (!discoverProgressTimer) discoverProgress.hidden = true; }, 900);
+      } else {
+        discoverProgress.hidden = true;
+        setDiscoverProgress(0);
+      }
+    }
+
     async function runDiscover() {
       if (state.busy) return;
       state.busy = true;
       const keywords = discoverKeywords?.value.trim() || '';
       const cities = (discoverCities?.value || '').split(/[、,\s]+/).map(s => s.trim()).filter(Boolean).slice(0, 5);
       if (discoverStatus) discoverStatus.textContent = '正在调用 DeepSeek 规划检索词并抓取全网招聘岗位，请稍候（约 15–40 秒）…';
+      if (discoverRunBtn) discoverRunBtn.disabled = true;
+      startDiscoverProgress();
       showToast('正在全网检索岗位…');
       try {
         const res = await api.discoverJobs({ keywords, cities, replaceSeed: false, maxJobs: 8 });
         state.hasCandidate = true; // 检索成功说明后端已读取到简历内容
         if (res.feed) applyFeed(res.feed);
+        stopDiscoverProgress(true);
         if (discoverStatus) {
           discoverStatus.textContent = `检索完成：新增/匹配 ${res.discoveredCount || 0} 个真实岗位（通道：${(res.enginesUsed || []).join(' / ') || '公开检索'}）。`;
         }
         showToast(`已发现 ${res.discoveredCount || 0} 个真实岗位！`);
         setMode('search');
       } catch (err) {
+        stopDiscoverProgress(false);
         if (discoverStatus) discoverStatus.textContent = '检索失败：' + (err.message || '请检查简历与网络连接。');
         showToast(err.message || '全网搜岗失败。');
       } finally {
         state.busy = false;
+        if (discoverRunBtn) discoverRunBtn.disabled = false;
       }
     }
 

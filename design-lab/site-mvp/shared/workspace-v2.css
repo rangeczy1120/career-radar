@@ -82,6 +82,7 @@
 .v2-action-rule{width:1px;height:12px;background:var(--v2-line-strong);align-self:center}
 .v2-act{display:inline-flex;align-items:baseline;gap:6px;padding:0 0 3px;border:0;border-bottom:1px solid var(--v2-line-strong);background:none;color:var(--v2-muted);font-size:13px;line-height:1.3;letter-spacing:.01em;cursor:pointer;transition:color .18s var(--ease),border-color .18s var(--ease)}
 .v2-act:hover{color:var(--v2-deep);border-bottom-color:var(--v2-deep)}
+.v2-act:disabled{opacity:.45;cursor:default;border-bottom-color:var(--v2-line)}
 .v2-act--primary{color:var(--v2-deep);font-weight:600}
 .v2-act .arrow{font-family:var(--mono);font-size:10px;line-height:1}
 
@@ -257,7 +258,16 @@
 .v2-discover-fields .v2-field{flex:1 1 220px;margin:0}
 .v2-discover-foot{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px 18px;margin-top:12px}
 .v2-discover-foot .v2-note{margin:0}
+.v2-discover-status{display:grid;gap:8px;flex:1 1 300px;min-width:0}
 .v2-discover-actions{display:flex;align-items:baseline;gap:18px}
+/* 全网检索进度条 */
+.v2-progress{display:flex;align-items:center;gap:10px}
+.v2-progress[hidden]{display:none}
+.v2-progress-track{position:relative;flex:1 1 auto;height:3px;background:var(--v2-line);overflow:hidden}
+.v2-progress-bar{position:relative;display:block;width:0;height:100%;background:var(--v2-deep);transition:width .45s var(--ease);overflow:hidden}
+.v2-progress-bar::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgb(242 239 230 / 42%),transparent);transform:translateX(-100%);animation:v2-progress-sheen 1.6s linear infinite}
+@keyframes v2-progress-sheen{to{transform:translateX(100%)}}
+.v2-progress-pct{flex:none;min-width:3.2em;font-family:var(--mono);font-size:10.5px;font-weight:500;letter-spacing:.04em;color:var(--v2-muted);text-align:right;font-variant-numeric:tabular-nums}
 .v2-discovery{padding:22px 0 0}
 .v2-discovery[hidden],.v2-search-workspace[hidden]{display:none}
 .v2-discovery-grid{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(290px,.45fr);gap:24px;align-items:start}
@@ -457,6 +467,8 @@
 }
 @media (prefers-reduced-motion:reduce){
   .v2-btn,.v2-row,.v2-gcard,.v2-bookmark,.v2-recent-main .t,.v2-job-tile,.v2-tile-photo img,.v2-tile-link,.v2-tile-link .arrow,.v2-act{transition:none}
+  .v2-progress-bar{transition:none}
+  .v2-progress-bar::after{animation:none;display:none}
 }
 
 /* runtime toast */
