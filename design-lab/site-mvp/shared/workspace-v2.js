@@ -1166,7 +1166,9 @@
       applications: [], // 服务端申请记录缓存（用于「已记录申请」判断）
       busy: false,
       hasCandidate: false, // 是否已导入用户自己的经历/简历（未导入时不展示演示岗位自带的匹配分）
+      feedIsDemo: true, // 岗位目录仍是演示数据（匹配分未按用户简历重新计算）
     };
+    const matchReady = () => state.hasCandidate && !state.feedIsDemo;
     const tabs = $$('[data-mode]');
 
     // 通用职业场景摄影：岗位未命中具体行业时，按标题稳定取图
@@ -1346,7 +1348,7 @@
         return [job.title, job.company, job.city, job.type, ...job.tracks, job.summary,
           ...job.work, ...job.requirements].join(' ').toLowerCase().includes(query);
       });
-      return state.hasCandidate
+      return matchReady()
         ? matched.sort((a, b) => b.score - a.score || b.verified.localeCompare(a.verified))
         : matched;
     }
@@ -1396,7 +1398,7 @@
         directionsEl.innerHTML = '';
         return;
       }
-      const sorted = state.hasCandidate
+      const sorted = matchReady()
         ? [...JOBS].sort((a, b) => b.score - a.score || b.verified.localeCompare(a.verified))
         : [...JOBS];
       const tiles = sorted.slice(0, 4);
@@ -1410,7 +1412,10 @@
         usedPhotos.add(src);
         return src;
       };
-      const notice = state.hasCandidate ? '' : `<p class="v2-discovery-note"><span>尚未导入你的经历与简历，以下岗位暂不显示匹配分。</span><a class="v2-link" href="experience.html">去经历库导入 <svg class="icon" aria-hidden="true"><use href="#i-arrow-up-right"></use></svg></a></p>`;
+      const notice = matchReady() ? ''
+        : !state.hasCandidate
+          ? `<p class="v2-discovery-note"><span>尚未导入你的经历与简历，以下岗位暂不显示匹配分。</span><a class="v2-link" href="experience.html">去经历库导入 <svg class="icon" aria-hidden="true"><use href="#i-arrow-up-right"></use></svg></a></p>`
+          : `<p class="v2-discovery-note"><span>以下匹配分还是演示数据，点击右上角「重新匹配」可按你的经历重新评分。</span></p>`;
       leadEl.innerHTML = `${notice}<div class="v2-feature-grid">${tiles.map(job => jobCardHtml(job, photoFor(job))).join('')}</div>`;
       const trackCounts = new Map();
       JOBS.forEach(job => job.tracks.forEach(t => trackCounts.set(t, (trackCounts.get(t) || 0) + 1)));
@@ -1433,7 +1438,7 @@
             <h2 class="v2-tile-title">${esc(job.title)}</h2>
             <p class="v2-tile-meta">
               <span class="v2-status" data-kind="${job.statusKind}">${esc(job.status)}</span>
-              ${state.hasCandidate ? `<span>匹配 ${job.score} 分</span>` : '<span title="导入经历与简历后可生成匹配分">待评估</span>'}
+              ${matchReady() ? `<span>匹配 ${job.score} 分</span>` : '<span title="导入经历并重新匹配后可生成匹配分">待评估</span>'}
               <span>核验 ${esc(job.verified)}</span>
             </p>
             <p class="v2-tile-summary">${esc(job.summary || '')}</p>
@@ -1455,7 +1460,7 @@
           <button class="v2-job-main" type="button" data-select-job="${esc(job.id)}">
             <span class="title">${esc(job.title)}</span>
             <span class="company">${esc(job.company)}</span>
-            <span class="meta"><span>${esc(job.city)}</span><span class="v2-status" data-kind="${job.statusKind}">${esc(job.status)}</span><span>核验 ${esc(job.verified)}</span><span class="meta-score">${state.hasCandidate ? `${job.score} 分` : '待评估'}</span></span>
+            <span class="meta"><span>${esc(job.city)}</span><span class="v2-status" data-kind="${job.statusKind}">${esc(job.status)}</span><span>核验 ${esc(job.verified)}</span><span class="meta-score">${matchReady() ? `${job.score} 分` : '待评估'}</span></span>
           </button>
           ${bookmarkButton(job)}
         </div>`).join('');
@@ -1479,7 +1484,7 @@
         job.studyAdvice && { label: '面试/准备建议', state: 'info', tag: '准备建议', text: job.studyAdvice },
       ].filter(Boolean);
 
-      const matchHtml = state.hasCandidate ? `
+      const matchHtml = matchReady() ? `
         <p class="match-summary">综合匹配 <strong>${job.score} / 100</strong><span class="match-dims">技能 ${job.scores[0]}/40 · 证据 ${job.scores[1]}/35 · 迁移 ${job.scores[2]}/25</span></p>
         <div class="match-list">
           ${matchRows.map(row => `
@@ -1489,10 +1494,13 @@
               <span class="match-evidence">${esc(row.text)}</span>
             </div>`).join('')}
         </div>
-        <p class="match-note">基于你的简历与事实库计算；更新资料后可重新匹配。</p>` : `
+        <p class="match-note">基于你的简历与事实库计算；更新资料后可重新匹配。</p>` : !state.hasCandidate ? `
         <div class="v2-match-empty">
           <p>还没有可匹配的经历。到经历库导入简历或补全经历后，点击右上角「重新匹配」，这里会给出基于你真实经历的匹配分与依据。</p>
           <a class="v2-tile-link" href="experience.html">去经历库导入 <span class="arrow" aria-hidden="true">↗</span></a>
+        </div>` : `
+        <div class="v2-match-empty">
+          <p>当前匹配分还是演示数据。点击右上角「重新匹配」，按你的经历重新评分。</p>
         </div>`;
 
       detailEl.innerHTML = `
@@ -1606,6 +1614,7 @@
 
     function applyFeed(feed) {
       JOBS = (feed.jobs || []).map(mapBackendJob);
+      state.feedIsDemo = /合成演示数据/.test(String(feed.note || ''));
       populateFilterSelects();
       if (feedNoteEl) {
         feedNoteEl.textContent = `已连接真实岗位目录 · 共 ${JOBS.length} 个岗位 · 更新 ${feed.updated || '—'}${feed.note ? ' · ' + feed.note : ''}`;
