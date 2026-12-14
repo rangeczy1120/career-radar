@@ -10,22 +10,34 @@ const origin = 'https://auth.test.invalid';
 
 function memoryBucket() {
   const objects = new Map();
-  const save = (key, value) => {
+  const save = (key, value, options = {}) => {
     const etag = crypto.randomUUID();
-    objects.set(key, { etag, value });
+    const bytes = typeof value === 'string' ? new TextEncoder().encode(value) : new Uint8Array(value);
+    objects.set(key, {
+      etag, bytes,
+      httpMetadata: options.httpMetadata || {},
+      customMetadata: options.customMetadata || {},
+    });
     return { etag };
   };
   return {
     async get(key) {
       const entry = objects.get(key);
       if (!entry) return null;
-      return { etag: entry.etag, json: async () => JSON.parse(entry.value) };
+      return {
+        etag: entry.etag,
+        httpMetadata: entry.httpMetadata,
+        customMetadata: entry.customMetadata,
+        json: async () => JSON.parse(new TextDecoder().decode(entry.bytes)),
+        arrayBuffer: async () => entry.bytes.buffer.slice(entry.bytes.byteOffset, entry.bytes.byteOffset + entry.bytes.byteLength),
+      };
     },
-    async put(key, value, { onlyIf } = {}) {
+    async put(key, value, options = {}) {
+      const { onlyIf } = options;
       const current = objects.get(key);
       if (onlyIf?.etagMatches && current?.etag !== onlyIf.etagMatches) return null;
       if (onlyIf?.etagDoesNotMatch === '*' && current) return null;
-      return save(key, value);
+      return save(key, value, options);
     },
     async delete(key) { objects.delete(key); },
     async list({ prefix }) {
@@ -306,4 +318,62 @@ const resetFeedKey = 'career-feed-' + createHash('sha256').update('user:' + rese
 assert.equal(await env.BUCKET.get(resetFeedKey), null, '账号岗位副本应一并清空');
 assert.ok(await env.BUCKET.get('accounts-by-id/' + resetUserId), '账号索引对象不得被删除');
 
-console.log('PASS auth register/login/session/logout, rate limits (login + register), session expiry, two-account isolation, spoof resistance, identity fallback, restart persistence, hash upgrade, account reset semantics, and 501 stubs.');
+// ===== 17. 个人资料（生日/性别/城市/学校）+ 修改用户名 =====
+const profUser = 'Profile_' + unique;
+const regProf = await post('/api/auth/register', { username: profUser, password: 'correct-horse-12' });
+const profCookie = cookieToken(regProf.setCookie);
+const profId = regProf.data.user.id;
+
+const anonProfile = await post('/api/auth/profile', { username: 'anyone' });
+assert.equal(anonProfile.status, 401, '未登录不得修改资料');
+const badBirthday = await post('/api/auth/profile', { username: profUser, birthday: '2099-01-01' }, { cookie: profCookie });
+assert.equal(badBirthday.status, 400, '未来生日应 400');
+const okProfile = await post('/api/auth/profile', {
+  username: profUser, email: 'profile@example.com', birthday: '2004-05-20', gender: 'female', city: '广州', school: '中山大学',
+}, { cookie: profCookie });
+assert.equal(okProfile.status, 200, JSON.stringify(okProfile.data));
+assert.equal(okProfile.data.user.birthday, '2004-05-20');
+assert.equal(okProfile.data.user.gender, 'female');
+assert.equal(okProfile.data.user.city, '广州');
+assert.equal(okProfile.data.user.school, '中山大学');
+
+const profSession = await get('/api/auth/session', { cookie: profCookie });
+assert.equal(profSession.data.user.id, profId);
+assert.equal(profSession.data.user.birthday, '2004-05-20', '会话应返回生日等资料字段');
+
+const newName = 'Renamed_' + unique;
+const renamed = await post('/api/auth/profile', {
+  username: newName, email: 'profile@example.com', birthday: '2004-05-20', gender: 'female', city: '广州', school: '中山大学',
+}, { cookie: profCookie });
+assert.equal(renamed.status, 200, JSON.stringify(renamed.data));
+assert.equal(renamed.data.user.username, newName);
+assert.equal(renamed.data.user.id, profId, '改名后账号 ID 不变');
+assert.equal(renamed.data.user.birthday, '2004-05-20', '改名后资料不丢');
+const oldNameLogin = await post('/api/auth/login', { username: profUser, password: 'correct-horse-12' });
+assert.equal(oldNameLogin.status, 401, '旧用户名不应再能登录');
+const newNameLogin = await post('/api/auth/login', { username: newName, password: 'correct-horse-12' });
+assert.equal(newNameLogin.status, 200, '新用户名应可登录');
+const conflictName = await post('/api/auth/profile', { username: 'Alice_' + unique }, { cookie: profCookie });
+assert.equal(conflictName.status, 409, '改成其他账号的用户名应 409');
+
+// ===== 18. 头像上传 / 读取 / 移除 =====
+const pngBytes = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+const uploadedAvatar = await post('/api/auth/avatar', { dataUrl: 'data:image/png;base64,' + pngBytes.toString('base64') }, { cookie: profCookie });
+assert.equal(uploadedAvatar.status, 200, JSON.stringify(uploadedAvatar.data));
+assert.ok(uploadedAvatar.data.user.avatarUpdatedAt, '上传头像后应记录 avatarUpdatedAt');
+const avatarResponse = await worker.fetch(new Request(origin + '/api/auth/avatar', { headers: { cookie: profCookie } }), env);
+assert.equal(avatarResponse.status, 200);
+assert.equal(avatarResponse.headers.get('content-type'), 'image/png');
+const avatarBytes = new Uint8Array(await avatarResponse.arrayBuffer());
+assert.equal(avatarBytes.length, pngBytes.length, '头像字节应原样返回');
+const anonAvatar = await get('/api/auth/avatar');
+assert.equal(anonAvatar.status, 401, '未登录不得读取头像');
+const badAvatar = await post('/api/auth/avatar', { dataUrl: 'data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=' }, { cookie: profCookie });
+assert.equal(badAvatar.status, 400, 'SVG 等非白名单格式应被拒绝');
+const removedAvatar = await send('/api/auth/avatar', { method: 'DELETE', cookie: profCookie });
+assert.equal(removedAvatar.status, 200);
+assert.equal(removedAvatar.data.user.avatarUpdatedAt, null);
+const missingAvatar = await get('/api/auth/avatar', { cookie: profCookie });
+assert.equal(missingAvatar.status, 404, '移除头像后应 404');
+
+console.log('PASS auth register/login/session/logout, rate limits (login + register), session expiry, two-account isolation, spoof resistance, identity fallback, restart persistence, hash upgrade, account reset semantics, 501 stubs, profile editing (birthday/username rename) and avatar upload/remove.');

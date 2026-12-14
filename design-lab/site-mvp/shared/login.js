@@ -14,13 +14,6 @@
   const submitBtn = $('[data-auth-submit]');
   const hintLogin = $('[data-auth-hint-login]');
   const hintRegister = $('[data-auth-hint-register]');
-  const sessionBox = $('[data-auth-session]');
-  const sessionUser = $('[data-auth-user]');
-  const enterLink = $('[data-auth-enter]');
-  const logoutBtn = $('[data-auth-logout]');
-  const panel = $('.login-panel');
-  const tabsBar = $('.login-tabs');
-
   let mode = 'login';
   let busy = false;
 
@@ -61,7 +54,7 @@
     if (emailField) emailField.hidden = mode !== 'register';
     if (emailInput) emailInput.required = false;
     if (noteEl) noteEl.textContent = mode === 'register'
-      ? '注册成功后会自动登录；用户名不区分大小写，注册后不可修改。'
+      ? '注册成功后会自动登录；用户名不区分大小写，之后可在「我的账号」里修改。'
       : '用已注册的用户名登录。';
     if (submitBtn) submitBtn.textContent = mode === 'register' ? '注册并登录' : '登录';
     if (passwordInput) passwordInput.setAttribute('autocomplete', mode === 'register' ? 'new-password' : 'current-password');
@@ -139,29 +132,15 @@
     usernameInput?.focus();
   }));
 
-  function showSession(user) {
-    if (tabsBar) tabsBar.hidden = true;
-    if (form) form.hidden = true;
-    if (sessionBox) sessionBox.hidden = false;
-    if (sessionUser) sessionUser.textContent = user?.email ? `${user.username} · ${user.email}` : (user?.username || '已登录');
-    if (enterLink) enterLink.href = redirectTarget();
-    if (panel) panel.classList.add('is-signed-in');
-  }
-
+  // 登录页只出现一次：已登录用户再次访问 login.html 时直接回到目标页
   async function checkSession() {
     try {
       const res = await fetch('/api/auth/session', { headers: { accept: 'application/json' }, cache: 'no-store' });
       const data = await res.json();
-      if (data?.authenticated && data.user) { showSession(data.user); return; }
+      if (data?.authenticated === true && data.user) { location.replace(redirectTarget()); return; }
     } catch {}
     setMode('login');
   }
-
-  logoutBtn?.addEventListener('click', async () => {
-    logoutBtn.disabled = true;
-    try { await postAuth('logout', {}); } catch {}
-    location.reload();
-  });
 
   setMode('login');
   checkSession();

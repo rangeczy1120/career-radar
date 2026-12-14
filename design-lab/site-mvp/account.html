@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>我的账号 · MOOWORK</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="shared/site.css?v=20261215a">
+<link rel="stylesheet" href="shared/workspace-v2.css?v=20261215s">
+<link rel="stylesheet" href="shared/layout-guard.css?v=20261210f">
+<script src="shared/auth-guard.js?v=20261214a"></script>
+</head>
+<body class="v2 v2-account" data-fluid="ink">
+<a class="skip" href="#main">跳到主要内容</a>
+<header class="site-header">
+  <div class="shell header-inner">
+    <a class="site-brand" href="index.html" aria-label="MOOWORK 首页"><span class="brand-word">MOOWORK</span><span class="brand-cn">哞工</span></a>
+    <nav class="site-nav" aria-label="主导航">
+      <a href="index.html">首页</a>
+      <a href="experience.html">经历库</a>
+      <a href="jobs.html">岗位探索</a>
+      <a href="resume.html">AI 简历</a>
+      <a href="versions.html">简历管理</a>
+      <a href="applications.html">申请记录</a>
+      <a href="login.html">登录</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main" class="shell v2-main">
+  <figure class="v2-page-banner" aria-hidden="true">
+    <img src="assets/industry/general-meeting.webp" alt="" loading="eager">
+  </figure>
+  <header class="v2-page-head">
+    <div class="v2-page-head-main">
+      <p class="v2-page-kicker">Account <span aria-hidden="true">个人中心</span></p>
+      <h1 class="v2-page-title">我的账号</h1>
+    </div>
+    <div class="v2-head-side">
+      <div class="v2-page-actions v2-jobs-actions">
+        <a class="v2-act" href="experience.html">进入工作台 <span class="arrow" aria-hidden="true">↗</span></a>
+      </div>
+    </div>
+  </header>
+
+  <div class="account-grid">
+    <section class="account-card" aria-label="头像与账号">
+      <div class="account-avatar" data-account-avatar>
+        <span data-account-initial>我</span>
+        <img data-account-avatar-img alt="当前头像" hidden>
+      </div>
+      <h2 class="account-name" data-account-name>—</h2>
+      <p class="account-meta" data-account-meta>正在读取账号信息…</p>
+      <div class="account-avatar-actions">
+        <input type="file" accept="image/png,image/jpeg,image/webp" data-account-avatar-file hidden>
+        <button class="v2-btn" type="button" data-account-avatar-pick>更换头像</button>
+        <button class="v2-act v2-act--danger" type="button" data-account-avatar-remove hidden>移除头像</button>
+      </div>
+      <p class="account-avatar-hint">支持 JPG、PNG、WebP，不超过 2 MB</p>
+      <div class="account-divider" aria-hidden="true"></div>
+      <dl class="account-facts">
+        <div><dt>加入时间</dt><dd data-account-joined>—</dd></div>
+        <div><dt>年龄</dt><dd data-account-age-card>未填写</dd></div>
+        <div><dt>账号 ID</dt><dd data-account-id>—</dd></div>
+      </dl>
+    </section>
+
+    <div>
+      <section class="account-panel" aria-labelledby="account-basic-title">
+        <header class="account-panel-head">
+          <p class="account-panel-kicker">Profile</p>
+          <h2 class="account-panel-title" id="account-basic-title">基本资料</h2>
+        </header>
+        <form class="account-form" data-account-form novalidate>
+          <div class="account-fields">
+            <label class="v2-field account-field-full">用户名
+              <input name="username" type="text" autocomplete="username" autocapitalize="off" spellcheck="false" maxlength="32" placeholder="3–32 位字母、数字、下划线或连字符" required>
+              <span class="account-field-hint">用户名用于登录；修改后下次需用新用户名登录。</span>
+            </label>
+            <label class="v2-field">邮箱
+              <input name="email" type="email" autocomplete="email" placeholder="name@example.com（可选）">
+            </label>
+            <label class="v2-field">性别
+              <select name="gender">
+                <option value="">不填写</option>
+                <option value="female">女</option>
+                <option value="male">男</option>
+                <option value="other">其他</option>
+              </select>
+            </label>
+            <label class="v2-field">生日
+              <input name="birthday" type="date" min="1940-01-01" data-account-birthday>
+            </label>
+            <label class="v2-field">年龄
+              <input name="age" type="text" readonly tabindex="-1" data-account-age-input placeholder="填写生日后自动计算">
+            </label>
+            <label class="v2-field">所在城市
+              <input name="city" type="text" maxlength="40" placeholder="如：广州">
+            </label>
+            <label class="v2-field">学校 / 单位
+              <input name="school" type="text" maxlength="60" placeholder="如：中山大学">
+            </label>
+          </div>
+          <div class="account-actions">
+            <button class="v2-btn v2-btn--primary" type="submit" data-account-save>保存修改</button>
+            <p class="account-msg" role="status" data-account-msg hidden></p>
+          </div>
+        </form>
+      </section>
+
+      <section class="account-session" aria-label="登录状态">
+        <div class="account-session-copy">
+          <b>登录状态</b>
+          <span>当前浏览器已登录；退出后需重新输入用户名与密码。</span>
+        </div>
+        <button class="v2-act v2-act--danger" type="button" data-account-logout>退出登录</button>
+      </section>
+    </div>
+  </div>
+</main>
+
+<footer class="v2-footer">
+  <div class="shell foot">
+    <p><strong>MOOWORK</strong> · 我的账号</p>
+    <nav aria-label="页脚导航"><a href="index.html">首页</a><a href="experience.html">经历库</a><a href="jobs.html">岗位探索</a><a href="resume.html">AI 简历</a><a href="versions.html">简历管理</a><a href="/">旧版工作台</a></nav>
+  </div>
+</footer>
+<script src="shared/auth-nav.js?v=20261215b"></script>
+<script src="shared/account.js?v=20261215b"></script>
+<script src="shared/fluid.js?v=20261213u"></script>
+</body>
+</html>

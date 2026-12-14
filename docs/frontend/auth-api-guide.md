@@ -13,6 +13,8 @@
 | `/api/auth/logout` | POST | 注销（只退出当前会话，不删数据） | 是 |
 | `/api/auth/session` | GET | 页面加载时查询登录状态 | 均可 |
 | `/api/auth/import-device` | POST | 把本机未登录时的数据导入账号 | 是 |
+| `/api/auth/profile` | POST | 修改个人资料（用户名/邮箱/生日/性别/城市/学校） | 是 |
+| `/api/auth/avatar` | GET / POST / DELETE | 读取 / 上传（JSON dataUrl，≤2MB，JPG/PNG/WebP）/ 移除头像 | 是 |
 
 ## 1. 注册
 
@@ -116,3 +118,38 @@ POST /api/auth/import-device
 - 登录失败后输入框内容不丢失；5 次失败后 429。
 - 未登录状态浏览岗位/经历数据（游客模式，见产品决策）行为正常。
 - 登录后刷新页面 → session 保持；注销后刷新 → 回到未登录。
+
+## 9. 个人资料与头像（我的账号页）
+
+`GET /api/auth/session`、注册、登录返回的 `user` 字段：
+
+```json
+{
+  "id": "uuid",
+  "username": "gracie",
+  "email": "name@example.com",
+  "createdAt": "2026-12-14T10:00:00.000Z",
+  "birthday": "2004-05-20",
+  "gender": "female",
+  "city": "广州",
+  "school": "中山大学",
+  "avatarUpdatedAt": "2026-12-14T10:05:00.000Z"
+}
+```
+
+- `birthday` 为 `YYYY-MM-DD` 或 `null`（年龄由前端按生日自动计算，不单独存储）；`gender` 取值 `female / male / other / null`；`city`、`school` 为空字符串表示未填。
+- `avatarUpdatedAt` 为 `null` 表示未上传头像（前端显示用户名首字母圆形头像）；有值时用 `/api/auth/avatar?v=<avatarUpdatedAt>` 作为图片地址。
+
+### 修改资料 `POST /api/auth/profile`
+
+请求：`{ "username": "新用户名", "email": "", "birthday": "2004-05-20", "gender": "female", "city": "广州", "school": "中山大学" }`（需登录）。
+
+- 成功 `200 { "ok": true, "user": {...} }`。
+- 用户名规则不变（3–32 位字母、数字、下划线或连字符），**改名后旧用户名立即失效**，会话保持有效；改成别人占用的用户名返回 `409 USERNAME_TAKEN`。
+- 生日晚于今天或早于 1940 年返回 `400 VALIDATION`。
+
+### 头像 `GET / POST / DELETE /api/auth/avatar`
+
+- `POST`：`{ "dataUrl": "data:image/png;base64,..." }`，仅接受 `image/png`、`image/jpeg`、`image/webp`，解码后不超过 2 MB（请求体上限 3 MB），并校验文件魔数；成功返回 `{ "ok": true, "user": {...} }`（`avatarUpdatedAt` 更新）。
+- `GET`：返回图片字节，`Content-Type` 为对应图片类型；未登录 401，无头像 404。
+- `DELETE`：删除头像并把 `avatarUpdatedAt` 置为 `null`，返回 `{ "ok": true, "user": {...} }`。
