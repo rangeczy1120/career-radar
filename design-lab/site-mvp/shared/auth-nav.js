@@ -6,10 +6,7 @@
   if (!link) return;
 
   const onAccountPage = /account\.html$/i.test(location.pathname);
-  const initialOf = name => {
-    const ch = String(name || '').trim().charAt(0);
-    return ch ? ch.toUpperCase() : '我';
-  };
+  const DEFAULT_AVATAR = 'assets/default-avatar.svg';
 
   let meEl = null;
   let avatarEl = null;
@@ -33,18 +30,15 @@
     }
     meEl.setAttribute('aria-label', '我的账号：' + uname);
     nameEl.textContent = uname || '我';
-    avatarEl.textContent = initialOf(uname);
-    if (user?.avatarUpdatedAt) {
-      avatarEl.textContent = '';
-      const img = document.createElement('img');
-      img.alt = '';
-      img.addEventListener('error', () => {
-        img.remove();
-        avatarEl.textContent = initialOf(uname);
-      });
-      img.src = '/api/auth/avatar?v=' + encodeURIComponent(user.avatarUpdatedAt);
-      avatarEl.append(img);
-    }
+    avatarEl.textContent = '';
+    const custom = Boolean(user?.avatarUpdatedAt);
+    const img = document.createElement('img');
+    img.alt = '';
+    img.addEventListener('error', () => {
+      if (custom && img.src.indexOf(DEFAULT_AVATAR) === -1) img.src = DEFAULT_AVATAR;
+    });
+    img.src = custom ? '/api/auth/avatar?v=' + encodeURIComponent(user.avatarUpdatedAt) : DEFAULT_AVATAR;
+    avatarEl.append(img);
   }
 
   // 资料/头像保存后由 account.js 广播，实时更新顶栏

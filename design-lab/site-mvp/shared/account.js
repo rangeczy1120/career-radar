@@ -13,7 +13,7 @@
   const ageInput = $('[data-account-age-input]');
   const ageCard = $('[data-account-age-card]');
   const avatarImg = $('[data-account-avatar-img]');
-  const initialEl = $('[data-account-initial]');
+  const DEFAULT_AVATAR = 'assets/default-avatar.svg';
   const nameEl = $('[data-account-name]');
   const metaEl = $('[data-account-meta]');
   const joinedEl = $('[data-account-joined]');
@@ -24,11 +24,6 @@
   let saving = false;
   let uploading = false;
   let msgTimer = 0;
-
-  const initialOf = name => {
-    const ch = String(name || '').trim().charAt(0);
-    return ch ? ch.toUpperCase() : '我';
-  };
 
   function ageFromBirthday(value) {
     const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value || ''));
@@ -65,21 +60,21 @@
   }
 
   function renderAvatar(u) {
-    const name = u?.username || '';
-    initialEl.textContent = initialOf(name);
     if (u?.avatarUpdatedAt) {
-      avatarImg.hidden = false;
-      avatarImg.onload = () => { initialEl.textContent = ''; };
       avatarImg.onerror = () => {
-        avatarImg.hidden = true;
-        avatarImg.removeAttribute('src');
-        initialEl.textContent = initialOf(u.username);
+        if (avatarImg.src.indexOf(DEFAULT_AVATAR) === -1) {
+          avatarImg.onerror = null;
+          avatarImg.src = DEFAULT_AVATAR;
+          avatarImg.alt = '默认头像';
+        }
       };
       avatarImg.src = '/api/auth/avatar?v=' + encodeURIComponent(u.avatarUpdatedAt);
+      avatarImg.alt = '当前头像';
       removeBtn.hidden = false;
     } else {
-      avatarImg.hidden = true;
-      avatarImg.removeAttribute('src');
+      avatarImg.onerror = null;
+      avatarImg.src = DEFAULT_AVATAR;
+      avatarImg.alt = '默认头像';
       removeBtn.hidden = true;
     }
   }
