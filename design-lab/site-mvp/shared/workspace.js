@@ -581,7 +581,7 @@
       state.draft = null;
       state.items = [];
       renderJobMeta();
-      updateStatus('已切换目标岗位 · 点击「生成简历」定制', '待生成', 'warn');
+      updateStatus('', '待生成', 'warn');
     });
 
     templateSelect?.addEventListener('change', () => {
