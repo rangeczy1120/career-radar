@@ -8,7 +8,7 @@
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="shared/site.css?v=20261210f">
 <link rel="stylesheet" href="shared/workspace.css?v=20261213f">
-<link rel="stylesheet" href="shared/workspace-v2.css?v=20261215c">
+<link rel="stylesheet" href="shared/workspace-v2.css?v=20261215d">
 <link rel="stylesheet" href="shared/layout-guard.css?v=20261210f">
 </head>
 <body class="v2 v2-resume" data-ws-page="resume" data-fluid="ink">
@@ -36,10 +36,11 @@
       <p class="v2-page-kicker">Resume studio <span aria-hidden="true">03 / 05</span></p>
       <h1 class="v2-page-title">AI 简历</h1>
     </div>
-    <div class="v2-page-actions">
+    <div class="v2-page-actions v2-jobs-actions">
       <button class="v2-btn v2-btn--primary" type="button" data-action="generate-draft">DeepSeek 生成简历</button>
       <button class="v2-btn" type="button" data-action="save-version">保存版本快照</button>
       <button class="v2-btn" type="button" data-action="export-docx">导出 Word</button>
+      <button class="v2-btn v2-btn--quiet" type="button" data-action="reset-device" style="color:#8A4439" title="清空本设备上的全部数据">初始化网站</button>
     </div>
   </header>
 
@@ -49,18 +50,15 @@
         <div class="rail-head">01 · 目标岗位 <span class="step">Position</span></div>
         <div class="rail-body">
           <select class="select" aria-label="目标岗位" style="width:100%" data-job-select><option>正在加载真实岗位…</option></select>
-          <div style="display:flex;gap:10px;align-items:center">
-            <span class="company-mark" data-tone="ink" style="width:38px;height:38px;font-size:16px" data-job-mark>岗</span>
-            <div style="min-width:0">
-              <strong style="display:block;font-size:13px" data-job-company>读取中…</strong>
+          <div class="job-pick">
+            <span class="company-mark" data-tone="ink" data-job-mark>岗</span>
+            <div class="job-pick-main">
+              <strong data-job-company>读取中…</strong>
               <span class="mono" data-job-sub>—</span>
             </div>
           </div>
           <p class="hint" data-job-hint>选择目标岗位后，勾选下方经历素材并点击「DeepSeek 生成简历」。</p>
-          <div style="display:flex;gap:6px;flex-wrap:wrap">
-            <button class="mini-btn primary" type="button" data-action="generate-draft">AI 定制生成</button>
-            <button class="mini-btn" type="button" data-action="save-selection">保存素材组合</button>
-          </div>
+          <div class="rail-links"><button class="v2-textbtn" type="button" data-action="save-selection">保存素材组合</button></div>
         </div>
       </section>
 
@@ -69,51 +67,38 @@
         <div class="rail-body" data-materials>
           <p class="hint">正在加载真实经历素材…</p>
         </div>
+        <div class="studio-progress"><span>Selected</span><span class="bar"><i data-progress-bar style="width:0%"></i></span><span data-progress-text>0%</span></div>
       </section>
 
       <section class="rail-card">
-        <div class="rail-head">03 · 版式与模板 <span class="step">Template</span></div>
+        <div class="rail-head">03 · 简历文件与设置 <span class="step">Source</span></div>
         <div class="rail-body">
-          <select class="select" aria-label="Word 导出模板" style="width:100%" data-word-template><option value="finance-classic">内置 · 金融商科经典单栏（推荐）</option></select>
-          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">
-            <a class="mini-btn" href="/api/resume-builder/sample?template=finance-classic" data-sample-link>下载 Word 模板</a>
-            <input type="file" accept=".docx" data-template-upload hidden>
-            <button class="mini-btn" type="button" data-action="upload-template">上传 .docx 模板</button>
-          </div>
-          <div class="template-pills" style="margin-top:8px">
-            <button class="template-pill" type="button" aria-pressed="true" data-template="classic"><b>经典单栏</b>Word 标准</button>
-            <button class="template-pill" type="button" aria-pressed="false" data-template="compact"><b>紧凑单页</b>信息密集</button>
-          </div>
-          <div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--line)">
-            <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;margin-bottom:6px;gap:6px">
-              <span>DeepSeek 状态</span>
-              <span class="chip" data-deepseek-badge>检测中</span>
-              <button class="mini-btn" type="button" data-action="toggle-key-form" style="padding:2px 6px;font-size:10px">设置 Key</button>
-            </div>
-            <div style="display:flex;flex-direction:column;gap:6px" data-deepseek-form hidden>
-              <input type="password" class="select" style="width:100%;min-width:0;padding:6px 9px;font-size:12px" placeholder="sk-...（输入个人 DeepSeek Key）" data-deepseek-input>
-              <button class="mini-btn primary" type="button" data-action="save-key" style="align-self:flex-start">验证保存</button>
-            </div>
-          </div>
-          <div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:6px">
-            <input type="file" accept=".pdf,.docx" data-pdf-upload hidden>
+          <input type="file" accept=".pdf,.docx" data-pdf-upload hidden>
+          <div class="rail-line">
             <span class="hint" data-pdf-status>检测个人简历…</span>
-            <div style="display:flex;gap:6px;flex-wrap:wrap">
-              <button class="mini-btn" type="button" data-action="upload-pdf">上传 PDF/Word</button>
-              <button class="mini-btn" type="button" data-action="delete-resume-file" style="color:#8A4439" hidden>删除简历</button>
+            <div class="rail-links">
+              <button class="v2-textbtn" type="button" data-action="upload-pdf">上传 PDF/Word</button>
+              <button class="v2-textbtn is-danger" type="button" data-action="delete-resume-file" hidden>删除简历</button>
             </div>
-            <button class="mini-btn" type="button" data-action="reset-device" style="color:#8A4439;width:100%;justify-content:center" title="清空本设备上的全部数据">初始化网站</button>
+          </div>
+          <div class="ds-row">
+            <span class="ds-label">DeepSeek</span>
+            <span class="chip" data-deepseek-badge>检测中</span>
+            <button class="v2-textbtn" type="button" data-action="toggle-key-form">设置 Key</button>
+          </div>
+          <div class="ds-form" data-deepseek-form hidden>
+            <input type="password" class="select" placeholder="sk-...（输入个人 DeepSeek Key）" data-deepseek-input>
+            <button class="mini-btn primary" type="button" data-action="save-key">验证保存</button>
           </div>
         </div>
-        <div class="studio-progress"><span>Selected</span><span class="bar"><i data-progress-bar style="width:0%"></i></span><span data-progress-text>0%</span></div>
       </section>
     </aside>
 
     <section class="doc-stage" aria-label="简历文档">
       <div class="doc-toolbar">
         <div class="doc-tools">
-          <button class="tool-btn" type="button" aria-pressed="false" data-collapse="left">◧ 素材</button>
-          <button class="tool-btn" type="button" aria-pressed="false" data-collapse="right">建议 ◨</button>
+          <button class="tool-btn" type="button" aria-pressed="false" data-collapse="left">素材栏</button>
+          <button class="tool-btn" type="button" aria-pressed="false" data-collapse="right">建议栏</button>
         </div>
         <div class="doc-tools doc-status"><span data-doc-status>AI 修改尚未应用</span><span class="chip warn" data-doc-chip>修改未应用</span></div>
       </div>
@@ -172,17 +157,23 @@
       </section>
 
       <section class="rail-card">
-        <div class="rail-head">输出与导出 <span class="step">Output</span></div>
+        <div class="rail-head">版式与导出 <span class="step">Output</span></div>
         <div class="rail-body">
-          <label style="display:flex;align-items:flex-start;gap:6px;font-size:11px;margin-bottom:8px;cursor:pointer">
+          <div class="template-pills">
+            <button class="template-pill" type="button" aria-pressed="true" data-template="classic"><b>经典单栏</b>Word 标准</button>
+            <button class="template-pill" type="button" aria-pressed="false" data-template="compact"><b>紧凑单页</b>信息密集</button>
+          </div>
+          <select class="select" aria-label="Word 导出模板" style="width:100%" data-word-template><option value="finance-classic">内置 · 金融商科经典单栏（推荐）</option></select>
+          <div class="rail-links">
+            <a class="v2-textbtn" href="/api/resume-builder/sample?template=finance-classic" data-sample-link>下载 Word 模板</a>
+            <input type="file" accept=".docx" data-template-upload hidden>
+            <button class="v2-textbtn" type="button" data-action="upload-template">上传 .docx 模板</button>
+          </div>
+          <label class="check-line">
             <input type="checkbox" data-fact-reviewed checked>
             <span>我已核对中央文档中的事实与数据无误，允许导出 Word。</span>
           </label>
-          <div style="display:flex;gap:6px;flex-wrap:wrap">
-            <button class="btn sm" type="button" data-action="export-docx">导出 Word</button>
-            <button class="btn sm secondary" type="button" data-action="save-version">保存版本</button>
-            <a class="btn sm secondary" href="versions.html">简历管理</a>
-          </div>
+          <div class="rail-links"><a class="v2-textbtn" href="versions.html">前往简历管理 ↗</a></div>
         </div>
       </section>
     </aside>
