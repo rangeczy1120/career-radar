@@ -8,9 +8,10 @@
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="shared/site.css?v=20261210f">
 <link rel="stylesheet" href="shared/workspace.css?v=20261213f">
+<link rel="stylesheet" href="shared/workspace-v2.css?v=20261215c">
 <link rel="stylesheet" href="shared/layout-guard.css?v=20261210f">
 </head>
-<body class="ws page-versions" data-ws-page="versions">
+<body class="v2 v2-versions" data-ws-page="versions" data-fluid="ink">
 <a class="skip" href="#main">跳到主要内容</a>
 <header class="site-header">
   <div class="shell header-inner">
@@ -26,23 +27,20 @@
   </div>
 </header>
 
-<main id="main" class="shell">
-  <div class="ws-ribbon">
-    <span class="crumb">MOOWORK <i>/</i> 工作台 <i>/</i> <b>简历管理</b></span>
-    <span class="privacy">已连接真实当前简历（/api/resume）与服务端版本库（/api/resume-versions）</span>
-  </div>
-
-  <header class="ws-head">
-    <div class="ws-head-main">
-      <p class="ws-kicker">Version library <span class="idx">04 / 05</span></p>
-      <h1 class="ws-title">简历管理<em>Curated snapshots · Compare & export</em></h1>
-      <p class="ws-lede">每次保存形成独立快照，记录目标岗位、经历事实与模板。事实库更新不会静默改动历史投递版本；在这里查看、比较、复制与继续编辑。</p>
+<main id="main" class="shell v2-main">
+  <figure class="v2-page-banner" aria-hidden="true">
+    <img src="assets/industry/general-study.webp" alt="" loading="eager">
+  </figure>
+  <header class="v2-page-head">
+    <div class="v2-page-head-main">
+      <p class="v2-page-kicker">Version library <span aria-hidden="true">04 / 05</span></p>
+      <h1 class="v2-page-title">简历管理</h1>
     </div>
-    <div class="ws-head-side">
-      <div class="ws-actions">
-        <a class="btn" href="resume.html">去 AI 简历生成新版本</a>
-        <a class="btn secondary" href="/api/resume/file" data-download-pdf hidden>下载原上传简历</a>
-        <button class="btn ghost" type="button" data-action="reset-device" style="color:#8A4439">初始化网站</button>
+    <div class="v2-head-side">
+      <div class="v2-page-actions">
+        <a class="v2-btn v2-btn--primary" href="resume.html">去 AI 简历生成新版本</a>
+        <a class="v2-btn" href="/api/resume/file" data-download-pdf hidden>下载原上传简历</a>
+        <button class="v2-btn v2-btn--quiet" type="button" data-action="reset-device" style="color:#8A4439">初始化网站</button>
       </div>
       <div class="ws-stats" aria-label="版本统计">
         <div class="ws-stat"><b data-stat-total>00</b><span><i class="dot"></i>版本快照</span></div>
@@ -288,14 +286,15 @@
   </div>
 </dialog>
 
-<footer class="ws-footer">
-  <div class="shell foot-grid">
-    <p><strong>MOOWORK</strong> · 哞工 · AI 智能求职平台</p>
-    <div class="foot-links"><a href="index.html">首页</a><a href="experience.html">经历库</a><a href="jobs.html">岗位探索</a><a href="resume.html">AI 简历</a><a href="applications.html">申请记录</a><a href="/">旧版工作台</a></div>
+<footer class="v2-footer">
+  <div class="shell foot">
+    <p><strong>MOOWORK</strong> · 简历管理</p>
+    <nav aria-label="页脚导航"><a href="index.html">首页</a><a href="experience.html">经历库</a><a href="jobs.html">岗位探索</a><a href="resume.html">AI 简历</a><a href="applications.html">申请记录</a><a href="/">旧版工作台</a></nav>
   </div>
 </footer>
 <script src="shared/api-client.js?v=20261213a"></script>
 <script src="shared/site.js?v=20261210f"></script>
-<script src="shared/workspace.js?v=20261213a"></script>
+<script src="shared/workspace.js?v=20261214a"></script>
+<script src="shared/fluid.js?v=20261213u"></script>
 </body>
 </html>

@@ -795,7 +795,7 @@
 
         if (jobSelect) {
           jobSelect.innerHTML = state.jobs.length
-            ? state.jobs.map(j => `<option value="${esc(j.id)}">[${jobScore(j)}分] ${esc(j.company)} · ${esc(j.title)}</option>`).join('')
+            ? state.jobs.map(j => `<option value="${esc(j.id)}">${esc(j.company)} · ${esc(j.title)} · ${jobScore(j)} 分</option>`).join('')
             : '<option value="">暂无岗位</option>';
         }
 
@@ -1593,7 +1593,7 @@
     }
 
     function renderArchive() {
-      if (archiveSummaryEl) archiveSummaryEl.textContent = `Archive · ${apps.length} 条真实申请记录 · 事件驱动状态 · 点击行展开事件时间线`;
+      if (archiveSummaryEl) archiveSummaryEl.textContent = `Archive · ${apps.length} 条申请 · 点击行展开事件时间线`;
       const localLegacy = api.readApplications();
       const legacyNote = localLegacy.length
         ? `<div class="ws-empty" style="padding:18px;margin-bottom:12px">本机还有 ${localLegacy.length} 条旧版申请记录（localStorage），未自动迁移到账号。如需要请手动重新录入，旧数据不会删除。</div>`
