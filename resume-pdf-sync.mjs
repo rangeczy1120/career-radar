@@ -1,13 +1,21 @@
 const educationHeading = /^(?:教育(?:背景|经历|与课程|情况)?|学业背景|education(?:albackground)?)[：:]?$/i;
-const projectHeading = /^(?:(?:项目|科研项目|课程项目|技术项目)(?:经历|经验)?|项目(?:与|及|和|[／/])?(?:竞赛|比赛|实习|实践|校园|科研)(?:经历|经验)?|(?:研究|实践|科研)(?:与|及|和|[／/])(?:实习|实践|研究|科研)(?:经历|经验)|(?:研究|实践|实训)(?:经历|经验)|科研经历|projects?|projectexperience|researchprojects)[：:]?$/i;
+const projectHeading = /^(?:(?:项目|科研项目|课程项目|技术项目)(?:经历|经验)?|项目(?:与|及|和|[／/])?(?:竞赛|比赛|实习|实践|校园|科研)(?:经历|经验)?|(?:研究|实践|科研)(?:与|及|和|[／/])(?:实习|实践|研究|科研)(?:经历|经验)|(?:研究|实践|实训)(?:经历|经验)|科研经历|projects?(?:&competitions?)?|projectexperiences?|researchprojects?)[：:]?$/i;
 const competitionHeading = /^(?:(?:比赛|竞赛|参赛)(?:经历|经验)?|competitions?|competitionexperience)[：:]?$/i;
-const internshipHeading = /^(?:(?:实习|工作|社会实践)(?:经历|经验)?|internships?|internship(?:experience)?|workexperience)[：:]?$/i;
-const campusHeading = /^(?:(?:校园|组织|社团|学工|学生工作|志愿服务)(?:经历|活动|经验)?|学工[／/与及]校园活动|课外活动|activities)[：:]?$/i;
+const internshipHeading = /^(?:(?:实习|工作|社会实践)(?:经历|经验)?|experiences?|internships?|internship(?:experience)?|workexperience|professionalexperience)[：:]?$/i;
+const campusHeading = /^(?:(?:校园|组织|社团|学工|学生工作|志愿服务)(?:经历|活动|经验)?|学工[／/与及]校园活动|课外活动|activities|extracurricular(?:activities)?|leadership|volunteer(?:ing|experience)?)[：:]?$/i;
 const skillsHeading = /^(?:(?:专业|技术|个人)?技[能巧](?:(?:与|及|和|[、／/])?证书)?|资格证书|skills|certifications)[：:]?$/i;
-const otherHeading = /^(?:(?:比赛|竞赛|实习|工作|校园|组织|社会实践|志愿服务|活动|培训|游戏|兴趣|爱好|特长)(?:经历|经验|爱好)?|(?:专业|技术|个人)?技能(?:与证书|及证书|证书)?|其他(?:信息)?|资格证书|个人(?:简介|总结|兴趣|爱好)|所获荣誉|获奖情况|(?:work|professional|internship)experience|activities|skills|awards|certifications)[：:]?$/i;
-const month = '20\\d{2}\\s*[.年/\\-]\\s*(?:1[0-2]|0?[1-9])(?:月)?';
-const datePrefix = new RegExp('^(' + month + '(?:\\s*(?:[-—–~～]|至)\\s*(?:' + month + '|至今|今|Present))?)\\s*', 'i');
-const dateEnd = new RegExp('(?:\\s+|[（(])(' + month + '(?:\\s*(?:[-—–~～]|至)\\s*(?:' + month + '|至今|今|Present))?)[）)]?$', 'i');
+const otherHeading = /^(?:(?:比赛|竞赛|实习|工作|校园|组织|社会实践|志愿服务|活动|培训|游戏|兴趣|爱好|特长)(?:经历|经验|爱好)?|(?:专业|技术|个人)?技能(?:与证书|及证书|证书)?|其他(?:信息)?|资格证书|个人(?:简介|总结|兴趣|爱好)|所获荣誉|获奖情况|获奖(?:经历|奖项)?|荣誉(?:奖项)?|奖项|语言能力|(?:work|professional|internship)experience|gamingexperience|gameexperience|hobbies|interests|activities|skills|awards|certifications)[：:]?$/i;
+const monthNum = '20\\d{2}\\s*[.年/\\-]\\s*(?:1[0-2]|0?[1-9])(?:月)?';
+const enMonths = 'jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t|tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?';
+const monthEn = '(?:' + enMonths + ')\\.?\\s+20\\d{2}';
+const monthEnLoose = '(?:' + enMonths + ')\\.?(?:\\s+20\\d{2})?';
+const month = monthNum;
+const dateRange = '\\s*(?:[-—–~～]|至)\\s*';
+const dateUnitStart = '(?:' + monthNum + '|' + monthEn + ')';
+const dateUnitLoose = '(?:' + monthNum + '|' + monthEnLoose + ')';
+const dateUnitEnd = '(?:' + monthNum + '|' + monthEn + '|至今|今|Present)';
+const datePrefix = new RegExp('^(' + dateUnitStart + '(?:' + dateRange + dateUnitEnd + ')?)\\s*', 'i');
+const dateEnd = new RegExp('(?:\\s+|[（(])(' + dateUnitLoose + '(?:' + dateRange + dateUnitEnd + ')?)(?:\\s*[（(](?:expected|预计)[）)])?[）)]?$', 'i');
 const puaBullet = /^[\uE000-\uF8FF\u25A0-\u25FF\u2022\u2023\u25E6\u2043\u2219]+\s*/u;
 const strayPua = /[\uE000-\uF8FF]/gu;
 const bullet = /^(?:[•●▪▸◆·]|[-–—*]\s)/;
@@ -33,21 +41,25 @@ export function cleanPdfLine(raw) {
     .replace(/([0-9])\s*([,;:?!])\s*(?=[㐀-鿿])/g, (match, prev, punct) => prev + (halfToFull[punct] || punct))
     .replace(/([，。、；：？！])\s+(?=[A-Za-z0-9])/g, '$1')
     .replace(/([A-Za-z0-9%)\]])\s*([,;])\s*(?=[㐀-鿿])/g, (match, prev, punct) => prev + (halfToFull[punct] || punct))
-    .replace(/([A-Za-z])\s+-\s+(\d)/g, '$1-$2');
+    .replace(/([A-Za-z0-9])\s+-\s+([A-Za-z0-9])/g, '$1-$2')
+    .replace(/(\d)\s+([A-Z]{1,2})(?![A-Za-z])/g, '$1$2')
+    .replace(/([A-Za-z]{4,}) s(?=[,.;:)\]\s]|$)/g, '$1s');
   if (puaBullet.test(line)) line = '• ' + line.replace(puaBullet, '').trim();
   return line.replace(strayPua, '').replace(/\s+/g, ' ').trim();
 }
 
 function sectionType(line) {
-  // 兼容「教育背景 EDUCATION」「项目与竞赛经历 PROJECTS & COMPETITIONS」等中英混排标题
+  // 兼容「教育背景 EDUCATION」「项目与竞赛经历 PROJECTS & COMPETITIONS」等中英混排标题，以及纯英文标题
+  const compact = line.replace(/\s+/g, '').toLowerCase();
   const label = line.replace(/\s+/g, '').replace(/[A-Za-z&＆·|｜].*$/, '');
-  if (educationHeading.test(label)) return 'education';
-  if (projectHeading.test(label)) return 'projects';
-  if (competitionHeading.test(label)) return 'competitions';
-  if (internshipHeading.test(label)) return 'internships';
-  if (campusHeading.test(label)) return 'campus';
-  if (skillsHeading.test(label)) return 'skills';
-  if (otherHeading.test(label)) return 'other';
+  const matches = heading => heading.test(label) || heading.test(compact);
+  if (matches(educationHeading)) return 'education';
+  if (matches(projectHeading)) return 'projects';
+  if (matches(competitionHeading)) return 'competitions';
+  if (matches(internshipHeading)) return 'internships';
+  if (matches(campusHeading)) return 'campus';
+  if (matches(skillsHeading)) return 'skills';
+  if (matches(otherHeading)) return 'other';
   return null;
 }
 
@@ -82,25 +94,75 @@ function pushNote(group, line, merge = true) {
   else group.notes.push(line);
 }
 
+const awardHint = /(?:奖|杯|竞赛|大赛|挑战赛|cup|award|prize|honorable|mention|contest|finalist|冠军|亚军|季军|优秀|入围)/i;
+const roleTail = /(?:^|[\s·｜|—–、,，]+)(项目组长|项目负责人|组长|负责人|队长|主席|部长|助理)\s*$/;
+function splitAwardTitle(title) {
+  const parts = String(title || '').split(/[|｜]/).map(part => part.trim()).filter(Boolean);
+  return parts.length > 1 && parts.every(part => part.length >= 2 && awardHint.test(part)) ? parts : null;
+}
+function enrichResumeItem(item) {
+  const title = String(item.title || '').trim();
+  const result = { ...item, title };
+  // 英文简历常见「Organization — Role」，统一拆出组织与角色
+  const dash = title.match(/^(.{2,80}?)\s+[—–]\s+(.{2,40})$/);
+  if (dash && (item.type === 'internship' || item.type === 'employment')) {
+    result.organization = dash[1].trim();
+    result.tags = [dash[2].trim()];
+    return result;
+  }
+  // 比赛条目里的「… — 项目组长 / Project Lead」把角色拆出来，标题更干净
+  if (dash && item.type === 'competition' && /(lead|intern|assistant|manager|engineer|designer|director|coordinator|head|member|组长|负责人|队长|主席|部长|助理)$/i.test(dash[2])) {
+    result.tags = [dash[2].trim()];
+    result.title = dash[1].trim();
+    return result;
+  }
+  if (!result.organization && (item.type === 'internship' || item.type === 'employment')) {
+    const orgMatch = title.match(/^([^·｜|—–]{2,30}?)\s*[·｜|—–]\s*(.+)$/);
+    if (orgMatch && !/(?:第\s*\d|届|杯|大赛|竞赛|项目|实训|训练营|学校|学院)/.test(orgMatch[1])) {
+      result.organization = orgMatch[1].trim();
+    }
+  }
+  const role = title.match(roleTail);
+  if (role) {
+    result.tags = [role[1]];
+    const cut = title.slice(0, role.index).replace(/[\s·｜|]+$/, '').trim();
+    if (cut.length >= 2) result.title = cut;
+  }
+  return result;
+}
+
 function groupedProjects(lines, merge = true) {
   const groups = [];
   let current = null;
   let pendingTitle = '';
   const pushGroup = (title, period) => {
-    const clean = String(title || '').trim().slice(0, 120);
+    let clean = String(title || '').trim().slice(0, 120);
+    let groupPeriod = period;
+    // 标题末尾的单个年份（如「AI Agent Practice 2026」）视为时间
+    if (!groupPeriod) {
+      const year = clean.match(/\s(20\d{2})$/);
+      if (year && clean.length > year[0].length + 2) { groupPeriod = year[1]; clean = clean.slice(0, year.index).trim(); }
+    }
     if (clean.length < 2) { pendingTitle = ''; return; }
-    current = { title: clean, notes: [], ...(period ? { period } : {}) };
+    current = { title: clean, notes: [], ...(groupPeriod ? { period: groupPeriod } : {}) };
     groups.push(current);
     pendingTitle = '';
   };
-  for (const line of lines) {
+  for (let index = 0; index < lines.length; index++) {
+    const line = lines[index];
     if (bullet.test(line)) {
-      if (!current && pendingTitle) pushGroup(pendingTitle);
+      // 前面已有「无日期标题」时，先把它单独成组，避免要点挂到上一条经历
+      if (pendingTitle) pushGroup(pendingTitle);
       if (current) current.notes.push(line);
       continue;
     }
     const date = datedLine(line);
-    if (date && date.title) { pushGroup(date.title, date.period); continue; }
+    if (date && date.title) {
+      const awards = splitAwardTitle(date.title);
+      if (awards) { for (const part of awards) pushGroup(part, date.period); }
+      else pushGroup(date.title, date.period);
+      continue;
+    }
     if (date && !date.title) {
       // 纯日期行：简历常见「标题一行、日期下一行」，优先作为上一行标题的日期
       if (pendingTitle) pushGroup(pendingTitle, date.period);
@@ -115,13 +177,19 @@ function groupedProjects(lines, merge = true) {
     }
     const labelled = line.match(/^(?:项目|比赛|竞赛)(?:名称)?\s*[：:]\s*(.+)$/)?.[1];
     if (labelled && (!current || pendingTitle)) { pushGroup(labelled); continue; }
-    // 短句且无句读的行视为标题候选（等待下一行日期或 bullet）；其余进入当前条目备注
-    if (line.length <= 80 && !/[，,。；;]/.test(line)) { pendingTitle = line; continue; }
-    if (!current && pendingTitle) pushGroup(pendingTitle);
+    // 短句且无句读时：带年份、下一行是纯日期行、或尚无当前条目才视为标题候选；
+    // 否则更可能是 Word 段落式的要点（无项目符号），归入当前条目
+    if (line.length <= 80 && !/[，,。；;．.!?！？]/.test(line)) {
+      const nextDate = index + 1 < lines.length ? datedLine(lines[index + 1]) : null;
+      if (!current || /\b20\d{2}\b/.test(line) || (nextDate && !nextDate.title)) pendingTitle = line;
+      else pushNote(current, line, merge);
+      continue;
+    }
+    if (pendingTitle) pushGroup(pendingTitle);
     if (current) pushNote(current, line, merge);
     else pendingTitle = line;
   }
-  if (!current && pendingTitle) pushGroup(pendingTitle);
+  if (pendingTitle) pushGroup(pendingTitle);
   return groups.map(item => ({ title: item.title, ...(item.period ? { period: item.period } : {}), notes: clipText(item.notes.join('\n'), 1200) })).slice(0, 24);
 }
 
@@ -138,13 +206,13 @@ function groupedEducation(lines, merge = true) {
     const school = /^(.{2,48}?(?:大学|学院|学校|University|College|Institute|School))(?=\s|[，,、｜|（(]|$)\s*/i.exec(text);
     if (school) {
       entries.push({ school: school[1], period: item?.period || date,
-        details: clipText(text.slice(school[0].length).replace(/^[，,、｜|·]\s*/, ''), 220), firstDetail: true });
+        details: clipText(text.slice(school[0].length).replace(/^[，,、｜|·]\s*/, ''), 400), firstDetail: true });
       date = '';
-    } else if (entries.length && entries.at(-1).details.length + text.length < 220) {
+    } else if (entries.length && entries.at(-1).details.length + text.length < 400) {
       const entry = entries.at(-1);
       if (!entry.details) entry.details = text;
       // 换行折断的句子直接接回上一段；新的字段行（如「核心课程:」）才用分隔符
-      else if (merge && !entry.firstDetail && !closedSentence.test(entry.details) && !/^[^:：]{1,10}[:：]/.test(text)) entry.details = joinWrapped(entry.details, text);
+      else if (merge && !entry.firstDetail && !closedSentence.test(entry.details) && !/^[^:：]{1,24}[:：]/.test(text)) entry.details = joinWrapped(entry.details, text);
       else entry.details += ' · ' + text;
       entry.firstDetail = false;
     }
@@ -189,7 +257,7 @@ export function parseResumeText(text, { mergeWrapped = true } = {}) {
   const header = heading.join('\n');
   const phones = (header.match(mobilePattern) || []).map(phone => phone.replace(/[\s-]/g, ''));
   const mail = header.match(emailPattern) || [];
-  const competitionHint = /(?:竞赛|大赛|挑战赛|数模|建模|APMCM|杯)/i;
+  const competitionHint = /(?:竞赛|大赛|挑战赛|数模|建模|APMCM|杯|cup|competition|award|prize|honorable|finalist|contest)/i;
   return {
     readable: lines.length > 0,
     rawText: lines.join('\n').slice(0, 7800),
@@ -197,9 +265,9 @@ export function parseResumeText(text, { mergeWrapped = true } = {}) {
       contact: [...new Set([...phones.slice(0, 1), ...mail.slice(0, 1)])].join(' · '), education: groupedEducation(blocks.education, mergeWrapped),
       campus: groupedBullets(blocks.campus, mergeWrapped), skills: groupedBullets(blocks.skills, mergeWrapped) },
     projects: [
-      ...groupedProjects(blocks.projects, mergeWrapped).map(item => competitionHint.test(item.title) ? { ...item, type: 'competition' } : item),
-      ...groupedProjects(blocks.internships, mergeWrapped).map(item => ({ ...item, type: 'internship' })),
-      ...groupedProjects(blocks.competitions, mergeWrapped).map(item => ({ ...item, type: 'competition' })),
+      ...groupedProjects(blocks.projects, mergeWrapped).map(item => enrichResumeItem(competitionHint.test(item.title) ? { ...item, type: 'competition' } : item)),
+      ...groupedProjects(blocks.internships, mergeWrapped).map(item => enrichResumeItem({ ...item, type: 'internship' })),
+      ...groupedProjects(blocks.competitions, mergeWrapped).map(item => enrichResumeItem({ ...item, type: 'competition' })),
     ],
   };
 }

@@ -33,7 +33,7 @@ function syncBasics(record, data) {
   const old = resumeBasics(record);
   const education = (Array.isArray(data?.education) ? data.education : []).slice(0, 5).flatMap(item => {
     const school = text(item?.school, 120);
-    return school ? [{ school, period: text(item.period, 50), details: text(item.details, 220) }] : [];
+    return school ? [{ school, period: text(item.period, 50), details: text(item.details, 400) }] : [];
   });
   const list = field => Array.isArray(data?.[field])
     ? [...new Set(data[field].slice(0, 6).map(item => text(item, 450)).filter(Boolean))] : [];
@@ -73,13 +73,24 @@ function sentenceClip(value, limit) {
   return (lastEnd > limit * 0.5 ? cut.slice(0, lastEnd + 1) : cut.trimEnd()) + '…';
 }
 
-// 「2024.09 — 2029.06」「2025.9 - 至今」等 → 经历库里可用的结构化时间
+// 「2024.09 — 2029.06」「2025.9 - 至今」「Sep 2024 – Jun 2029」等 → 经历库里可用的结构化时间
+const monthIndex = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, sept: 9, oct: 10, nov: 11, dec: 12 };
 function periodFromResume(value) {
   const src = String(value || '');
-  const months = [...src.matchAll(/(20\d{2})\s*[.年/\-]\s*(1[0-2]|0?[1-9])(?!\d)/g)]
-    .map(match => ({ precision: 'month', value: match[1] + '-' + String(match[2]).padStart(2, '0') }));
+  const tokens = [];
+  const pattern = /(20\d{2})\s*[.年/\-]\s*(1[0-2]|0?[1-9])(?!\d)|(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?\s*(20\d{2})?/gi;
+  let match;
+  while ((match = pattern.exec(src)) !== null) {
+    if (match[1]) tokens.push({ year: match[1], month: String(match[2]).padStart(2, '0') });
+    else tokens.push({ year: match[4] || '', month: String(monthIndex[match[3].toLowerCase()] || 0).padStart(2, '0') });
+  }
+  const valid = tokens.filter(token => Number(token.month) >= 1 && Number(token.month) <= 12);
+  // 省略年份的一端用另一端补齐（如「Oct – Nov 2024」）
+  if (valid.length && !valid[0].year) valid[0].year = valid[1]?.year || (src.match(/20\d{2}/)?.[0] || '');
+  if (valid.length > 1 && !valid[1].year) valid[1].year = valid[0].year;
   const ongoing = /至今|今|present/i.test(src);
-  let start = months[0] || null;
+  const stamp = token => token.year ? { precision: 'month', value: `${token.year}-${token.month}` } : null;
+  let start = valid[0] ? stamp(valid[0]) : null;
   if (!start) {
     const year = src.match(/20\d{2}/)?.[0];
     if (year) start = { precision: 'year', value: year };
@@ -87,9 +98,9 @@ function periodFromResume(value) {
   if (!start) return null;
   let end = null;
   if (!ongoing) {
-    if (months[1]) end = months[1];
+    if (valid[1] && stamp(valid[1])) end = stamp(valid[1]);
     else {
-      const years = [...src.matchAll(/20\d{2}/g)].map(match => match[0]);
+      const years = [...src.matchAll(/20\d{2}/g)].map(item => item[0]);
       if (years.length > 1 && years[1] !== start.value.slice(0, 4)) end = { precision: 'year', value: years[1] };
     }
   }
@@ -123,6 +134,8 @@ function linkProject(profile, candidate, target) {
   if (!target) {
     target = {
       id: crypto.randomUUID(), type: candidate.type || 'project', state: 'active', title: candidate.title,
+      ...(candidate.organization && { organization: candidate.organization }),
+      ...(candidate.tags?.length && { tags: candidate.tags }),
       ...(period && { period }),
       facts: candidate.notes ? factsFromResume(candidate.notes) : [],
     };
@@ -137,6 +150,8 @@ function linkProject(profile, candidate, target) {
     changes.facts = factsFromResume(candidate.notes);
   }
   if (period && !target.period) changes.period = period;
+  if (candidate.organization && !target.organization) changes.organization = candidate.organization;
+  if (candidate.tags?.length && !target.tags?.length) changes.tags = candidate.tags;
   return { id: target.id, experiences: Object.keys(changes).length
     ? profile.experiences.map(entry => entry.id === target.id ? { ...entry, ...changes } : entry) : profile.experiences };
 }
@@ -176,7 +191,12 @@ export function syncUploadedResume(record, snapshot, fileUpdated, revision, forc
     const alias = profile.experiences.find(project => matchableTypes.has(project.type) && project.id === links.get(key));
     const exact = projects.filter(project => nameKey(project.title) === normalized);
     const archived = exact.length ? null : savedProjects.find(project => project.state === 'archived' && nameKey(project.title) === normalized);
-    const candidate = { key, title, type, notes: sentenceClip(item.notes, 1200), ...(item.period && { period: text(item.period, 60) }) };
+    const candidate = {
+      key, title, type, notes: sentenceClip(item.notes, 1200),
+      ...(item.period && { period: text(item.period, 60) }),
+      ...(item.organization && { organization: text(item.organization, 160) }),
+      ...(Array.isArray(item.tags) && item.tags.length && { tags: item.tags.slice(0, 8).map(tag => text(tag, 80)).filter(Boolean) }),
+    };
     const target = alias || (exact.length === 1 ? exact[0] : archived);
     const possible = type === 'competition' ? all : projects;
     const similar = exact.length > 1 ? exact : possible.map(project => ({ project, score: similarity(title, project.title) }))
