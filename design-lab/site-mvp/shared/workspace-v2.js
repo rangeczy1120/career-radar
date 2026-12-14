@@ -1417,7 +1417,7 @@
       const notice = matchReady() ? ''
         : !state.hasCandidate
           ? `<p class="v2-discovery-note"><span>尚未导入你的经历与简历，以下岗位暂不显示匹配分。</span><a class="v2-link" href="experience.html">去经历库导入 <svg class="icon" aria-hidden="true"><use href="#i-arrow-up-right"></use></svg></a></p>`
-          : `<p class="v2-discovery-note"><span>以下匹配分还是演示数据，点击右上角「重新匹配」可按你的经历重新评分。</span></p>`;
+          : `<p class="v2-discovery-note"><span>尚未按你的简历生成匹配分。</span><button class="v2-link" type="button" data-action="rematch-jobs">重新匹配 <svg class="icon" aria-hidden="true"><use href="#i-arrow-up-right"></use></svg></button></p>`;
       leadEl.innerHTML = `${notice}<div class="v2-feature-grid">${tiles.map(job => jobCardHtml(job, photoFor(job))).join('')}</div>`;
       const trackCounts = new Map();
       JOBS.forEach(job => job.tracks.forEach(t => trackCounts.set(t, (trackCounts.get(t) || 0) + 1)));
@@ -1502,7 +1502,8 @@
           <a class="v2-tile-link" href="experience.html">去经历库导入 <span class="arrow" aria-hidden="true">↗</span></a>
         </div>` : `
         <div class="v2-match-empty">
-          <p>当前匹配分还是演示数据。点击右上角「重新匹配」，按你的经历重新评分。</p>
+          <p>还没有按你的简历生成匹配分。重新匹配后，这里会给出这个岗位与你的匹配依据。</p>
+          <button class="v2-tile-link" type="button" data-action="rematch-jobs">重新匹配 <span class="arrow" aria-hidden="true">↗</span></button>
         </div>`;
 
       detailEl.innerHTML = `
