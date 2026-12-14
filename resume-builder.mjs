@@ -1,5 +1,5 @@
 import { readResume, resumeHeaders, resumeKey, isUneditedStarter } from './resume.mjs';
-import { builtinTemplates, classicFinanceTemplate, classicFinanceWord, defaultTemplate, fillTemplate, inspectTemplate, standardWord, TemplateError, templateLimit, wordType } from './word-template.mjs';
+import { builtinSampleWords, builtinTemplates, defaultTemplate, fillTemplate, inspectTemplate, TemplateError, templateLimit, wordType } from './word-template.mjs';
 import { fillNativeResume, fillNativeWord, outlineNativeWord } from './native-word.mjs';
 import { splitResumePoint } from './resume-point.mjs';
 import { confirmedMaterials } from './career-profile-core.mjs';
@@ -139,7 +139,7 @@ export async function readTemplates(bucket, key) {
   return { items: entry ? await entry.json() : [], etag: entry?.etag };
 }
 
-const templateHeaders = items => [...builtinTemplates, ...items.map(({ id, name, fields }) => ({ id, name, fields }))];
+const templateHeaders = items => [...builtinTemplates.map(template => ({ ...template, builtin: true })), ...items.map(({ id, name, fields }) => ({ id, name, fields }))];
 
 async function writeTemplates(bucket, key, items, etag) {
   const updated = await bucket.put(key, JSON.stringify(items), {
@@ -159,8 +159,8 @@ function attachment(bytes, title) {
 
 export async function templateSource(bucket, key, id) {
   if (!idValid(id)) throw new BuilderError('请选择一个 Word 模板。');
-  if (id === defaultTemplate.id) return { source: standardWord(), fields: defaultTemplate.fields };
-  if (id === classicFinanceTemplate.id) return { source: classicFinanceWord(), fields: classicFinanceTemplate.fields };
+  const builtin = builtinSampleWords[id];
+  if (builtin) return { source: builtin.bytes(), fields: builtin.fields };
   const { items } = await readTemplates(bucket, key);
   const item = items.find(item => item.id === id);
   if (!item) throw new BuilderError('所选模板已移除。', 404);
@@ -592,10 +592,9 @@ export async function resumeBuilderEndpoint(env, request, url, findJob) {
   const bucket = env.BUCKET;
   try {
     if (request.method === 'GET' && resource === '/sample') {
-      if (url.searchParams.get('template') === classicFinanceTemplate.id) {
-        return attachment(classicFinanceWord(), '金融商科经典单栏简历模板');
-      }
-      return attachment(standardWord(), '墨蓝单栏简历模板');
+      const wanted = url.searchParams.get('template') || defaultTemplate.id;
+      const sample = builtinSampleWords[wanted] || builtinSampleWords[defaultTemplate.id];
+      return attachment(sample.bytes(), sample.title);
     }
     if (request.method === 'GET' && resource === '') {
       const [{ items }, deepseek] = await Promise.all([readTemplates(bucket, storageKey), deepSeekSettings(env, deepSeekPath(resumePath))]);

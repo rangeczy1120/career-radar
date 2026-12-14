@@ -584,13 +584,10 @@
       updateStatus('', '待生成', 'warn');
     });
 
+    const sampleHref = id => '/api/resume-builder/sample?template=' + encodeURIComponent(id || 'finance-classic');
     templateSelect?.addEventListener('change', () => {
       state.templateId = templateSelect.value;
-      if (sampleLink) {
-        sampleLink.href = state.templateId === 'standard'
-          ? '/api/resume-builder/sample'
-          : '/api/resume-builder/sample?template=finance-classic';
-      }
+      if (sampleLink) sampleLink.href = sampleHref(state.templateId);
     });
 
     templateUploadInput?.addEventListener('change', async () => {
@@ -605,6 +602,7 @@
           templateSelect.innerHTML = res.templates.map(t => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('');
           state.templateId = res.selected || res.templates[0].id;
           templateSelect.value = state.templateId;
+          if (sampleLink) sampleLink.href = sampleHref(state.templateId);
         }
         showToast(`Word 模板「${file.name}」已保存并设为当前导出模板！`);
       } catch (err) {
@@ -789,6 +787,7 @@
           const preferred = builder.templates.find(t => t.id === 'finance-classic') || builder.templates[0];
           state.templateId = preferred.id;
           templateSelect.value = state.templateId;
+          if (sampleLink) sampleLink.href = sampleHref(state.templateId);
         }
         renderDeepSeekBadge();
         renderPdfStatus();
@@ -815,6 +814,7 @@
             if (savedVer.templateId && templateSelect) {
               state.templateId = savedVer.templateId;
               templateSelect.value = savedVer.templateId;
+              if (sampleLink) sampleLink.href = sampleHref(state.templateId);
             }
             if (savedVer.items?.length) {
               state.draft = {
