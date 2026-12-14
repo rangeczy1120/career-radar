@@ -1672,10 +1672,14 @@
         state.hasCandidate = true; // 检索成功说明后端已读取到简历内容
         if (res.feed) applyFeed(res.feed);
         stopDiscoverProgress(true);
+        const found = res.discoveredCount || 0;
+        const engines = (res.enginesUsed || []).join(' / ') || '公开检索';
         if (discoverStatus) {
-          discoverStatus.textContent = `检索完成：新增/匹配 ${res.discoveredCount || 0} 个真实岗位（通道：${(res.enginesUsed || []).join(' / ') || '公开检索'}）。`;
+          discoverStatus.textContent = found
+            ? `检索完成：新增 ${found} 个相关岗位（来源：${engines}）。`
+            : `检索完成：未新增相关岗位（来源：${engines}），可调整关键词或城市后重试。`;
         }
-        showToast(`已发现 ${res.discoveredCount || 0} 个真实岗位！`);
+        showToast(found ? `已发现 ${found} 个相关岗位` : '未发现新的相关岗位');
         setMode('search');
       } catch (err) {
         stopDiscoverProgress(false);
@@ -1833,7 +1837,7 @@
 
     // 初始化：读取真实岗位目录与申请记录（用于「已记录申请」状态）
     (async () => {
-      leadEl.innerHTML = '<div class="v2-empty"><strong>正在加载真实岗位目录…</strong></div>';
+      leadEl.innerHTML = '<div class="v2-empty"><strong>正在加载岗位目录…</strong></div>';
       try {
         await api.ready;
         for (const id of api.readSavedJobs()) saved.add(id);
