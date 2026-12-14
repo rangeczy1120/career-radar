@@ -7,7 +7,7 @@
 <title>登录 · MOOWORK</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="shared/site.css?v=20261210f">
-<link rel="stylesheet" href="shared/workspace-v2.css?v=20261215p">
+<link rel="stylesheet" href="shared/workspace-v2.css?v=20261215q">
 <link rel="stylesheet" href="shared/layout-guard.css?v=20261210f">
 </head>
 <body class="v2 v2-login" data-fluid="ink">
@@ -27,60 +27,65 @@
   </div>
 </header>
 
-<main id="main" class="shell v2-main">
-  <figure class="v2-page-banner" aria-hidden="true">
-    <img src="assets/industry/general-meeting.webp" alt="" loading="eager">
-  </figure>
-
-  <header class="v2-page-head">
-    <div class="v2-page-head-main">
-      <p class="v2-page-kicker">Account access</p>
-      <h1 class="v2-page-title">登录哞工</h1>
-    </div>
-    <div class="v2-page-actions v2-jobs-actions">
-      <a class="v2-act" href="index.html">先逛逛首页 <span class="arrow" aria-hidden="true">↗</span></a>
-    </div>
-  </header>
-
-  <div class="login-grid">
-    <section class="login-intro" aria-label="账号说明">
-      <p class="login-lede">登录后即可开始整理经历、生成简历、管理版本与追踪申请。</p>
-    </section>
-
-    <section class="login-panel" aria-label="登录或注册">
-      <div class="login-tabs" role="tablist" aria-label="登录或注册">
-        <button class="login-tab" type="button" role="tab" id="tab-login" data-auth-tab="login" aria-selected="true" aria-controls="auth-form">登录</button>
-        <button class="login-tab" type="button" role="tab" id="tab-register" data-auth-tab="register" aria-selected="false" aria-controls="auth-form">注册</button>
+<main id="main" class="v2-main">
+  <section class="login-split" aria-label="登录或注册">
+    <figure class="login-visual">
+      <img src="assets/home/library.jpg" alt="" loading="eager">
+      <div class="login-visual-shade" aria-hidden="true"></div>
+      <p class="login-visual-index" aria-hidden="true">Archive / Library</p>
+      <div class="login-visual-copy">
+        <p class="login-visual-kicker">MOOWORK · 哞工</p>
+        <p class="login-visual-quote">你的下一份简历，<br>从真实经历开始。</p>
+        <p class="login-visual-meta">经历有据 · 岗位有源 · 简历有版本</p>
       </div>
+    </figure>
 
-      <form class="login-form" id="auth-form" data-auth-form novalidate aria-labelledby="tab-login">
-        <p class="login-form-note" data-auth-note>用已注册的用户名登录。</p>
-        <label class="v2-field">用户名
-          <input name="username" type="text" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="3–32 位字母、数字、下划线或连字符" required>
-        </label>
-        <label class="v2-field" data-auth-email hidden>邮箱（可选）
-          <input name="email" type="email" autocomplete="email" placeholder="name@example.com">
-        </label>
-        <label class="v2-field">密码
-          <input name="password" type="password" autocomplete="current-password" placeholder="6–128 位" required>
-        </label>
-        <p class="login-error" role="alert" data-auth-error hidden></p>
-        <button class="v2-btn v2-btn--primary login-submit" type="submit" data-auth-submit>登录</button>
-        <p class="login-hint" data-auth-hint-login>还没有账号？<button class="v2-textbtn" type="button" data-auth-tab-link="register">注册一个</button></p>
-        <p class="login-hint" data-auth-hint-register hidden>已有账号？<button class="v2-textbtn" type="button" data-auth-tab-link="login">直接登录</button></p>
-      </form>
+    <div class="login-side">
+      <div class="login-side-inner">
+        <header class="login-head">
+          <p class="login-eyebrow">Account access</p>
+          <h1 class="login-title">登录哞工</h1>
+          <p class="login-sub">登录后即可开始整理经历、生成简历、管理版本与追踪申请。</p>
+        </header>
 
-      <div class="login-session" data-auth-session hidden>
-        <p class="login-session-kicker">Signed in</p>
-        <p class="login-session-name" data-auth-user>已登录</p>
-        <p class="login-session-note">当前浏览器已登录该账号，可以直接进入工作台。</p>
-        <div class="login-session-actions">
-          <a class="v2-btn v2-btn--primary" href="experience.html" data-auth-enter>进入经历库</a>
-          <button class="v2-btn" type="button" data-auth-logout>退出登录</button>
-        </div>
+        <section class="login-panel" aria-label="登录或注册表单">
+          <div class="login-tabs" role="tablist" aria-label="登录或注册">
+            <button class="login-tab" type="button" role="tab" id="tab-login" data-auth-tab="login" aria-selected="true" aria-controls="auth-form">登录</button>
+            <button class="login-tab" type="button" role="tab" id="tab-register" data-auth-tab="register" aria-selected="false" aria-controls="auth-form">注册</button>
+          </div>
+
+          <form class="login-form" id="auth-form" data-auth-form novalidate aria-labelledby="tab-login">
+            <p class="login-form-note" data-auth-note>用已注册的用户名登录。</p>
+            <label class="v2-field">用户名
+              <input name="username" type="text" autocomplete="username" autocapitalize="off" spellcheck="false" placeholder="3–32 位字母、数字、下划线或连字符" required>
+            </label>
+            <label class="v2-field" data-auth-email hidden>邮箱（可选）
+              <input name="email" type="email" autocomplete="email" placeholder="name@example.com">
+            </label>
+            <label class="v2-field">密码
+              <input name="password" type="password" autocomplete="current-password" placeholder="6–128 位" required>
+            </label>
+            <p class="login-error" role="alert" data-auth-error hidden></p>
+            <button class="v2-btn v2-btn--primary login-submit" type="submit" data-auth-submit>登录</button>
+            <p class="login-hint" data-auth-hint-login>还没有账号？<button class="v2-textbtn" type="button" data-auth-tab-link="register">注册一个</button></p>
+            <p class="login-hint" data-auth-hint-register hidden>已有账号？<button class="v2-textbtn" type="button" data-auth-tab-link="login">直接登录</button></p>
+          </form>
+
+          <div class="login-session" data-auth-session hidden>
+            <p class="login-session-kicker">Signed in</p>
+            <p class="login-session-name" data-auth-user>已登录</p>
+            <p class="login-session-note">当前浏览器已登录该账号，可以直接进入工作台。</p>
+            <div class="login-session-actions">
+              <a class="v2-btn v2-btn--primary" href="experience.html" data-auth-enter>进入经历库</a>
+              <button class="v2-btn" type="button" data-auth-logout>退出登录</button>
+            </div>
+          </div>
+        </section>
+
+        <p class="login-back"><a class="v2-act" href="index.html">先逛逛首页 <span class="arrow" aria-hidden="true">↗</span></a></p>
       </div>
-    </section>
-  </div>
+    </div>
+  </section>
 </main>
 
 <footer class="v2-footer">
