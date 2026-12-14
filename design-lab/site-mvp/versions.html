@@ -8,7 +8,7 @@
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="shared/site.css?v=20261210f">
 <link rel="stylesheet" href="shared/workspace.css?v=20261213f">
-<link rel="stylesheet" href="shared/workspace-v2.css?v=20261215n">
+<link rel="stylesheet" href="shared/workspace-v2.css?v=20261215o">
 <link rel="stylesheet" href="shared/layout-guard.css?v=20261210f">
 </head>
 <body class="v2 v2-versions" data-ws-page="versions" data-fluid="ink">
@@ -38,10 +38,11 @@
       <h1 class="v2-page-title">简历管理</h1>
     </div>
     <div class="v2-head-side">
-      <div class="v2-page-actions">
-        <a class="v2-btn v2-btn--primary" href="resume.html">去 AI 简历生成新版本</a>
-        <a class="v2-btn" href="/api/resume/file" data-download-pdf hidden>下载原上传简历</a>
-        <button class="v2-btn v2-btn--quiet" type="button" data-action="reset-device" style="color:#8A4439">初始化网站</button>
+      <div class="v2-page-actions v2-jobs-actions">
+        <a class="v2-act v2-act--primary" href="resume.html">去 AI 简历生成新版本 <span class="arrow" aria-hidden="true">↗</span></a>
+        <a class="v2-act" href="/api/resume/file" data-download-pdf hidden>下载原上传简历</a>
+        <span class="v2-action-rule" aria-hidden="true"></span>
+        <button class="v2-act" type="button" data-action="reset-device" style="color:#8A4439">初始化网站</button>
       </div>
       <div class="ws-stats" aria-label="版本统计">
         <div class="ws-stat"><b data-stat-total>00</b><span><i class="dot"></i>版本快照</span></div>

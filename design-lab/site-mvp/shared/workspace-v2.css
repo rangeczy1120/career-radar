@@ -275,6 +275,8 @@
 .v2-saved-row .v2-bookmark,.v2-saved-row .v2-bookmark.is-saved{width:28px;height:28px;border-color:transparent;background:none}
 .v2-saved-row .v2-bookmark:hover,.v2-saved-row .v2-bookmark.is-saved:hover{border-color:var(--v2-line)}
 .v2-saved-empty{margin:0;padding:2px 0 12px;font-size:12.5px;line-height:1.7;color:var(--v2-muted)}
+.v2-act{text-decoration:none}
+.v2-page-actions a.v2-act{text-decoration:none}
 .v2-act b{font-weight:600;font-variant-numeric:tabular-nums}
 .v2-act[aria-expanded="true"]{color:var(--v2-deep);border-bottom-color:var(--v2-deep)}
 /* 全网检索进度条 */
