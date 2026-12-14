@@ -1300,7 +1300,6 @@
         studyAdvice: raw.study || '',
         url: raw.url,
         apply: raw.apply,
-        sourceNote: `来源：${raw.source || '公开招聘'} · 核验 ${raw.checked || '—'} · 资格：${raw.eligibility || '待确认'}。完整 JD 以发布方原文为准。`,
       };
     }
 
@@ -1537,11 +1536,10 @@
         ${job.conditionsFallback ? '' : `<section class="v2-job-section"><h3>申请条件</h3><ul>${job.conditions.map(item => `<li>${esc(item)}</li>`).join('')}</ul></section>`}
         <section class="v2-job-section"><h3>与你经历的匹配</h3>${matchHtml}</section>
         <div class="source-block">
-          <p><strong>来源与核验</strong> ${esc(job.sourceNote)}</p>
+          <p class="source-title"><strong>来源与核验</strong></p>
           <div class="source-actions">
             <span class="v2-status" data-kind="${job.sourceKind}">${esc(job.sourceState)}</span>
-            <span>核验 ${esc(job.verified)}</span>
-            ${job.deadline && job.deadline !== '待确认' ? `<span>截止 ${esc(job.deadline)}</span>` : ''}
+            ${job.eligibility && job.eligibility !== '待确认' ? `<span>资格：${esc(job.eligibility)}</span>` : ''}
             <a class="v2-textbtn" href="${esc(job.url)}" target="_blank" rel="noopener noreferrer">查看原始招聘页 ${icon('external-link')}</a>
             ${job.apply && job.apply !== job.url ? `<a class="v2-textbtn" href="${esc(job.apply)}" target="_blank" rel="noopener noreferrer">投递入口</a>` : ''}
             <button class="v2-textbtn" type="button" data-remove-job="${esc(job.id)}" style="margin-left:auto;color:#8A4439">移除岗位</button>

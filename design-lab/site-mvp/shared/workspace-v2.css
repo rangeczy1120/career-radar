@@ -389,6 +389,7 @@
 .match-dims{margin-left:10px;font-family:var(--mono);font-size:10px;letter-spacing:.02em;color:var(--v2-faint)}
 .source-block{margin-top:20px;padding-top:14px;border-top:1px solid var(--v2-line);font-size:12.5px;line-height:1.7;color:var(--v2-muted);font-variant-numeric:tabular-nums}
 .source-block strong{color:var(--v2-ink);font-weight:600}
+.source-block .source-title{margin:0}
 .source-actions{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:6px}
 .v2-jobs-detail-pane .v2-empty{border:0}
 
