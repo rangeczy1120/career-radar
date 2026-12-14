@@ -7,7 +7,7 @@
 <title>岗位探索 · MOOWORK</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="shared/site.css?v=20261210f">
-<link rel="stylesheet" href="shared/workspace-v2.css?v=20261215a">
+<link rel="stylesheet" href="shared/workspace-v2.css?v=20261215b">
 <link rel="stylesheet" href="shared/layout-guard.css?v=20261210f">
 </head>
 <body class="v2 v2-jobs" data-v2-page="jobs" data-fluid="ink">
@@ -36,7 +36,7 @@
       <h1 class="v2-page-title">岗位探索</h1>
     </div>
     <div class="v2-page-actions v2-jobs-actions">
-      <span class="v2-saved">已收藏 <b data-saved-count>0</b></span>
+      <button class="v2-act" type="button" data-action="toggle-saved-panel" aria-expanded="false" aria-controls="jobs-saved-panel" title="查看已收藏的岗位">收藏夹 <b data-saved-count>0</b></button>
       <span class="v2-action-rule" aria-hidden="true"></span>
       <button class="v2-act" type="button" data-action="rematch-jobs" title="根据最新简历重新匹配岗位分数">重新匹配</button>
       <button class="v2-act v2-act--primary" type="button" data-action="toggle-discover-panel" title="根据简历实时检索全网岗位">全网搜岗 <span class="arrow" aria-hidden="true">↗</span></button>
@@ -67,6 +67,14 @@
         <button class="v2-act v2-act--primary" type="button" data-action="run-discover">开始检索 <span class="arrow" aria-hidden="true">↗</span></button>
       </div>
     </div>
+  </section>
+
+  <section class="v2-saved-panel" id="jobs-saved-panel" data-saved-panel hidden aria-label="收藏夹">
+    <div class="v2-saved-head">
+      <p class="v2-saved-heading">收藏夹</p>
+      <p class="v2-note">已收藏 <b data-saved-count>0</b> 个岗位 · 在卡片右上角点书签收藏，这里点书签可取消收藏</p>
+    </div>
+    <div class="v2-saved-list" data-saved-list></div>
   </section>
 
   <nav class="v2-mode-tabs" role="tablist" aria-label="岗位浏览模式">
@@ -148,7 +156,7 @@
 </svg>
 
 <script src="shared/api-client.js?v=20261213a"></script>
-<script src="shared/workspace-v2.js?v=20261215a"></script>
+<script src="shared/workspace-v2.js?v=20261215b"></script>
 <script src="shared/fluid.js?v=20261213u"></script>
 </body>
 </html>

@@ -1160,6 +1160,8 @@
     const discoverProgressBar = $('[data-discover-progress-bar]');
     const discoverProgressPct = $('[data-discover-progress-pct]');
     const discoverRunBtn = $('[data-action="run-discover"]');
+    const savedPanel = $('[data-saved-panel]');
+    const savedList = $('[data-saved-list]');
     if (!leadEl || !listEl || !detailEl) return;
 
     let JOBS = [];
@@ -1356,6 +1358,40 @@
         }
       });
       $$('[data-saved-count]').forEach(item => { item.textContent = saved.size; });
+      if (savedPanel && !savedPanel.hidden) renderSavedPanel();
+    }
+
+    function renderSavedPanel() {
+      if (!savedList) return;
+      if (!saved.size) {
+        savedList.innerHTML = `<p class="v2-saved-empty">还没有收藏的岗位。在岗位卡片右上角点书签即可收藏。</p>`;
+        return;
+      }
+      savedList.innerHTML = [...saved].map(id => {
+        const job = JOBS.find(item => item.id === id);
+        if (!job) {
+          return `<div class="v2-saved-row">
+            <div class="v2-saved-info"><p class="v2-saved-title">岗位已不在当前目录中</p></div>
+            <button class="v2-bookmark is-saved" type="button" data-save="${esc(id)}" aria-pressed="true" aria-label="取消收藏">${icon('bookmark')}</button>
+          </div>`;
+        }
+        return `<div class="v2-saved-row">
+          <div class="v2-saved-info">
+            <p class="v2-saved-co">${esc(job.company)} · ${esc(job.city)}</p>
+            <p class="v2-saved-title">${esc(job.title)}</p>
+          </div>
+          <div class="v2-saved-meta"><span class="v2-status" data-kind="${job.statusKind}">${esc(job.status)}</span>${matchReady() ? `<span>匹配 ${job.score} 分</span>` : ''}</div>
+          <button class="v2-tile-link" type="button" data-open-job="${esc(job.id)}">查看详情 <span class="arrow" aria-hidden="true">↗</span></button>
+          <button class="v2-bookmark is-saved" type="button" data-save="${esc(job.id)}" aria-pressed="true" aria-label="取消收藏">${icon('bookmark')}</button>
+        </div>`;
+      }).join('');
+    }
+
+    function setSavedPanel(open) {
+      if (!savedPanel) return;
+      savedPanel.hidden = !open;
+      $$('[data-action="toggle-saved-panel"]').forEach(btn => btn.setAttribute('aria-expanded', String(open)));
+      if (open) renderSavedPanel();
     }
 
     function filteredJobs() {
@@ -1575,6 +1611,7 @@
     }
 
     function setMode(mode) {
+      if (savedPanel && !savedPanel.hidden) setSavedPanel(false);
       state.mode = mode;
       tabs.forEach(tab => tab.setAttribute('aria-selected', String(tab.dataset.mode === mode)));
       discoveryEl.hidden = mode !== 'discover';
@@ -1771,7 +1808,18 @@
     document.addEventListener('click', event => {
       if (event.target.closest('[data-action="toggle-discover-panel"]')) {
         if (discoverPanel) discoverPanel.hidden = !discoverPanel.hidden;
-        if (discoverPanel && !discoverPanel.hidden) discoverKeywords?.focus();
+        if (discoverPanel && !discoverPanel.hidden) {
+          if (savedPanel && !savedPanel.hidden) setSavedPanel(false);
+          discoverKeywords?.focus();
+        }
+        return;
+      }
+      if (event.target.closest('[data-action="toggle-saved-panel"]')) {
+        if (savedPanel) {
+          const open = savedPanel.hidden;
+          if (open && discoverPanel) discoverPanel.hidden = true;
+          setSavedPanel(open);
+        }
         return;
       }
       if (event.target.closest('[data-action="run-discover"]')) {
@@ -1794,6 +1842,7 @@
       }
       const openButton = event.target.closest('[data-open-job]');
       if (openButton) {
+        if (savedPanel && !savedPanel.hidden) setSavedPanel(false);
         openJob(openButton.dataset.openJob);
         return;
       }
