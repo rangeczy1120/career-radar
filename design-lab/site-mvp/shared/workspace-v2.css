@@ -122,6 +122,13 @@
 /* 桌面右栏空态：更安静，避免与左侧空态重复准星 */
 .v2-empty--quiet{padding:40px 24px;border-bottom:0;gap:4px}
 .v2-empty--quiet .v2-empty-mark{display:none}
+/* 右栏观测视窗：待检视的空白档案卡 */
+.v2-empty--viewer{padding:56px 24px;gap:10px;min-height:520px;align-content:center}
+.v2-archive-card{position:relative;width:236px;min-height:300px;margin-bottom:8px;padding:24px 20px 20px;background:#FCFAF4;border:1px solid var(--v2-line-strong);box-shadow:0 16px 32px rgb(31 48 41 / 9%);display:grid;align-content:start;gap:9px;transform:rotate(-.6deg)}
+.v2-archive-head{display:block;height:9px;width:46%;margin-bottom:5px;background:rgb(80 107 66 / 24%)}
+.v2-archive-line{display:block;height:5px;width:var(--w,70%);background:rgb(80 107 66 / 12%)}
+.v2-archive-gap{display:block;height:9px}
+.v2-archive-tag{position:absolute;left:20px;bottom:14px;font-family:var(--mono);font-size:8.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--v2-faint)}
 .v2-note{font-size:11.5px;line-height:1.65;color:var(--v2-muted)}
 .v2-noscript{margin:24px 0;padding:16px;border:1px solid var(--v2-line);background:var(--v2-paper);font-size:13px;color:var(--v2-muted)}
 

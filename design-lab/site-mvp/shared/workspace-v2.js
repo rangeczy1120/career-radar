@@ -589,9 +589,21 @@
       }
       const record = state.records.find(item => item.id === state.selected);
       if (!record) {
-        detailEl.innerHTML = `<div class="v2-detail"><div class="v2-empty v2-empty--quiet">
+        detailEl.innerHTML = `<div class="v2-detail"><div class="v2-empty v2-empty--quiet v2-empty--viewer">
+            <div class="v2-archive-card" aria-hidden="true">
+              <span class="v2-archive-head"></span>
+              <span class="v2-archive-line" style="--w:84%"></span>
+              <span class="v2-archive-line" style="--w:66%"></span>
+              <span class="v2-archive-line" style="--w:74%"></span>
+              <span class="v2-archive-line" style="--w:52%"></span>
+              <span class="v2-archive-gap"></span>
+              <span class="v2-archive-line" style="--w:78%"></span>
+              <span class="v2-archive-line" style="--w:61%"></span>
+              <span class="v2-archive-line" style="--w:70%"></span>
+              <span class="v2-archive-tag">AWAITING RECORD · 待检视</span>
+            </div>
             <strong>选择一段经历</strong>
-            <p>左侧列表展示真实经历事实库中的经历、事实与材料。</p>
+            <p>左侧列表展示经历、事实与材料；选中后可核对事实、查看原件与编辑。</p>
           </div></div>`;
         return;
       }
