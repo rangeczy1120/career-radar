@@ -77,6 +77,13 @@
 .v2-textbtn:hover{color:var(--v2-deep)}
 .v2-saved{font-size:12.5px;color:var(--v2-muted);white-space:nowrap}
 .v2-saved b{font-weight:600;color:var(--v2-ink);font-variant-numeric:tabular-nums}
+/* 岗位页头动作：编辑式文字动作（对齐首页 CTA 语法） */
+.v2-jobs-actions{gap:6px 14px}
+.v2-action-rule{width:1px;height:12px;background:var(--v2-line-strong);align-self:center}
+.v2-act{display:inline-flex;align-items:baseline;gap:6px;padding:0 0 3px;border:0;border-bottom:1px solid var(--v2-line-strong);background:none;color:var(--v2-muted);font-size:13px;line-height:1.3;letter-spacing:.01em;cursor:pointer;transition:color .18s var(--ease),border-color .18s var(--ease)}
+.v2-act:hover{color:var(--v2-deep);border-bottom-color:var(--v2-deep)}
+.v2-act--primary{color:var(--v2-deep);font-weight:600}
+.v2-act .arrow{font-family:var(--mono);font-size:10px;line-height:1}
 
 /* toolbar */
 .v2-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;padding:10px 0;border-bottom:1px solid var(--v2-line)}
@@ -246,26 +253,42 @@
 .v2-mode-tabs button:hover{color:var(--v2-ink)}
 .v2-mode-tabs button[aria-selected="true"]{color:var(--v2-ink);border-bottom-color:var(--moss)}
 .v2-discover-panel{margin:0 0 18px;padding:16px 18px;border:1px solid var(--v2-line);background:var(--v2-paper-warm)}
+.v2-discover-fields{display:flex;flex-wrap:wrap;gap:10px}
+.v2-discover-fields .v2-field{flex:1 1 220px;margin:0}
+.v2-discover-foot{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px 18px;margin-top:12px}
+.v2-discover-foot .v2-note{margin:0}
+.v2-discover-actions{display:flex;align-items:baseline;gap:18px}
 .v2-discovery{padding:22px 0 0}
 .v2-discovery[hidden],.v2-search-workspace[hidden]{display:none}
 .v2-discovery-grid{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(290px,.45fr);gap:24px;align-items:start}
 /* 发现页四宫格岗位卡（小图横向） */
 .v2-feature-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
-.v2-job-tile{display:grid;grid-template-columns:170px minmax(0,1fr);border:1px solid var(--v2-line);background:rgb(251 248 241 / 62%);overflow:hidden}
-.v2-tile-photo{margin:0;min-height:152px;background:var(--v2-paper-warm)}
-.v2-tile-photo img{width:100%;height:100%;object-fit:cover;filter:saturate(.8) contrast(.98)}
-.v2-tile-body{display:flex;flex-direction:column;gap:4px;padding:14px 16px 13px;min-width:0}
+.v2-job-tile{display:grid;grid-template-columns:170px minmax(0,1fr);border:1px solid var(--v2-line);background:rgb(251 248 241 / 62%);overflow:hidden;cursor:pointer;transition:border-color .2s var(--ease),background-color .2s var(--ease)}
+.v2-job-tile:hover{border-color:var(--v2-line-strong);background:rgb(251 248 241 / 86%)}
+.v2-tile-photo{margin:0;min-height:152px;background:var(--v2-paper-warm);overflow:hidden}
+.v2-tile-photo img{width:100%;height:100%;object-fit:cover;filter:saturate(.8) contrast(.98);transition:transform .6s var(--ease)}
+.v2-job-tile:hover .v2-tile-photo img{transform:scale(1.035)}
+.v2-tile-body{display:flex;flex-direction:column;gap:4px;padding:13px 16px 13px;min-width:0}
+.v2-tile-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.v2-tile-head .v2-bookmark{width:24px;height:24px;margin:-3px -6px 0 0;border:0;border-radius:3px;background:none;color:var(--v2-faint)}
+.v2-tile-head .v2-bookmark:hover{color:var(--v2-ink);background:var(--v2-wash);border:0}
+.v2-tile-head .v2-bookmark.is-saved{color:var(--v2-deep);border:0}
 .v2-tile-kicker{margin:0;font-size:11px;letter-spacing:.04em;color:var(--v2-muted);font-variant-numeric:tabular-nums}
 .v2-tile-title{margin:1px 0 2px;font-family:var(--v2-serif);font-size:18px;font-weight:600;line-height:1.35;letter-spacing:-.01em;color:var(--v2-ink)}
 .v2-tile-meta{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;margin:0;font-size:11.5px;color:var(--v2-faint);font-variant-numeric:tabular-nums}
 .v2-tile-summary{display:-webkit-box;margin:2px 0 0;overflow:hidden;font-size:12.5px;line-height:1.65;color:var(--v2-muted);-webkit-line-clamp:2;-webkit-box-orient:vertical}
-.v2-tile-actions{display:flex;align-items:center;gap:6px;margin-top:auto;padding-top:10px}
-.v2-tile-actions .v2-bookmark{width:30px;height:30px}
+.v2-tile-actions{display:flex;align-items:center;margin-top:auto;padding-top:11px}
+.v2-tile-link{display:inline-flex;align-items:baseline;gap:6px;padding:0 0 3px;border:0;border-bottom:1px solid var(--v2-line-strong);background:none;color:var(--v2-deep);font-size:12.5px;line-height:1.3;letter-spacing:.01em;cursor:pointer;transition:border-color .18s var(--ease),color .18s var(--ease)}
+.v2-tile-link .arrow{font-family:var(--mono);font-size:10px;line-height:1;transition:transform .18s var(--ease)}
+.v2-tile-link:hover{border-bottom-color:var(--v2-deep)}
+.v2-tile-link:hover .arrow{transform:translate(2px,-2px)}
 @media (max-width:1120px){.v2-feature-grid{grid-template-columns:1fr}}
 /* 精选方向行（发现页底部） */
 .v2-directions{display:flex;flex-wrap:wrap;align-items:baseline;gap:7px 16px;margin-top:20px;padding-top:14px;border-top:1px solid var(--v2-line-strong)}
 .v2-directions-label{font-size:11.5px;color:var(--v2-faint);white-space:nowrap}
 .v2-direction-links{display:flex;flex-wrap:wrap;gap:7px 16px}
+.v2-directions .v2-link{text-decoration:none;border-bottom:1px solid var(--v2-line-strong);padding-bottom:3px;color:var(--v2-muted);transition:color .18s var(--ease),border-color .18s var(--ease)}
+.v2-directions .v2-link:hover{color:var(--v2-deep);border-color:var(--v2-deep)}
 .v2-feature{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,.92fr);gap:22px;min-width:0}
 .v2-feature + .v2-feature{margin-top:26px;padding-top:26px;border-top:1px solid var(--v2-line-strong)}
 .v2-feature figure{position:relative;margin:0;min-width:0}
@@ -429,7 +452,7 @@
   .v2-footer .foot{flex-direction:column;align-items:flex-start}
 }
 @media (prefers-reduced-motion:reduce){
-  .v2-btn,.v2-row,.v2-gcard,.v2-bookmark,.v2-recent-main .t{transition:none}
+  .v2-btn,.v2-row,.v2-gcard,.v2-bookmark,.v2-recent-main .t,.v2-job-tile,.v2-tile-photo img,.v2-tile-link,.v2-tile-link .arrow,.v2-act{transition:none}
 }
 
 /* runtime toast */

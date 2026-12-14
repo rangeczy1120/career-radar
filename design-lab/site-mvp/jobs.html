@@ -7,7 +7,7 @@
 <title>岗位探索 · MOOWORK</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="shared/site.css?v=20261210f">
-<link rel="stylesheet" href="shared/workspace-v2.css?v=20261214g">
+<link rel="stylesheet" href="shared/workspace-v2.css?v=20261214i">
 <link rel="stylesheet" href="shared/layout-guard.css?v=20261210f">
 </head>
 <body class="v2 v2-jobs" data-v2-page="jobs">
@@ -36,25 +36,30 @@
       <h1 class="v2-page-title">岗位探索</h1>
       <p class="v2-page-lede">按行业、城市与来源浏览岗位，匹配分与来源核验分开呈现。</p>
     </div>
-    <div class="v2-page-actions">
+    <div class="v2-page-actions v2-jobs-actions">
       <span class="v2-saved">已收藏 <b data-saved-count>0</b></span>
-      <button class="v2-btn v2-btn--sm" type="button" data-action="rematch-jobs">AI 重新匹配</button>
-      <button class="v2-btn v2-btn--sm v2-btn--primary" type="button" data-action="toggle-discover-panel">AI 全网搜岗</button>
+      <span class="v2-action-rule" aria-hidden="true"></span>
+      <button class="v2-act" type="button" data-action="rematch-jobs" title="根据最新简历重新匹配岗位分数">重新匹配</button>
+      <button class="v2-act v2-act--primary" type="button" data-action="toggle-discover-panel" title="根据简历实时检索全网岗位">全网搜岗 <span class="arrow" aria-hidden="true">↗</span></button>
     </div>
   </header>
 
   <section class="v2-discover-panel" data-discover-panel hidden>
-    <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end">
-      <label class="v2-field" style="flex:1 1 220px;margin:0">关键词（可选，留空自动按简历规划）
+    <div class="v2-discover-fields">
+      <label class="v2-field">关键词（可选，留空自动按简历规划）
         <input type="text" placeholder="如：AI Agent、量化、产品实习生、数据分析" data-discover-keywords>
       </label>
-      <label class="v2-field" style="flex:1 1 200px;margin:0">目标城市（空格分隔，最多 5 个）
+      <label class="v2-field">目标城市（空格分隔，最多 5 个）
         <input type="text" value="北京 上海 深圳 广州 武汉" placeholder="北京 上海 深圳 广州" data-discover-cities>
       </label>
-      <button class="v2-btn v2-btn--primary" type="button" data-action="run-discover">开始实时检索</button>
-      <button class="v2-btn" type="button" data-action="toggle-discover-panel">收起</button>
     </div>
-    <p class="v2-note" data-discover-status style="margin:10px 0 0">基于你的简历实时检索全网岗位并计算匹配分。</p>
+    <div class="v2-discover-foot">
+      <p class="v2-note" data-discover-status>基于你的简历实时检索全网岗位并计算匹配分。</p>
+      <div class="v2-discover-actions">
+        <button class="v2-act" type="button" data-action="toggle-discover-panel">收起</button>
+        <button class="v2-act v2-act--primary" type="button" data-action="run-discover">开始检索 <span class="arrow" aria-hidden="true">↗</span></button>
+      </div>
+    </div>
   </section>
 
   <nav class="v2-mode-tabs" role="tablist" aria-label="岗位浏览模式">
@@ -137,6 +142,6 @@
 </svg>
 
 <script src="shared/api-client.js?v=20261213a"></script>
-<script src="shared/workspace-v2.js?v=20261214g"></script>
+<script src="shared/workspace-v2.js?v=20261214i"></script>
 </body>
 </html>

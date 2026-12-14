@@ -1378,7 +1378,7 @@
 
     function renderDiscovery() {
       if (!JOBS.length) {
-        leadEl.innerHTML = `<div class="v2-empty"><strong>当前岗位目录为空</strong>点击右上角「AI 全网搜岗」立即根据你的简历实时检索岗位。</div>`;
+        leadEl.innerHTML = `<div class="v2-empty"><strong>当前岗位目录为空</strong>点击右上角「全网搜岗」立即根据你的简历实时检索岗位。</div>`;
         directionsEl.innerHTML = '';
         return;
       }
@@ -1409,7 +1409,10 @@
         <article class="v2-job-tile">
           ${photoSrc ? `<figure class="v2-tile-photo"><img src="${esc(photoSrc)}" alt="职业场景摄影" loading="lazy"></figure>` : ''}
           <div class="v2-tile-body">
-            <p class="v2-tile-kicker">${esc(job.company)} · ${esc(job.city)}</p>
+            <div class="v2-tile-head">
+              <p class="v2-tile-kicker">${esc(job.company)} · ${esc(job.city)}</p>
+              ${bookmarkButton(job)}
+            </div>
             <h2 class="v2-tile-title">${esc(job.title)}</h2>
             <p class="v2-tile-meta">
               <span class="v2-status" data-kind="${job.statusKind}">${esc(job.status)}</span>
@@ -1418,8 +1421,7 @@
             </p>
             <p class="v2-tile-summary">${esc(job.summary || '')}</p>
             <div class="v2-tile-actions">
-              <button class="v2-btn v2-btn--sm v2-btn--primary" type="button" data-open-job="${esc(job.id)}">查看详情</button>
-              ${bookmarkButton(job)}
+              <button class="v2-tile-link" type="button" data-open-job="${esc(job.id)}">查看详情 <span class="arrow" aria-hidden="true">↗</span></button>
             </div>
           </div>
         </article>`;
@@ -1446,7 +1448,7 @@
     function renderJobDetail() {
       const job = JOBS.find(item => item.id === state.selected);
       if (!job) {
-        detailEl.innerHTML = `<div class="v2-job-detail"><div class="v2-empty"><strong>没有匹配的岗位</strong>调整关键词或来源条件后重新浏览，或点击右上角「AI 全网搜岗」。</div></div>`;
+        detailEl.innerHTML = `<div class="v2-job-detail"><div class="v2-empty"><strong>没有匹配的岗位</strong>调整关键词或来源条件后重新浏览，或点击右上角「全网搜岗」。</div></div>`;
         return;
       }
       const existingApps = state.applications || [];
@@ -1724,6 +1726,12 @@
         api.writeSavedJobs(saved);
         syncSaved();
         showToast(saved.has(id) ? '已收藏岗位（与旧版工作台同步）。' : '已取消收藏。');
+        return;
+      }
+      const tile = event.target.closest('.v2-job-tile');
+      if (tile) {
+        const trigger = tile.querySelector('[data-open-job]');
+        if (trigger) openJob(trigger.dataset.openJob);
         return;
       }
       const recordBtn = event.target.closest('[data-record-app]');
