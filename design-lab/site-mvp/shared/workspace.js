@@ -892,8 +892,11 @@
         templateId: v.templateId,
         templateName: v.templateName,
         name: v.name,
-        contact: '',
-        sections: [],
+        contact: v.contact || '',
+        sections: (Array.isArray(v.preview) ? v.preview : []).map(section => ({
+          title: section.title,
+          items: (section.items || []).map(title => ({ title })),
+        })),
         items: null,
         sectionsLoaded: false,
         factsLabel: `基于经历库 r${v.profileRevision}${v.derivedFrom ? ' · 自历史版本继续' : ''}`,
@@ -912,6 +915,7 @@
       const data = await api.getResumeVersion(v.id);
       const detail = data.version || {};
       v.sections = detail.sections || [];
+      if (detail.contact) v.contact = detail.contact;
       v.factsSnapshot = detail.factsSnapshot || [];
       v.factStatus = data.factStatus || [];
       v.factsMissing = data.factsMissing || 0;
