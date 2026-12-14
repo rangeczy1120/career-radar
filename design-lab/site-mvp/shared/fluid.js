@@ -4,7 +4,8 @@
  * Runs only on pointer:fine, non-reduced-motion; pointer-events:none.
  */
 (() => {
-  if (!document.body.classList.contains('home')) return;
+  const inkMode = document.body.dataset.fluid === 'ink';
+  if (!document.body.classList.contains('home') && !inkMode) return;
   if (new URLSearchParams(location.search).has('nofluid')) return;
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   if (!matchMedia('(pointer: fine)').matches) return;
@@ -37,6 +38,8 @@
   let simW = 256, simH = 176, dyeW = 384, dyeH = 264;
   let quad, velocity, dye, divergence, pressure;
 
+  const INK_TINT = inkMode ? 'vec3(0.36, 0.44, 0.38)' : 'vec3(0.96, 0.98, 0.93)';
+  const INK_SMOOTH = inkMode ? 'smoothstep(0.003, 0.14, energy) * 0.85' : 'smoothstep(0.006, 0.24, energy)';
   const shaders = {
     vertex: `#version 300 es
       in vec2 aPosition;
@@ -121,8 +124,8 @@
       void main(){
         vec3 c = texture(uTexture, vUv).rgb;
         float energy = clamp(max(c.r, max(c.g, c.b)), 0.0, 1.0);
-        float alpha = smoothstep(0.006, 0.24, energy) * uOpacity;
-        vec3 tint = vec3(0.96, 0.98, 0.93);
+        float alpha = ${INK_SMOOTH} * uOpacity;
+        vec3 tint = ${INK_TINT};
         fragColor = vec4(tint, alpha);
       }`
   };
@@ -301,7 +304,7 @@
   function display() {
     gl.useProgram(programs.display);
     gl.uniform1i(uniforms.display.uTexture, 0);
-    gl.uniform1f(uniforms.display.uOpacity, 0.22);
+    gl.uniform1f(uniforms.display.uOpacity, inkMode ? 0.17 : 0.22);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, dye.read.texture);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, canvas.width, canvas.height);

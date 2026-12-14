@@ -7,10 +7,11 @@
 <title>申请记录 · MOOWORK</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="shared/site.css?v=20261210f">
-<link rel="stylesheet" href="shared/workspace.css?v=20261210f">
+<link rel="stylesheet" href="shared/workspace.css?v=20261213f">
+<link rel="stylesheet" href="shared/workspace-v2.css?v=20261215h">
 <link rel="stylesheet" href="shared/layout-guard.css?v=20261210f">
 </head>
-<body class="ws page-applications" data-ws-page="applications">
+<body class="v2 v2-applications" data-ws-page="applications" data-fluid="ink">
 <a class="skip" href="#main">跳到主要内容</a>
 <header class="site-header">
   <div class="shell header-inner">
@@ -26,22 +27,19 @@
   </div>
 </header>
 
-<main id="main" class="shell">
-  <div class="ws-ribbon">
-    <span class="crumb">MOOWORK <i>/</i> 工作台 <i>/</i> <b>申请记录</b></span>
-    <span class="privacy">本机持久化记录 · 已联动岗位探索截止日与简历版本</span>
-  </div>
-
-  <header class="ws-head">
-    <div class="ws-head-main">
-      <p class="ws-kicker">Application log <span class="idx">05 / 05</span></p>
-      <h1 class="ws-title">申请记录<em>Job calendar · Application archive</em></h1>
-      <p class="ws-lede">用日历管理笔试、面试、截止与沟通节点，在档案里回看每次投递的事件时间线。打开招聘链接不等于投递；状态变化由你的明确操作或可信事件驱动。</p>
+<main id="main" class="shell v2-main">
+  <figure class="v2-page-banner" aria-hidden="true">
+    <img src="assets/industry/general-city.webp" alt="" loading="eager">
+  </figure>
+  <header class="v2-page-head">
+    <div class="v2-page-head-main">
+      <p class="v2-page-kicker">Application log <span aria-hidden="true">05 / 05</span></p>
+      <h1 class="v2-page-title">申请记录</h1>
     </div>
-    <div class="ws-head-side">
-      <div class="ws-actions">
-        <button class="btn" type="button" data-action="open-new-app">新增申请</button>
-        <button class="btn secondary" type="button" data-action="open-new-event">记录事件</button>
+    <div class="v2-head-side">
+      <div class="v2-page-actions">
+        <button class="v2-btn v2-btn--primary" type="button" data-action="open-new-app">新增申请</button>
+        <button class="v2-btn" type="button" data-action="open-new-event">记录事件</button>
       </div>
       <div class="ws-stats" aria-label="申请统计">
         <div class="ws-stat"><b data-app-total>00</b><span><i class="dot"></i>申请档案</span></div>
@@ -82,8 +80,11 @@
         <select class="select" style="width:100%;margin-top:4px" data-evt-type>
           <option value="interview">面试</option>
           <option value="test">笔试</option>
-          <option value="deadline">截止</option>
-          <option value="follow">跟进</option>
+          <option value="screening_passed">筛选通过</option>
+          <option value="offer">Offer</option>
+          <option value="rejected">被拒</option>
+          <option value="deadline">截止（待办）</option>
+          <option value="follow">跟进（待办）</option>
         </select>
       </label>
       <label style="flex:0 1 140px;font-size:12px">日期
@@ -147,15 +148,15 @@
   </section>
 </main>
 
-<footer class="ws-footer">
-  <div class="shell foot-grid">
-    <p><strong>MOOWORK</strong> · 哞工 · AI 智能求职平台</p>
-    <div class="foot-links"><a href="index.html">首页</a><a href="experience.html">经历库</a><a href="jobs.html">岗位探索</a><a href="resume.html">AI 简历</a><a href="versions.html">简历管理</a><a href="/">旧版工作台</a></div>
-    <p class="foot-note">本机浏览器保存 · 可随时从岗位探索一键记录申请</p>
+<footer class="v2-footer">
+  <div class="shell foot">
+    <p><strong>MOOWORK</strong> · 申请记录</p>
+    <nav aria-label="页脚导航"><a href="index.html">首页</a><a href="experience.html">经历库</a><a href="jobs.html">岗位探索</a><a href="resume.html">AI 简历</a><a href="versions.html">简历管理</a><a href="/">旧版工作台</a></nav>
   </div>
 </footer>
-<script src="shared/api-client.js?v=20261210live"></script>
-<script src="shared/site.js?v=20261210f"></script>
-<script src="shared/workspace.js?v=20261210live"></script>
+<script src="shared/api-client.js?v=20261213a"></script>
+<script src="shared/site.js?v=20261214a"></script>
+<script src="shared/workspace.js?v=20261214e"></script>
+<script src="shared/fluid.js?v=20261213u"></script>
 </body>
 </html>

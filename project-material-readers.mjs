@@ -185,7 +185,7 @@ export async function readResumeSnapshot(file) {
   if (isDocx) {
     const files = unpack(buffer);
     const paragraphs = nodes(parseXml(files, 'word/document.xml'), 'p').map(paragraph);
-    return parseResumeText(sanitizePlainText(paragraphs.join('\n')));
+    return parseResumeText(sanitizePlainText(paragraphs.join('\n')), { mergeWrapped: false });
   }
   const pages = await pdf(buffer, true);
   return parseResumeText(sanitizePlainText(pages.map(part => part.text).join('\n')));

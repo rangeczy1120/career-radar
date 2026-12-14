@@ -1,9 +1,10 @@
-import { CareerProfileError, isProjectExperience, migrateProfile, profileForRecord, replaceProfile } from './career-profile-core.mjs';
+import { CareerProfileError, migrateProfile, profileForRecord, replaceProfile } from './career-profile-core.mjs';
 
 const syncVersion = 2;
 const text = (value, limit) => typeof value === 'string' ? value.trim().slice(0, limit) : '';
 const nameKey = value => value.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
-const activeProjects = profile => profile.experiences.filter(item => isProjectExperience(item) && item.state === 'active');
+const matchableTypes = new Set(['project', 'competition', 'internship', 'employment', 'research']);
+const activeProjects = profile => profile.experiences.filter(item => matchableTypes.has(item.type) && item.state === 'active');
 const fail = (message, status) => { throw new CareerProfileError(message, status); };
 
 export function resumeBasics(record) {
@@ -32,7 +33,7 @@ function syncBasics(record, data) {
   const old = resumeBasics(record);
   const education = (Array.isArray(data?.education) ? data.education : []).slice(0, 5).flatMap(item => {
     const school = text(item?.school, 120);
-    return school ? [{ school, period: text(item.period, 50), details: text(item.details, 220) }] : [];
+    return school ? [{ school, period: text(item.period, 50), details: text(item.details, 400) }] : [];
   });
   const list = field => Array.isArray(data?.[field])
     ? [...new Set(data[field].slice(0, 6).map(item => text(item, 450)).filter(Boolean))] : [];
@@ -63,19 +64,94 @@ function similarity(left, right) {
   return common >= 3 ? common / Math.min(ag.size, bg.size) : 0;
 }
 
+// 截断到句末，避免把最后一句切成两半
+function sentenceClip(value, limit) {
+  const text = String(value || '').trim();
+  if (text.length <= limit) return text;
+  const cut = text.slice(0, limit);
+  const lastEnd = Math.max(cut.lastIndexOf('。'), cut.lastIndexOf('；'), cut.lastIndexOf('！'), cut.lastIndexOf('？'), cut.lastIndexOf('\n'));
+  return (lastEnd > limit * 0.5 ? cut.slice(0, lastEnd + 1) : cut.trimEnd()) + '…';
+}
+
+// 「2024.09 — 2029.06」「2025.9 - 至今」「Sep 2024 – Jun 2029」等 → 经历库里可用的结构化时间
+const monthIndex = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, sept: 9, oct: 10, nov: 11, dec: 12 };
+function periodFromResume(value) {
+  const src = String(value || '');
+  const tokens = [];
+  const pattern = /(20\d{2})\s*[.年/\-]\s*(1[0-2]|0?[1-9])(?!\d)|(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?\s*(20\d{2})?/gi;
+  let match;
+  while ((match = pattern.exec(src)) !== null) {
+    if (match[1]) tokens.push({ year: match[1], month: String(match[2]).padStart(2, '0') });
+    else tokens.push({ year: match[4] || '', month: String(monthIndex[match[3].toLowerCase()] || 0).padStart(2, '0') });
+  }
+  const valid = tokens.filter(token => Number(token.month) >= 1 && Number(token.month) <= 12);
+  // 省略年份的一端用另一端补齐（如「Oct – Nov 2024」）
+  if (valid.length && !valid[0].year) valid[0].year = valid[1]?.year || (src.match(/20\d{2}/)?.[0] || '');
+  if (valid.length > 1 && !valid[1].year) valid[1].year = valid[0].year;
+  const ongoing = /至今|今|present/i.test(src);
+  const stamp = token => token.year ? { precision: 'month', value: `${token.year}-${token.month}` } : null;
+  let start = valid[0] ? stamp(valid[0]) : null;
+  if (!start) {
+    const year = src.match(/20\d{2}/)?.[0];
+    if (year) start = { precision: 'year', value: year };
+  }
+  if (!start) return null;
+  let end = null;
+  if (!ongoing) {
+    if (valid[1] && stamp(valid[1])) end = stamp(valid[1]);
+    else {
+      const years = [...src.matchAll(/20\d{2}/g)].map(item => item[0]);
+      if (years.length > 1 && years[1] !== start.value.slice(0, 4)) end = { precision: 'year', value: years[1] };
+    }
+  }
+  return { start, end, status: ongoing ? 'ongoing' : (end ? 'ended' : 'unknown') };
+}
+
+const isBulletLine = line => /^[•●▪▸◆·]\s*/.test(line);
+const stripBullet = line => line.replace(/^[•●▪▸◆·]\s*/, '');
+
 function briefFromResume(notes) {
+  // 仅保存原文；结构化字段留给「AI 整理项目」或用户编辑填充，避免覆盖人工内容
   return { overview: '', contribution: '', methods: '', outcomes: '', notes, sourceIds: [], manualFields: [], updatedAt: new Date().toISOString() };
 }
 
+// 简历里的每条要点先作为「待确认」事实入库，供用户在经历库逐条核对
+function factsFromResume(notes) {
+  return String(notes || '').split(/\r?\n/).map(line => line.trim()).filter(Boolean).slice(0, 20).flatMap(line => {
+    const textValue = stripBullet(line).slice(0, 2000);
+    if (!textValue) return [];
+    return [{
+      id: crypto.randomUUID(), revision: 1,
+      kind: isBulletLine(line) ? 'contribution' : 'background',
+      text: textValue, scope: 'unknown', provenance: 'document_extraction',
+      evidenceIds: [], verification: { status: 'pending' },
+    }];
+  });
+}
+
 function linkProject(profile, candidate, target) {
+  const period = candidate.period ? periodFromResume(candidate.period) : null;
   if (!target) {
-    target = { id: crypto.randomUUID(), type: candidate.type || 'project', state: 'active', title: candidate.title, facts: [] };
+    target = {
+      id: crypto.randomUUID(), type: candidate.type || 'project', state: 'active', title: candidate.title,
+      ...(candidate.organization && { organization: candidate.organization }),
+      ...(candidate.tags?.length && { tags: candidate.tags }),
+      ...(period && { period }),
+      facts: candidate.notes ? factsFromResume(candidate.notes) : [],
+    };
     if (candidate.notes) target.brief = briefFromResume(candidate.notes);
     return { id: target.id, experiences: [target, ...profile.experiences], created: true };
   }
   const changes = {};
   if (candidate.type === 'competition' && target.type === 'project') changes.type = 'competition';
-  if (candidate.notes && !target.brief && !target.facts.length) changes.brief = briefFromResume(candidate.notes);
+  if (candidate.type === 'internship' && target.type === 'project') changes.type = 'internship';
+  if (candidate.notes && !target.brief && !target.facts.length) {
+    changes.brief = briefFromResume(candidate.notes);
+    changes.facts = factsFromResume(candidate.notes);
+  }
+  if (period && !target.period) changes.period = period;
+  if (candidate.organization && !target.organization) changes.organization = candidate.organization;
+  if (candidate.tags?.length && !target.tags?.length) changes.tags = candidate.tags;
   return { id: target.id, experiences: Object.keys(changes).length
     ? profile.experiences.map(entry => entry.id === target.id ? { ...entry, ...changes } : entry) : profile.experiences };
 }
@@ -102,7 +178,7 @@ export function syncUploadedResume(record, snapshot, fileUpdated, revision, forc
   let linked = 0;
   for (const item of snapshot.projects.slice(0, 48)) {
     const title = text(item?.title, 120);
-    const type = item?.type === 'competition' ? 'competition' : 'project';
+    const type = item?.type === 'competition' ? 'competition' : item?.type === 'internship' ? 'internship' : 'project';
     const normalized = nameKey(title);
     const key = type === 'competition' ? 'competition:' + normalized : normalized;
     if (normalized.length < 2 || received.has(key)) continue;
@@ -112,10 +188,15 @@ export function syncUploadedResume(record, snapshot, fileUpdated, revision, forc
     const all = activeProjects(profile);
     const projects = all.filter(item => item.type === type);
     const savedProjects = profile.experiences.filter(item => item.type === type);
-    const alias = profile.experiences.find(project => isProjectExperience(project) && project.id === links.get(key));
+    const alias = profile.experiences.find(project => matchableTypes.has(project.type) && project.id === links.get(key));
     const exact = projects.filter(project => nameKey(project.title) === normalized);
     const archived = exact.length ? null : savedProjects.find(project => project.state === 'archived' && nameKey(project.title) === normalized);
-    const candidate = { key, title, type, notes: text(item.notes, 1200) };
+    const candidate = {
+      key, title, type, notes: sentenceClip(item.notes, 1200),
+      ...(item.period && { period: text(item.period, 60) }),
+      ...(item.organization && { organization: text(item.organization, 160) }),
+      ...(Array.isArray(item.tags) && item.tags.length && { tags: item.tags.slice(0, 8).map(tag => text(tag, 80)).filter(Boolean) }),
+    };
     const target = alias || (exact.length === 1 ? exact[0] : archived);
     const possible = type === 'competition' ? all : projects;
     const similar = exact.length > 1 ? exact : possible.map(project => ({ project, score: similarity(title, project.title) }))

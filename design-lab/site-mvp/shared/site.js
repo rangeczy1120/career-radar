@@ -44,7 +44,7 @@
   // Hotspot toast
   const toast = document.createElement('div');
   toast.setAttribute('role', 'status');
-  toast.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(12px);z-index:99;max-width:min(520px,90vw);padding:10px 14px;border-radius:10px;background:#1F3029;color:#F2EFE6;font:12px/1.5 "Source Han Sans SC","PingFang SC",sans-serif;opacity:0;pointer-events:none;transition:opacity .18s ease,transform .18s ease;box-shadow:0 10px 28px rgb(0 0 0 / 20%)';
+  toast.style.cssText = 'position:fixed;left:50%;bottom:28px;transform:translateX(-50%) translateY(10px);z-index:120;max-width:min(520px,90vw);padding:10px 18px;border:1px solid rgb(242 239 230 / 16%);border-radius:0;background:#14352A;color:#F2EFE6;font:13px/1.5 "Source Han Sans SC","PingFang SC",sans-serif;letter-spacing:.02em;opacity:0;pointer-events:none;transition:opacity .18s ease,transform .18s ease;box-shadow:0 8px 22px rgb(20 53 42 / 22%)';
   document.body.append(toast);
   let toastTimer;
   function showToast(message) {
@@ -54,7 +54,7 @@
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => {
       toast.style.opacity = '0';
-      toast.style.transform = 'translateX(-50%) translateY(12px)';
+      toast.style.transform = 'translateX(-50%) translateY(10px)';
     }, 2600);
   }
   document.querySelectorAll('[data-toast]').forEach(el => {

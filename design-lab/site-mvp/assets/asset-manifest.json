@@ -2,7 +2,7 @@
   "schemaVersion": "0.6",
   "project": "MOOWORK refined editorial photography / professional workspaces",
   "direction": "low-saturation warm grey-green career photography, unified product UI, scroll-driven editorial motion",
-  "updatedAt": "2026-12-10",
+  "updatedAt": "2026-12-15",
   "source": "StockSnap.io CC0 photography and screenshots of this project's demo pages",
   "assets": [
     {
@@ -226,6 +226,156 @@
       "source": "功能页工作树 4174 最新页面截图",
       "license": "项目自有",
       "note": "示例数据；用于首页拖拽画廊产品预览"
+    },
+    {
+      "file": "industry/general-office.webp",
+      "title": "Office corridor",
+      "source": "Unsplash",
+      "sourceId": "photo-1497366216548-37526070297c",
+      "license": "Unsplash License"
+    },
+    {
+      "file": "industry/general-team.webp",
+      "title": "Team meeting over coffee",
+      "source": "Unsplash",
+      "sourceId": "photo-1521737604893-d14cc237f11d",
+      "license": "Unsplash License"
+    },
+    {
+      "file": "industry/general-meeting.webp",
+      "title": "Open-plan collaboration",
+      "source": "Unsplash",
+      "sourceId": "photo-1556761175-b413da4baf72",
+      "license": "Unsplash License"
+    },
+    {
+      "file": "industry/general-business.webp",
+      "title": "Business review notes",
+      "source": "Unsplash",
+      "sourceId": "photo-1454165804606-c3d57bc86b40",
+      "license": "Unsplash License"
+    },
+    {
+      "file": "industry/general-industry.webp",
+      "title": "Industrial workshop workstation",
+      "source": "Unsplash",
+      "sourceId": "photo-1581091226825-a6a2a5aee158",
+      "license": "Unsplash License"
+    },
+    {
+      "file": "industry/general-study.webp",
+      "title": "Students studying in library",
+      "source": "Unsplash",
+      "sourceId": "photo-1523240795612-9a054b0db644",
+      "license": "Unsplash License"
+    },
+    {
+      "file": "industry/general-code.webp",
+      "title": "Laptop with code editor",
+      "source": "Unsplash",
+      "sourceId": "photo-1498050108023-c5249f4df085",
+      "license": "Unsplash License"
+    },
+    {
+      "file": "industry/general-city.webp",
+      "title": "City towers from below",
+      "source": "Unsplash",
+      "sourceId": "photo-1486406146926-c627a92ad1ab",
+      "license": "Unsplash License"
+    },
+    {
+      "file": "industry/general-medical.webp",
+      "title": "Clinician with phone",
+      "source": "Unsplash",
+      "sourceId": "photo-1576091160399-112ba8d25d1d",
+      "license": "Unsplash License"
+    },
+    {
+      "file": "industry/general-workspace.webp",
+      "title": "Open workspace floor",
+      "source": "Unsplash",
+      "sourceId": "photo-1504384308090-c894fdcc538d",
+      "license": "Unsplash License"
+    },
+    {
+      "file": "industry/company-tencent.webp",
+      "title": "Hands playing a pixelated video game on a smartphone",
+      "source": "Unsplash",
+      "sourceId": "photo-1784969293884-8d3afcff1a13",
+      "sourceUrl": "https://unsplash.com/photos/hands-playing-a-pixelated-video-game-on-a-smartphone-3Z-rn9SCaQM",
+      "photographer": "Amanz",
+      "license": "Unsplash License",
+      "note": "岗位发现页 · 腾讯演示岗位配图（手持手机游戏）"
+    },
+    {
+      "file": "industry/company-bytedance.webp",
+      "title": "Person using smartphone and capturing images",
+      "source": "Unsplash",
+      "sourceId": "photo-1543525469-65b61cc2bc06",
+      "sourceUrl": "https://unsplash.com/photos/person-using-smartphone-and-capturing-images-lkHNDf-oXTk",
+      "photographer": "charlesdeluvio",
+      "license": "Unsplash License",
+      "note": "岗位发现页 · 字节跳动演示岗位配图（手机拍摄短视频）"
+    },
+    {
+      "file": "industry/company-alibaba.webp",
+      "title": "Woman checking package with phone near laptop and boxes",
+      "source": "Unsplash",
+      "sourceId": "photo-1770013413878-2530e2c3d82b",
+      "sourceUrl": "https://unsplash.com/photos/woman-checking-package-with-phone-near-laptop-and-boxes-k63Or81F8-M",
+      "photographer": "Rifki Kurniawan",
+      "license": "Unsplash License",
+      "note": "岗位发现页 · 阿里巴巴演示岗位配图（电商包裹与手机）"
+    },
+    {
+      "file": "industry/company-meituan.webp",
+      "title": "Delivery person on scooter at restaurant",
+      "source": "Unsplash",
+      "sourceId": "photo-1792587043431-801ba07d0c6d",
+      "sourceUrl": "https://unsplash.com/photos/delivery-person-on-scooter-at-restaurant-VqMRB-9Jti0",
+      "photographer": "Kris Tian",
+      "license": "Unsplash License",
+      "note": "岗位发现页 · 美团演示岗位配图（本地生活骑手）"
+    },
+    {
+      "file": "industry/role-product.webp",
+      "title": "Person writing on white board",
+      "source": "Unsplash",
+      "sourceId": "photo-1590103514966-5e2a11c13e21",
+      "sourceUrl": "https://unsplash.com/photos/person-writing-on-white-board-iW9oP7Ljkbg",
+      "photographer": "Slidebean",
+      "license": "Unsplash License",
+      "note": "岗位发现页 · 产品 / 运营岗位配图（产品路线图白板）"
+    },
+    {
+      "file": "industry/role-data.webp",
+      "title": "Woman working on laptop with charts and graphs",
+      "source": "Unsplash",
+      "sourceId": "photo-1763038311036-6d18805537e5",
+      "sourceUrl": "https://unsplash.com/photos/woman-working-on-laptop-with-charts-and-graphs-KNQUEQwTCY4",
+      "photographer": "Apex Virtual Education",
+      "license": "Unsplash License",
+      "note": "岗位发现页 · 数据分析岗位配图（笔记本电脑上的图表）"
+    },
+    {
+      "file": "industry/role-business.webp",
+      "title": "Person holding pencil near laptop computer",
+      "source": "Unsplash",
+      "sourceId": "photo-1454165804606-c3d57bc86b40",
+      "sourceUrl": "https://unsplash.com/photos/person-holding-pencil-near-laptop-computer-5fNmWej4tAA",
+      "photographer": "Scott Graham",
+      "license": "Unsplash License",
+      "note": "岗位发现页 · 商业分析岗位配图（数据图表讨论）"
+    },
+    {
+      "file": "industry/versions-banner.webp",
+      "title": "Rows of white archive boxes on wooden shelves",
+      "source": "Unsplash",
+      "sourceId": "photo-1762627105132-f6ed848a23bf",
+      "sourceUrl": "https://unsplash.com/photos/rows-of-white-archive-boxes-on-wooden-shelves-5utYi64hnJ0",
+      "photographer": "Luke Caunt",
+      "license": "Unsplash License",
+      "note": "简历管理页 · 页头横幅摄影（木架上的白色档案盒）"
     }
   ],
   "notes": [

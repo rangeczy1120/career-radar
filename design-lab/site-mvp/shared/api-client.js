@@ -11,31 +11,138 @@
   const APPS_KEY = 'moowork-applications-v1';
   const TODOS_KEY = 'moowork-todos-v1';
 
-  async function requestJson(url, options = {}) {
-    const res = await fetch(url, { cache: 'no-store', ...options });
-    let data = null;
-    try { data = await res.json(); } catch {}
-    if (!res.ok) {
-      const err = new Error(data?.error || `请求失败（HTTP ${res.status}）`);
-      err.status = res.status;
-      err.data = data;
-      throw err;
+  /* ---------- localStorage 账号作用域隔离（docs/frontend/localstorage-account-scoping.md）
+   * 已登录：scope = u<完整用户 ID>，绝不回退读旧无前缀键；
+   * 未登录（设备/游客）：scope = d，新键不存在时回退读旧键（保留设备历史数据）。
+   * 仅为本地数据隔离，不是服务端权限控制。 */
+  let currentScope = 'd';
+  let currentUserId = '';
+  let currentUserName = '';
+
+  function scopedKey(base, legacyKey) {
+    const scoped = `${base}-${currentScope}`;
+    if (currentScope === 'd') {
+      try {
+        if (localStorage.getItem(scoped) === null && localStorage.getItem(legacyKey) !== null) return legacyKey;
+      } catch {}
     }
-    return data;
+    return scoped;
   }
 
-  function postJson(url, body) {
+  function scopedGet(base, legacyKey) {
+    try { return localStorage.getItem(scopedKey(base, legacyKey)); } catch { return null; }
+  }
+  function scopedSet(base, legacyKey, value) {
+    try { localStorage.setItem(scopedKey(base, legacyKey), value); } catch {}
+  }
+  function scopedRemove(base, legacyKey) {
+    try {
+      localStorage.removeItem(scopedKey(base, legacyKey));
+      if (currentScope === 'd') localStorage.removeItem(legacyKey);
+    } catch {}
+  }
+
+  /* 页面初始化时等待该 Promise 后再读写 localStorage，避免以错误作用域加载数据。 */
+  const ready = (async () => {
+    try {
+      const session = await requestJson('/api/auth/session', {}, 8000);
+      if (session?.authenticated && session.user) {
+        // 优先使用完整用户 ID；当前后端 /api/auth/session 的 user 可能缺少 id（索引对象未存 userId，
+        // 待业务侧修复，见 PR 说明）。兜底使用唯一用户名作作用域标识，仍保证不跨账号串数据。
+        const ident = session.user.id || session.user.username;
+        if (ident) {
+          currentUserId = session.user.id || '';
+          currentUserName = session.user.username || '';
+          currentScope = 'u' + ident;
+        }
+      }
+    } catch {}
+    return currentScope;
+  })();
+
+  /* 请求超时（毫秒）。DeepSeek 相关接口实测耗时较长，单独放宽。 */
+  const TIMEOUTS = {
+    default: 15000,
+    discover: 60000, // POST /api/jobs/discover 实测 20-40s
+    rematch: 45000, // POST /api/jobs/rematch 实测 7-13s
+    draft: 45000, // POST /api/resume-builder/draft 实测 2-4s
+    organize: 40000, // POST /api/career-profile/organize-from-resume 实测 1-2s
+    export: 30000, // POST /api/resume-builder/export
+  };
+
+  function isTimeoutError(err) {
+    return err?.name === 'TimeoutError';
+  }
+
+  function isNetworkError(err) {
+    return err instanceof TypeError;
+  }
+
+  /* 统一转换为面向用户的中文错误；业务错误（含 status）原样透传以展示后端文案。 */
+  function toUserError(err) {
+    if (isTimeoutError(err)) {
+      const e = new Error('请求超时，请稍后重试。');
+      e.status = 0;
+      e.timeout = true;
+      return e;
+    }
+    if (isNetworkError(err)) {
+      const e = new Error('网络连接失败，请检查网络后重试。');
+      e.status = 0;
+      e.network = true;
+      return e;
+    }
+    return err;
+  }
+
+  async function requestOnce(url, options, timeout) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(new DOMException('请求超时', 'TimeoutError')), timeout);
+    try {
+      const res = await fetch(url, { cache: 'no-store', ...options, signal: ctrl.signal });
+      let data = null;
+      try { data = await res.json(); } catch {}
+      if (!res.ok) {
+        const err = new Error(data?.error || `请求失败（HTTP ${res.status}）`);
+        err.status = res.status;
+        err.data = data;
+        throw err;
+      }
+      return data;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  async function requestJson(url, options = {}, timeout = TIMEOUTS.default) {
+    try {
+      return await requestOnce(url, options, timeout);
+    } catch (err) {
+      // 仅超时与断网自动重试一次（间隔 1s）；业务错误（4xx/5xx）不重试，直接展示后端文案。
+      if (isTimeoutError(err) || isNetworkError(err)) {
+        await new Promise(resolve => setTimeout(resolve, 1000));
+        try {
+          return await requestOnce(url, options, timeout);
+        } catch (err2) {
+          throw toUserError(err2);
+        }
+      }
+      throw toUserError(err);
+    }
+  }
+
+  function postJson(url, body, timeout) {
     return requestJson(url, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(body),
-    });
+    }, timeout);
   }
 
   /* ---------- 岗位 API ---------- */
   const getJobs = () => requestJson('/api/jobs');
-  const discoverJobs = payload => postJson('/api/jobs/discover', payload || {});
-  const rematchJobs = () => postJson('/api/jobs/rematch', {});
+  const discoverJobs = payload => postJson('/api/jobs/discover', payload || {}, TIMEOUTS.discover);
+  const rematchJobs = () => postJson('/api/jobs/rematch', {}, TIMEOUTS.rematch);
   const removeJob = id => postJson('/api/jobs/remove', { id });
 
   /* ---------- 简历与素材 API ---------- */
@@ -53,6 +160,7 @@
   async function resetDevice() {
     await postJson('/api/reset-device', { confirm: true });
     for (const k of [SAVED_KEY, VERSIONS_KEY, APPS_KEY, TODOS_KEY]) {
+      try { localStorage.removeItem(`${k}-${currentScope}`); } catch {}
       try { localStorage.removeItem(k); } catch {}
     }
     return { ok: true };
@@ -60,7 +168,7 @@
 
   /* ---------- 经历事实库 API ---------- */
   const getCareerProfile = () => requestJson('/api/career-profile');
-  const postCareerProfile = (path, payload) => postJson('/api/career-profile' + path, payload);
+  const postCareerProfile = (path, payload, timeout) => postJson('/api/career-profile' + path, payload, timeout);
 
   async function ensureCareerProfile(includeDefaults = true) {
     let data = await getCareerProfile();
@@ -125,7 +233,7 @@
   /* ---------- AI 简历生成器 API ---------- */
   const getBuilder = () => requestJson('/api/resume-builder');
   const saveDeepSeekKey = key => postJson('/api/resume-builder/settings/deepseek', { key });
-  const draftResume = payload => postJson('/api/resume-builder/draft', payload);
+  const draftResume = payload => postJson('/api/resume-builder/draft', payload, TIMEOUTS.draft);
   async function uploadWordTemplate(file) {
     return requestJson('/api/resume-builder/upload?name=' + encodeURIComponent(file.name), {
       method: 'POST',
@@ -134,37 +242,78 @@
   }
 
   async function exportResume(payload) {
-    const res = await fetch('/api/resume-builder/export', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(payload),
-    });
-    if (!res.ok) {
-      let msg = '导出 Word 失败';
-      try { msg = (await res.json()).error || msg; } catch {}
-      throw new Error(msg);
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(new DOMException('导出超时', 'TimeoutError')), TIMEOUTS.export);
+    try {
+      const res = await fetch('/api/resume-builder/export', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(payload),
+        signal: ctrl.signal,
+      });
+      if (!res.ok) {
+        let msg = '导出 Word 失败';
+        try { msg = (await res.json()).error || msg; } catch {}
+        throw new Error(msg);
+      }
+      const blob = await res.blob();
+      const encoded = res.headers.get('content-disposition')?.match(/filename\*=UTF-8''([^;]+)/i)?.[1];
+      const filename = encoded ? decodeURIComponent(encoded) : '投递简历.docx';
+      return { blob, filename };
+    } catch (err) {
+      throw toUserError(err);
+    } finally {
+      clearTimeout(timer);
     }
-    const blob = await res.blob();
-    const encoded = res.headers.get('content-disposition')?.match(/filename\*=UTF-8''([^;]+)/i)?.[1];
-    const filename = encoded ? decodeURIComponent(encoded) : '投递简历.docx';
-    return { blob, filename };
   }
 
-  /* ---------- 岗位收藏（与原站共用 career-radar-saved） ---------- */
+  /* ---------- 简历版本 API（服务端不可变快照） ---------- */
+  const listResumeVersions = () => requestJson('/api/resume-versions');
+  const getResumeVersion = id => requestJson('/api/resume-versions/' + encodeURIComponent(id));
+  const saveResumeVersion = payload => postJson('/api/resume-versions', payload);
+  async function exportResumeVersion(versionId) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(new DOMException('导出超时', 'TimeoutError')), TIMEOUTS.export);
+    try {
+      const res = await fetch('/api/resume-versions/' + encodeURIComponent(versionId) + '/export', { signal: ctrl.signal });
+      if (!res.ok) {
+        let msg = '下载版本文件失败';
+        try { msg = (await res.json()).error || msg; } catch {}
+        throw new Error(msg);
+      }
+      const blob = await res.blob();
+      const encoded = res.headers.get('content-disposition')?.match(/filename\*=UTF-8''([^;]+)/i)?.[1];
+      const filename = encoded ? decodeURIComponent(encoded) : '简历版本.docx';
+      return { blob, filename, checksum: res.headers.get('x-checksum-sha256') || '' };
+    } catch (err) {
+      throw toUserError(err);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  /* ---------- 申请记录 API（事件驱动状态 + expectedRevision 乐观锁） ---------- */
+  const listApplications = () => requestJson('/api/applications');
+  const getApplication = id => requestJson('/api/applications/' + encodeURIComponent(id));
+  const createApplication = payload => postJson('/api/applications', payload);
+  const updateApplication = (id, payload) => postJson('/api/applications/' + encodeURIComponent(id), payload);
+  const appendApplicationEvent = (id, payload) => postJson('/api/applications/' + encodeURIComponent(id) + '/events', payload);
+
+  /* ---------- 岗位收藏（按账号作用域隔离） ---------- */
   function readSavedJobs() {
     try {
-      const arr = JSON.parse(localStorage.getItem(SAVED_KEY) || '[]');
+      const arr = JSON.parse(scopedGet(SAVED_KEY, SAVED_KEY) || '[]');
       return new Set(Array.isArray(arr) ? arr : []);
     } catch { return new Set(); }
   }
   function writeSavedJobs(set) {
-    try { localStorage.setItem(SAVED_KEY, JSON.stringify([...set])); } catch {}
+    scopedSet(SAVED_KEY, SAVED_KEY, JSON.stringify([...set]));
   }
 
-  /* ---------- 本机简历版本快照（浏览器持久化） ---------- */
+  /* ---------- 本机简历版本快照（按账号作用域隔离） ---------- */
   function readVersions() {
     try {
-      const arr = JSON.parse(localStorage.getItem(VERSIONS_KEY) || '[]');
+      const arr = JSON.parse(scopedGet(VERSIONS_KEY, VERSIONS_KEY) || '[]');
       return Array.isArray(arr) ? arr : [];
     } catch { return []; }
   }
@@ -173,24 +322,24 @@
     const idx = list.findIndex(v => v.id === version.id);
     if (idx >= 0) list[idx] = version;
     else list.unshift(version);
-    try { localStorage.setItem(VERSIONS_KEY, JSON.stringify(list.slice(0, 50))); } catch {}
+    scopedSet(VERSIONS_KEY, VERSIONS_KEY, JSON.stringify(list.slice(0, 50)));
     return list;
   }
   function deleteVersion(id) {
     const list = readVersions().filter(v => v.id !== id);
-    try { localStorage.setItem(VERSIONS_KEY, JSON.stringify(list)); } catch {}
+    scopedSet(VERSIONS_KEY, VERSIONS_KEY, JSON.stringify(list));
     return list;
   }
 
-  /* ---------- 本机申请记录（浏览器持久化） ---------- */
+  /* ---------- 本机申请记录（按账号作用域隔离；仅旧数据展示与兼容） ---------- */
   function readApplications() {
     try {
-      const arr = JSON.parse(localStorage.getItem(APPS_KEY) || '[]');
+      const arr = JSON.parse(scopedGet(APPS_KEY, APPS_KEY) || '[]');
       return Array.isArray(arr) ? arr : [];
     } catch { return []; }
   }
   function writeApplications(list) {
-    try { localStorage.setItem(APPS_KEY, JSON.stringify(list.slice(0, 200))); } catch {}
+    scopedSet(APPS_KEY, APPS_KEY, JSON.stringify(list.slice(0, 200)));
     return list;
   }
   function upsertApplication(app) {
@@ -205,12 +354,12 @@
   }
   function readTodos() {
     try {
-      const arr = JSON.parse(localStorage.getItem(TODOS_KEY) || '[]');
+      const arr = JSON.parse(scopedGet(TODOS_KEY, TODOS_KEY) || '[]');
       return Array.isArray(arr) ? arr : [];
     } catch { return []; }
   }
   function writeTodos(list) {
-    try { localStorage.setItem(TODOS_KEY, JSON.stringify(list)); } catch {}
+    scopedSet(TODOS_KEY, TODOS_KEY, JSON.stringify(list));
   }
 
   function todayIso() {
@@ -227,11 +376,17 @@
   }
 
   window.MooworkAPI = {
+    ready, // 页面初始化时 await 后再读写 localStorage（账号作用域解析完成）
+    getScope: () => currentScope,
+    getUserId: () => currentUserId,
+    getUserName: () => currentUserName,
     getJobs, discoverJobs, rematchJobs, removeJob,
     getResume, putResumeForm, deleteResumeFile, resetDevice,
     getCareerProfile, postCareerProfile, ensureCareerProfile,
     getProjectSources, getProjectSourceDetail, projectSourceDownloadUrl, uploadProjectSource,
     getBuilder, saveDeepSeekKey, draftResume, exportResume, uploadWordTemplate,
+    listResumeVersions, getResumeVersion, saveResumeVersion, exportResumeVersion,
+    listApplications, getApplication, createApplication, updateApplication, appendApplicationEvent,
     readSavedJobs, writeSavedJobs,
     readVersions, saveVersion, deleteVersion,
     readApplications, writeApplications, upsertApplication,
