@@ -244,6 +244,18 @@ async function versionDetail(bucket, resumePath, versionId) {
   });
 }
 
+async function deleteVersion(bucket, resumePath, versionId) {
+  const hash = hashPart(resumePath);
+  const index = await readIndex(bucket, indexKey(hash));
+  if (!index.versions.some(entry => entry.versionId === versionId)) throw new VersionsError('找不到该简历版本。', 404);
+  await bucket.delete(versionKey(hash, versionId));
+  const nextVersions = index.versions.filter(entry => entry.versionId !== versionId);
+  const nextRequests = index.recentRequestIds.filter(entry => entry.versionId !== versionId);
+  const updated = await writeIndex(bucket, indexKey(hash), nextVersions, nextRequests, index.etag);
+  if (!updated) throw new VersionsError('检测到并发操作，请重试。', 409);
+  return json({ versions: nextVersions, count: nextVersions.length, deleted: versionId });
+}
+
 async function exportVersion(bucket, resumePath, versionId) {
   const object = await bucket.get(versionKey(hashPart(resumePath), versionId));
   if (!object) throw new VersionsError('找不到该简历版本。', 404);
@@ -277,6 +289,10 @@ export async function resumeVersionsEndpoint(env, request, url, findJob) {
     const match = path.match(/^\/([a-f0-9-]{1,80})(?:\/export)?$/);
     if (!match) return json({ error: '找不到该操作。' }, 404);
     const versionId = match[1];
+    if (request.method === 'DELETE' && !path.endsWith('/export')) {
+      if (request.headers.get('origin') !== url.origin) throw new VersionsError('请求必须来自本站。', 403);
+      return await deleteVersion(env.BUCKET, resumePath, versionId);
+    }
     if (request.method !== 'GET') return json({ error: '操作不支持。' }, 405);
     if (path.endsWith('/export')) return await exportVersion(env.BUCKET, resumePath, versionId);
     return await versionDetail(env.BUCKET, resumePath, versionId);

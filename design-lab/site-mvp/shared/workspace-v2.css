@@ -28,6 +28,7 @@
   overflow-x:clip;
 }
 .v2 *{box-sizing:border-box}
+.v2 [hidden]{display:none!important}
 .v2 .shell{width:min(1280px,calc(100% - 48px))}
 .v2-main{padding:0 0 64px;position:relative}
 /* 纸张颗粒：延续首页的纸本质感，仅覆盖主内容区，不拦截交互 */

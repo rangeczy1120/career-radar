@@ -8,7 +8,7 @@
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="shared/site.css?v=20261210f">
 <link rel="stylesheet" href="shared/workspace.css?v=20261213f">
-<link rel="stylesheet" href="shared/workspace-v2.css?v=20261215j">
+<link rel="stylesheet" href="shared/workspace-v2.css?v=20261215k">
 <link rel="stylesheet" href="shared/layout-guard.css?v=20261210f">
 </head>
 <body class="v2 v2-versions" data-ws-page="versions" data-fluid="ink">
@@ -40,6 +40,7 @@
       <div class="v2-page-actions">
         <a class="v2-btn v2-btn--primary" href="resume.html">去 AI 简历生成新版本</a>
         <a class="v2-btn" href="/api/resume/file" data-download-pdf hidden>下载原上传简历</a>
+        <button class="v2-btn v2-btn--quiet" type="button" data-action="delete-resume-file" style="color:#8A4439" hidden>删除已上传简历</button>
         <button class="v2-btn v2-btn--quiet" type="button" data-action="reset-device" style="color:#8A4439">初始化网站</button>
       </div>
       <div class="ws-stats" aria-label="版本统计">
@@ -161,6 +162,7 @@
         <button class="btn sm secondary" type="button" data-vm-copy>复制版本</button>
         <button class="btn sm secondary" type="button" data-vm-export>导出 Word</button>
         <button class="btn sm ghost" type="button" data-vm-apply>用此版本记录投递</button>
+        <button class="btn sm ghost" type="button" data-vm-delete style="color:#8A4439" hidden>删除此版本</button>
       </div>
       <div class="ws-note" data-vm-note>快照绑定资料、事实、证据定位、模板与生成规则；事实库后续更新不会改动此版本，也不会改写已投递内容。</div>
       <div class="version-timeline">
@@ -292,9 +294,9 @@
     <nav aria-label="页脚导航"><a href="index.html">首页</a><a href="experience.html">经历库</a><a href="jobs.html">岗位探索</a><a href="resume.html">AI 简历</a><a href="applications.html">申请记录</a><a href="/">旧版工作台</a></nav>
   </div>
 </footer>
-<script src="shared/api-client.js?v=20261213a"></script>
+<script src="shared/api-client.js?v=20261214a"></script>
 <script src="shared/site.js?v=20261214a"></script>
-<script src="shared/workspace.js?v=20261214h"></script>
+<script src="shared/workspace.js?v=20261214i"></script>
 <script src="shared/fluid.js?v=20261213u"></script>
 </body>
 </html>

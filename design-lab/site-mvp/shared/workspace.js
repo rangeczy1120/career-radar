@@ -848,6 +848,8 @@
     const dockCount = $('[data-dock-count]');
     const runBtn = $('[data-compare-run]');
     const pdfBtn = $('[data-download-pdf]');
+    const delFileBtn = $('[data-action="delete-resume-file"]');
+    const deleteBtn = $('[data-vm-delete]');
 
     const meta = {
       tag: $('[data-exhibit-tag]'), title: $('[data-vm-title]'), sub: $('[data-vm-sub]'),
@@ -1034,6 +1036,7 @@
       if (meta.created) meta.created.textContent = v.createdAt;
       if (meta.used) meta.used.textContent = v.boundApp || '未绑定投递';
       if (meta.editLink) meta.editLink.href = v.isBackendBase ? 'resume.html' : `resume.html?version=${encodeURIComponent(v.id)}`;
+      if (deleteBtn) deleteBtn.hidden = Boolean(v.isBackendBase);
       if (scroll && stage) {
         const top = stage.getBoundingClientRect().top + window.scrollY - 84;
         window.scrollTo({ top, behavior: reduceMotion.matches ? 'auto' : 'smooth' });
@@ -1115,6 +1118,9 @@
         ...localSnaps,
       ];
       loadingVersions = false;
+      for (let i = picked.length - 1; i >= 0; i--) {
+        if (!allVersions.some(v => v.id === picked[i])) picked.splice(i, 1);
+      }
       syncStats();
       if (!allVersions.some(v => v.id === currentId)) currentId = allVersions[0]?.id || '';
       renderWall();
@@ -1238,6 +1244,38 @@
       }
     });
 
+    deleteBtn?.addEventListener('click', async () => {
+      const v = allVersions.find(item => item.id === currentId);
+      if (!v || v.isBackendBase) return;
+      if (!confirm(`确定删除简历版本「${v.title}」吗？删除后不可恢复。`)) return;
+      try {
+        if (v.isServerVersion) {
+          await api.deleteResumeVersion(v.id);
+          showToast('已删除该版本快照。');
+        } else {
+          api.deleteVersion(v.id);
+          showToast('已删除该本机版本快照。');
+        }
+        await reloadVersions();
+      } catch (err) {
+        showToast(err.message || '删除版本失败，请重试。');
+      }
+    });
+
+    delFileBtn?.addEventListener('click', async () => {
+      if (!backendResume?.file) return;
+      if (!confirm(`确定删除已上传的简历文件「${backendResume.file.name}」吗？\n\n将同时清空已提取的简历摘要；已保存的版本快照不受影响。`)) return;
+      try {
+        backendResume = await api.deleteResumeFile(backendResume.revision, true);
+        if (pdfBtn) pdfBtn.hidden = !backendResume.file;
+        if (delFileBtn) delFileBtn.hidden = !backendResume.file;
+        await reloadVersions();
+        showToast('已删除已上传的简历文件及摘要。');
+      } catch (err) {
+        showToast(err.message || '删除简历失败。');
+      }
+    });
+
     $('[data-vm-apply]')?.addEventListener('click', async () => {
       const v = allVersions.find(item => item.id === currentId);
       if (!v) return;
@@ -1319,6 +1357,7 @@
       try {
         backendResume = await api.getResume();
         if (pdfBtn) pdfBtn.hidden = !backendResume.file;
+        if (delFileBtn) delFileBtn.hidden = !backendResume.file;
       } catch {}
       reloadVersions();
     })();
