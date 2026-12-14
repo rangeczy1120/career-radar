@@ -8,7 +8,7 @@
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="shared/site.css?v=20261210f">
 <link rel="stylesheet" href="shared/workspace.css?v=20261213f">
-<link rel="stylesheet" href="shared/workspace-v2.css?v=20261215d">
+<link rel="stylesheet" href="shared/workspace-v2.css?v=20261215e">
 <link rel="stylesheet" href="shared/layout-guard.css?v=20261210f">
 </head>
 <body class="v2 v2-resume" data-ws-page="resume" data-fluid="ink">
@@ -50,12 +50,9 @@
         <div class="rail-head">01 · 目标岗位 <span class="step">Position</span></div>
         <div class="rail-body">
           <select class="select" aria-label="目标岗位" style="width:100%" data-job-select><option>正在加载真实岗位…</option></select>
-          <div class="job-pick">
-            <span class="company-mark" data-tone="ink" data-job-mark>岗</span>
-            <div class="job-pick-main">
-              <strong data-job-company>读取中…</strong>
-              <span class="mono" data-job-sub>—</span>
-            </div>
+          <div class="job-meta">
+            <strong data-job-company>读取中…</strong>
+            <span class="mono" data-job-sub>—</span>
           </div>
           <p class="hint" data-job-hint>选择目标岗位后，勾选下方经历素材并点击「DeepSeek 生成简历」。</p>
           <div class="rail-links"><button class="v2-textbtn" type="button" data-action="save-selection">保存素材组合</button></div>
@@ -68,29 +65,6 @@
           <p class="hint">正在加载真实经历素材…</p>
         </div>
         <div class="studio-progress"><span>Selected</span><span class="bar"><i data-progress-bar style="width:0%"></i></span><span data-progress-text>0%</span></div>
-      </section>
-
-      <section class="rail-card">
-        <div class="rail-head">03 · 简历文件与设置 <span class="step">Source</span></div>
-        <div class="rail-body">
-          <input type="file" accept=".pdf,.docx" data-pdf-upload hidden>
-          <div class="rail-line">
-            <span class="hint" data-pdf-status>检测个人简历…</span>
-            <div class="rail-links">
-              <button class="v2-textbtn" type="button" data-action="upload-pdf">上传 PDF/Word</button>
-              <button class="v2-textbtn is-danger" type="button" data-action="delete-resume-file" hidden>删除简历</button>
-            </div>
-          </div>
-          <div class="ds-row">
-            <span class="ds-label">DeepSeek</span>
-            <span class="chip" data-deepseek-badge>检测中</span>
-            <button class="v2-textbtn" type="button" data-action="toggle-key-form">设置 Key</button>
-          </div>
-          <div class="ds-form" data-deepseek-form hidden>
-            <input type="password" class="select" placeholder="sk-...（输入个人 DeepSeek Key）" data-deepseek-input>
-            <button class="mini-btn primary" type="button" data-action="save-key">验证保存</button>
-          </div>
-        </div>
       </section>
     </aside>
 
