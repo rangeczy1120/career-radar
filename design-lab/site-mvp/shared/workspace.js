@@ -870,6 +870,10 @@
     const wallBatchDelete = $('[data-wall-batch-delete]');
     const wallSelected = $('[data-wall-selected]');
     const wallSortSelect = $('[data-wall-sort]');
+    const exhibitEl = $('.exhibit');
+    const wallHeadEl = $('.version-wall-head');
+    const versionsBarEl = $('.versions-bar');
+    const versionsEmptyEl = $('[data-versions-empty]');
 
     const meta = {
       tag: $('[data-exhibit-tag]'), title: $('[data-vm-title]'), sub: $('[data-vm-sub]'),
@@ -990,22 +994,32 @@
       return {
         id: 'backend-current',
         isBackendBase: true,
-        title: res.file ? `当前已上传 PDF · ${res.file.name}` : '当前后台基础档案',
-        target: '通用基础简历（来自 /api/resume）',
-        templateName: res.file ? `PDF 原件 (${Math.round(res.file.size / 1024)} KB)` : '后台结构化素材',
-        name: basics.name || '未提取姓名',
+        title: res.file ? `已上传简历 · ${res.file.name}` : '当前基础简历',
+        target: '通用基础简历',
+        templateName: res.file ? `PDF 原件 (${Math.round(res.file.size / 1024)} KB)` : '基础信息汇总',
+        name: basics.name || '未填写姓名',
         contact: basics.contact || '',
         sections,
-        factsLabel: `${res.materials?.length || 0} 条后台素材`,
+        factsLabel: `经历素材 ${res.materials?.length || 0} 条`,
         status: 'generated',
-        statusText: res.file ? '已上传 PDF' : '基础档案',
+        statusText: res.file ? '已上传 PDF' : '基础简历',
         statusCls: 'ok',
         createdAt: res.file?.updated ? res.file.updated.slice(0, 16).replace('T', ' ') : (res.summaryUpdated?.slice(0, 16).replace('T', ' ') || '实时读取'),
-        boundApp: '基础底稿',
+        boundApp: '基础简历',
         note: res.file
-          ? '这是你上传到后端的真实 PDF 简历及解析出的结构化素材。点击上方「下载已上传 PDF」可下载原件，或在「AI 简历」中针对具体岗位生成定制版本。'
-          : '当前显示你在后端保存的真实基础资料。可在「AI 简历」中上传 PDF 或生成岗位定制版并保存快照。',
+          ? '这是你上传的简历文件及解析出的内容；可在「AI 简历」里针对具体岗位生成并保存版本快照。'
+          : '当前基础简历由经历库与简历基本信息实时汇总；在「AI 简历」里选岗位生成并保存后，会在这里留下不可变的版本快照。',
       };
+    }
+
+    function hasBaseContent(res) {
+      if (!res) return false;
+      if (res.file) return true;
+      const basics = res.basics || {};
+      if (String(basics.name || '').trim() || String(basics.contact || '').trim()) return true;
+      if ((basics.education || []).length || (basics.campus || []).length || (basics.skills || []).length) return true;
+      if (String(res.summary || '').trim()) return true;
+      return (res.materials || []).length > 0;
     }
 
     function syncStats() {
@@ -1043,15 +1057,15 @@
       }
       stageDoc.innerHTML = renderDocPageHtml({
         name: v.name, contact: v.contact, target: v.target, sections: v.sections,
-        note: v.isBackendBase ? '来自真实后台 /api/resume' : `版本快照 · 保存于 ${v.createdAt}`,
+        note: v.isBackendBase ? '基础简历 · 实时汇总自经历库与简历信息' : `版本快照 · 保存于 ${v.createdAt}`,
       });
       $$('.v-card', wall).forEach(card => {
         if (card.dataset.version === id) card.setAttribute('aria-current', 'true');
         else card.removeAttribute('aria-current');
       });
       if (meta.tag) meta.tag.textContent = v.isBackendBase
-        ? 'Backend · 实时底稿'
-        : (v.isServerVersion ? 'Server · 冻结快照' : 'Local · 本机快照');
+        ? '基础简历 · 实时汇总'
+        : (v.isServerVersion ? '版本快照 · 服务端' : '版本快照 · 本机');
       if (meta.title) meta.title.textContent = v.title;
       if (meta.sub) meta.sub.textContent = `${v.target} · ${v.createdAt}`;
       if (meta.status) { meta.status.textContent = v.statusText; meta.status.className = 'chip ' + v.statusCls; }
@@ -1103,7 +1117,7 @@
         .flatMap(group => group.items);
     }
     const deleteConfirmText = v => v.isBackendBase
-      ? '确定删除当前后台底稿吗？将删除已上传的简历文件与提取的摘要/基础信息，已保存的版本快照不受影响。'
+      ? '确定删除当前基础简历吗？将删除已上传的简历文件与提取的摘要/基础信息，已保存的版本快照不受影响。'
       : `确定删除简历版本「${v.title}」吗？删除后不可恢复。`;
     async function removeVersion(v) {
       if (v.isBackendBase) {
@@ -1169,7 +1183,7 @@
             <div class="v-body">
               <div class="v-foot" style="justify-content:flex-start">
                 <span class="chip ${esc(v.statusCls)}">${esc(v.statusText)}</span>
-                <span class="chip">${v.isBackendBase ? '后台底稿' : v.isLocalVersion ? '本机' : esc(v.boundApp || '未绑定')}</span>
+                <span class="chip">${v.isBackendBase ? '基础简历' : v.isLocalVersion ? '本机' : esc(v.boundApp || '未绑定')}</span>
               </div>
               <h3>${esc(v.title)}</h3>
               <p>${esc(v.target)} · ${esc(v.createdAt)}</p>
@@ -1198,8 +1212,9 @@
       }
       // 本机旧数据（未登录时期的浏览器快照）继续只读展示，标注「本机」，不静默删除。
       const localSnaps = api.readVersions().map(v => ({ ...v, isLocalVersion: true }));
+      const baseCard = backendResume && hasBaseContent(backendResume) ? buildBackendCurrentCard(backendResume) : null;
       allVersions = [
-        ...(backendResume ? [buildBackendCurrentCard(backendResume)] : []),
+        ...(baseCard ? [baseCard] : []),
         ...serverVersions,
         ...localSnaps,
       ];
@@ -1211,8 +1226,14 @@
         if (!allVersions.some(v => v.id === id)) checkedVersions.delete(id);
       }
       syncStats();
+      const isEmpty = allVersions.length === 0;
       if (!allVersions.some(v => v.id === currentId)) currentId = allVersions[0]?.id || '';
+      if (exhibitEl) exhibitEl.hidden = isEmpty;
+      if (wallHeadEl) wallHeadEl.hidden = isEmpty;
+      if (versionsBarEl) versionsBarEl.hidden = isEmpty;
+      if (versionsEmptyEl) versionsEmptyEl.hidden = !isEmpty;
       renderWall();
+      wall.hidden = isEmpty;
       if (currentId) openVersion(currentId);
       if (loadError) showToast('服务端版本加载失败：' + loadError);
     }
@@ -1376,7 +1397,7 @@
       const v = allVersions.find(item => item.id === currentId);
       if (!v) return;
       if (v.isBackendBase) {
-        showToast('基础底稿不能直接记录投递，请先生成并保存一个岗位定制版本。');
+        showToast('基础简历不能直接记录投递，请先生成并保存一个岗位定制版本。');
         return;
       }
       try {
