@@ -407,7 +407,7 @@
             <strong>${hasAny ? '没有匹配的经历' : '经历库暂时为空'}</strong>
             <p>${hasAny ? '换一个关键词或类型，或者清除筛选。' : '经历库是你的「事实地基」：之后生成的每一份简历，都从这里引用内容。'}</p>
             ${hasAny ? '' : `<ol class="v2-guide">
-              <li><span class="n">STEP 01</span><div><b>从简历导入</b><span>上传 PDF/DOCX，自动读取姓名、教育与项目经历（也可「新建经历」手动录入）</span></div></li>
+              <li><span class="n">STEP 01</span><div><b>从简历导入</b><span>上传 PDF/DOCX，自动读取姓名、教育、实习与项目经历（也可「新建经历」手动录入）</span></div></li>
               <li><span class="n">STEP 02</span><div><b>核对事实</b><span>打开经历逐条核对，点「本人确认」；有原件可「上传项目原件」作为证据</span></div></li>
               <li><span class="n">STEP 03</span><div><b>用于求职</b><span>确认后的事实才会用于岗位匹配与 AI 简历生成</span></div></li>
             </ol>`}
@@ -882,8 +882,8 @@
         renderDetail();
         const count = Array.isArray(snapshot.projects) ? snapshot.projects.length : 0;
         showToast(count
-          ? `已从简历导入 ${count} 个项目 / 比赛经历，事实以「待确认」入库，请在左侧核对后点「本人确认」。`
-          : '简历已上传并同步基础资料；未在简历中识别到项目条目，可点击「新建经历」补充。');
+          ? `已从简历导入 ${count} 段经历，事实以「待确认」入库，请在左侧核对后点「本人确认」。`
+          : '简历已上传并同步基础资料；未在简历中识别到经历条目，可点击「新建经历」补充。');
       } catch (err) {
         showToast(err.message || '简历导入失败，请重试。');
       } finally {

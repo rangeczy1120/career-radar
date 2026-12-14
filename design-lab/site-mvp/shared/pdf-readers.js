@@ -33,7 +33,7 @@ var ProjectMaterials = (() => {
   ));
   var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
 
-  // project-material-readers.mjs
+  // ../../../../Desktop/career-radar/project-material-readers.mjs
   var project_material_readers_exports = {};
   __export(project_material_readers_exports, {
     exportProject: () => exportProject,
@@ -42,7 +42,7 @@ var ProjectMaterials = (() => {
     readResumeSnapshot: () => readResumeSnapshot
   });
 
-  // node_modules/fflate/esm/browser.js
+  // ../../../../Desktop/career-radar/node_modules/fflate/esm/browser.js
   var u8 = Uint8Array;
   var u16 = Uint16Array;
   var i32 = Int32Array;
@@ -1019,13 +1019,14 @@ var ProjectMaterials = (() => {
     return files;
   }
 
-  // resume-pdf-sync.mjs
+  // ../../../../Desktop/career-radar/resume-pdf-sync.mjs
   var educationHeading = /^(?:教育(?:背景|经历|与课程|情况)?|学业背景|education(?:albackground)?)[：:]?$/i;
   var projectHeading = /^(?:(?:项目|科研项目|课程项目|技术项目)(?:经历|经验)?|项目(?:与|及|和|[／/])?(?:竞赛|比赛|实习|实践|校园|科研)(?:经历|经验)?|(?:研究|实践|科研)(?:与|及|和|[／/])(?:实习|实践|研究|科研)(?:经历|经验)|(?:研究|实践|实训)(?:经历|经验)|科研经历|projects?|projectexperience|researchprojects)[：:]?$/i;
   var competitionHeading = /^(?:(?:比赛|竞赛|参赛)(?:经历|经验)?|competitions?|competitionexperience)[：:]?$/i;
+  var internshipHeading = /^(?:(?:实习|工作|社会实践)(?:经历|经验)?|internships?|internship(?:experience)?|workexperience)[：:]?$/i;
   var campusHeading = /^(?:(?:校园|组织|社团|学工|学生工作|志愿服务)(?:经历|活动|经验)?|学工[／/与及]校园活动|课外活动|activities)[：:]?$/i;
   var skillsHeading = /^(?:(?:专业|技术|个人)?技[能巧](?:(?:与|及|和|[、／/])?证书)?|资格证书|skills|certifications)[：:]?$/i;
-  var otherHeading = /^(?:(?:比赛|竞赛|实习|工作|校园|组织|社会实践|志愿服务|活动|培训)(?:经历|经验)?|(?:专业|技术|个人)?技能(?:与证书|及证书|证书)?|其他(?:信息)?|资格证书|个人(?:简介|总结)|所获荣誉|获奖情况|(?:work|professional|internship)experience|activities|skills|awards|certifications)[：:]?$/i;
+  var otherHeading = /^(?:(?:比赛|竞赛|实习|工作|校园|组织|社会实践|志愿服务|活动|培训|游戏|兴趣|爱好|特长)(?:经历|经验|爱好)?|(?:专业|技术|个人)?技能(?:与证书|及证书|证书)?|其他(?:信息)?|资格证书|个人(?:简介|总结|兴趣|爱好)|所获荣誉|获奖情况|(?:work|professional|internship)experience|activities|skills|awards|certifications)[：:]?$/i;
   var month = "20\\d{2}\\s*[.\u5E74/\\-]\\s*(?:1[0-2]|0?[1-9])(?:\u6708)?";
   var datePrefix = new RegExp("^(" + month + "(?:\\s*(?:[-\u2014\u2013~\uFF5E]|\u81F3)\\s*(?:" + month + "|\u81F3\u4ECA|\u4ECA|Present))?)\\s*", "i");
   var dateEnd = new RegExp("(?:\\s+|[\uFF08(])(" + month + "(?:\\s*(?:[-\u2014\u2013~\uFF5E]|\u81F3)\\s*(?:" + month + "|\u81F3\u4ECA|\u4ECA|Present))?)[\uFF09)]?$", "i");
@@ -1034,8 +1035,10 @@ var ProjectMaterials = (() => {
   var bullet = /^(?:[•●▪▸◆·]|[-–—*]\s)/;
   var emailPattern = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/ig;
   var mobilePattern = /(?<!\d)(?:(?:\+?86)[\s-]*)?1[3-9](?:[\s-]*\d){9}(?!\d)/g;
+  var halfToFull = { ",": "\uFF0C", ";": "\uFF1B", ":": "\uFF1A", "?": "\uFF1F", "!": "\uFF01" };
   function cleanPdfLine(raw) {
     let line = String(raw || "").normalize("NFKC").replace(/[\u200B-\u200D\uFEFF\u00AD]/gu, "").replace(/\u00A0/g, " ").trim().replace(/\s+/g, " ");
+    line = line.replace(/([《「『【（(])\s+/g, "$1").replace(/\s+([》」』】）)])/g, "$1").replace(/\s+([，。、；：？！])/g, "$1").replace(/([，。、；：？！])\s+/g, "$1").replace(/([㐀-鿿])\s*([,;:?!])\s*/g, (match, prev, punct) => prev + (halfToFull[punct] || punct)).replace(/([0-9])\s*([,;:?!])\s*(?=[㐀-鿿])/g, (match, prev, punct) => prev + (halfToFull[punct] || punct)).replace(/([，。、；：？！])\s+(?=[A-Za-z0-9])/g, "$1").replace(/([A-Za-z0-9%)\]])\s*([,;])\s*(?=[㐀-鿿])/g, (match, prev, punct) => prev + (halfToFull[punct] || punct)).replace(/([A-Za-z])\s+-\s+(\d)/g, "$1-$2");
     if (puaBullet.test(line)) line = "\u2022 " + line.replace(puaBullet, "").trim();
     return line.replace(strayPua, "").replace(/\s+/g, " ").trim();
   }
@@ -1044,6 +1047,7 @@ var ProjectMaterials = (() => {
     if (educationHeading.test(label)) return "education";
     if (projectHeading.test(label)) return "projects";
     if (competitionHeading.test(label)) return "competitions";
+    if (internshipHeading.test(label)) return "internships";
     if (campusHeading.test(label)) return "campus";
     if (skillsHeading.test(label)) return "skills";
     if (otherHeading.test(label)) return "other";
@@ -1054,6 +1058,19 @@ var ProjectMaterials = (() => {
     if (leading) return { period: leading[1], title: line.slice(leading[0].length).trim() };
     const trailing = line.match(dateEnd);
     return trailing ? { period: trailing[1], title: line.slice(0, trailing.index).trim() } : null;
+  }
+  var closedSentence = /[。！？!?…]\s*[」』"'）)]?$/;
+  var cjkChar = /[\u3400-\u9FFF\uF900-\uFAFF]/;
+  function joinWrapped(prev, next) {
+    const last = prev.slice(-1);
+    const first = next.slice(0, 1);
+    const needsSpace = !cjkChar.test(last) && /[A-Za-z0-9%)\]]/.test(last) || !cjkChar.test(first) && /[A-Za-z0-9(\[]/.test(first);
+    return needsSpace ? prev + " " + next : prev + next;
+  }
+  function pushNote(group, line) {
+    const last = group.notes[group.notes.length - 1];
+    if (last !== void 0 && !closedSentence.test(last)) group.notes[group.notes.length - 1] = joinWrapped(last, line);
+    else group.notes.push(line);
   }
   function groupedProjects(lines) {
     const groups = [];
@@ -1100,7 +1117,7 @@ var ProjectMaterials = (() => {
         continue;
       }
       if (!current && pendingTitle) pushGroup(pendingTitle);
-      if (current) current.notes.push(line);
+      if (current) pushNote(current, line);
       else pendingTitle = line;
     }
     if (!current && pendingTitle) pushGroup(pendingTitle);
@@ -1121,15 +1138,19 @@ var ProjectMaterials = (() => {
         entries.push({
           school: school[1],
           period: item?.period || date,
-          details: text.slice(school[0].length).replace(/^[，,、｜|]\s*/, "").slice(0, 220)
+          details: text.slice(school[0].length).replace(/^[，,、｜|]\s*/, "").slice(0, 220),
+          firstDetail: true
         });
         date = "";
       } else if (entries.length && entries.at(-1).details.length + text.length < 220) {
         const entry = entries.at(-1);
-        entry.details = [entry.details, text].filter(Boolean).join(" \xB7 ");
+        if (!entry.details) entry.details = text;
+        else if (!entry.firstDetail && !closedSentence.test(entry.details) && !/^[^:：]{1,10}[:：]/.test(text)) entry.details = joinWrapped(entry.details, text);
+        else entry.details += " \xB7 " + text;
+        entry.firstDetail = false;
       }
     }
-    return entries.slice(0, 5);
+    return entries.slice(0, 5).map(({ firstDetail, ...entry }) => entry);
   }
   function groupedBullets(lines) {
     const entries = [];
@@ -1139,7 +1160,7 @@ var ProjectMaterials = (() => {
         bulleted = true;
         entries.push(line.replace(bullet, "").trim());
       } else if (bulleted && entries.length) {
-        entries[entries.length - 1] += " " + line;
+        entries[entries.length - 1] = joinWrapped(entries[entries.length - 1], line);
       } else {
         entries.push(line);
       }
@@ -1148,7 +1169,7 @@ var ProjectMaterials = (() => {
   }
   function parseResumeText(text) {
     const lines = String(text || "").split(/\r?\n/).map(cleanPdfLine).filter(Boolean);
-    const blocks = { header: [], education: [], projects: [], competitions: [], campus: [], skills: [], other: [] };
+    const blocks = { header: [], education: [], projects: [], competitions: [], internships: [], campus: [], skills: [], other: [] };
     let current = "header";
     for (const line of lines) {
       const heading2 = sectionType(line);
@@ -1157,7 +1178,7 @@ var ProjectMaterials = (() => {
     }
     const heading = blocks.header.slice(0, 12);
     const identity = heading.find((line) => /^姓名\s*[：:]/.test(line))?.match(/^姓名\s*[：:]\s*([^\s|｜]+)/)?.[1] || heading.slice(0, 3).find((line) => !/^(?:个人简历|求职简历|简历|curriculum vitae)$/i.test(line) && (/^[\p{Script=Han}·\s]{2,6}$/u.test(line) || /^\p{Script=Han}{2,4}\s*[A-Za-z·.\s]{2,40}$/u.test(line) || /^[A-Za-z][A-Za-z.'-]+(?:\s+[A-Za-z][A-Za-z.'-]+){1,4}$/.test(line))) || "";
-    const name = identity.match(/^(\p{Script=Han}{2,4})/u)?.[1] || (/^\p{Script=Han}(?:\s*\p{Script=Han})+$/u.test(identity) ? identity.replace(/\s+/g, "") : identity);
+    const name = identity.match(/^(\p{Script=Han}{2,6})(?=$|[^\p{Script=Han}])/u)?.[1] || (/^\p{Script=Han}(?:\s*\p{Script=Han})+$/u.test(identity) ? identity.replace(/\s+/g, "") : identity);
     const header = heading.join("\n");
     const phones = (header.match(mobilePattern) || []).map((phone) => phone.replace(/[\s-]/g, ""));
     const mail = header.match(emailPattern) || [];
@@ -1174,12 +1195,13 @@ var ProjectMaterials = (() => {
       },
       projects: [
         ...groupedProjects(blocks.projects).map((item) => competitionHint.test(item.title) ? { ...item, type: "competition" } : item),
+        ...groupedProjects(blocks.internships).map((item) => ({ ...item, type: "internship" })),
         ...groupedProjects(blocks.competitions).map((item) => ({ ...item, type: "competition" }))
       ]
     };
   }
 
-  // github-project-source.mjs
+  // ../../../../Desktop/career-radar/github-project-source.mjs
   var origin = "https://api.github.com";
   var encoder = new TextEncoder();
   function error(message, status) {
@@ -1252,7 +1274,7 @@ var ProjectMaterials = (() => {
     return { repository: "https://github.com/" + repo, path: file.path, sha, text };
   }
 
-  // project-material-readers.mjs
+  // ../../../../Desktop/career-radar/project-material-readers.mjs
   var maxPart = 7500;
   var maxFile = 8 * 1024 * 1024;
   var maxDecoded = 24 * 1024 * 1024;

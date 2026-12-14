@@ -102,7 +102,7 @@ export function syncUploadedResume(record, snapshot, fileUpdated, revision, forc
   let linked = 0;
   for (const item of snapshot.projects.slice(0, 48)) {
     const title = text(item?.title, 120);
-    const type = item?.type === 'competition' ? 'competition' : 'project';
+    const type = item?.type === 'competition' ? 'competition' : item?.type === 'internship' ? 'internship' : 'project';
     const normalized = nameKey(title);
     const key = type === 'competition' ? 'competition:' + normalized : normalized;
     if (normalized.length < 2 || received.has(key)) continue;

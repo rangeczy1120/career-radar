@@ -296,7 +296,7 @@ assert.equal(importedResume.basics.name, '示例候选人');
 assert.equal(importedResume.basics.contact, 'demo@example.invalid');
 assert.equal(importedResume.basics.education[0].school, '示例大学');
 assert.deepEqual(importedResume.basics.campus, ['参与组织学生交流会。']);
-assert.deepEqual(importedResume.basics.skills, ['示例数据工具 及图表整理。', '示例资格证书。']);
+assert.deepEqual(importedResume.basics.skills, ['示例数据工具及图表整理。', '示例资格证书。']);
 const prior = await result(await send('/api/resume'));
 assert.equal((await legacyResponse({ action: 'sync-resume', fileUpdated: 'stale', snapshot: JSON.stringify(importedResume) })).status, 409);
 const snapshotFields = { action: 'sync-resume', fileUpdated: prior.file.updated, snapshot: JSON.stringify(importedResume) };
