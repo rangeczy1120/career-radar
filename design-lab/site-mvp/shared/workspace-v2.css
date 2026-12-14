@@ -624,12 +624,59 @@
 .v2 .assist-evidence .chip{font-size:10px;padding:2px 7px}
 
 /* 右栏 · 版式与导出 */
-.v2 .template-pills{display:grid;grid-template-columns:1fr 1fr;gap:0;border:1px solid var(--v2-line-strong);border-radius:4px;overflow:hidden}
-.v2 .template-pill{min-height:48px;padding:8px 10px 9px;border:0;border-radius:0;background:transparent;text-align:left;color:var(--v2-muted);font-size:12px;line-height:1.35;cursor:pointer}
-.v2 .template-pill + .template-pill{border-left:1px solid var(--v2-line)}
-.v2 .template-pill b{display:block;margin-bottom:1px;font-size:13.5px;font-weight:600;color:var(--v2-ink)}
-.v2 .template-pill:hover{background:rgb(255 255 255 / 55%)}
-.v2 .template-pill[aria-pressed="true"]{background:var(--v2-wash);box-shadow:inset 0 -2px 0 var(--moss)}
+/* 中央纸张实时预览：随「简历模板」下拉切换对应的版式与配色 */
+.v2-resume .paper[data-paper-template="modern-minimal"]{font-family:"Aptos","Calibri","Microsoft YaHei","PingFang SC",sans-serif;color:#1F3029}
+.v2-resume .paper[data-paper-template="modern-minimal"] .paper-name{display:block;text-align:left;border-bottom:1px solid #B7C99C;padding-bottom:9px;margin-bottom:10px}
+.v2-resume .paper[data-paper-template="modern-minimal"] .paper-name h2{font-family:inherit;font-size:22px;font-weight:700;letter-spacing:.01em;color:#1F3029;margin:0 0 3px}
+.v2-resume .paper[data-paper-template="modern-minimal"] .paper-contact{text-align:left;font-size:10px;color:#5D6B60}
+.v2-resume .paper[data-paper-template="modern-minimal"] .paper-role{text-align:left;font-size:10px;color:#5D6B60;margin:0 0 10px}
+.v2-resume .paper[data-paper-template="modern-minimal"] h3{font-family:inherit;font-size:11px;font-weight:700;letter-spacing:.08em;color:#3F5834;border-bottom:1px solid #B7C99C;padding-bottom:3px;margin:15px 0 6px}
+.v2-resume .paper[data-paper-template="modern-minimal"] .work-head{font-size:10.5px;color:#1F3029}
+.v2-resume .paper[data-paper-template="modern-minimal"] .work-head b{color:#1F3029}
+.v2-resume .paper[data-paper-template="modern-minimal"] .work-head .wh-mid{color:#5D6B60;font-weight:400}
+.v2-resume .paper[data-paper-template="modern-minimal"] .work-head .wh-right{color:#8B978D;font-weight:400}
+.v2-resume .paper[data-paper-template="modern-minimal"] li{color:#2F3A33}
+.v2-resume .paper[data-paper-template="modern-minimal"] li strong{color:#1F3029}
+
+.v2-resume .paper[data-paper-template="moss-business"]{font-family:"Calibri","Microsoft YaHei","PingFang SC",sans-serif;color:#1F3029}
+.v2-resume .paper[data-paper-template="moss-business"] .paper-name{display:block;text-align:center;border-bottom:0;padding-bottom:0;margin-bottom:8px}
+.v2-resume .paper[data-paper-template="moss-business"] .paper-name h2{font-family:inherit;font-size:22px;font-weight:700;letter-spacing:.06em;color:#14352A;margin:0 0 3px}
+.v2-resume .paper[data-paper-template="moss-business"] .paper-contact{text-align:center;font-size:10px;color:#506B42}
+.v2-resume .paper[data-paper-template="moss-business"] .paper-role{text-align:center;font-size:10.5px;color:#506B42;margin:2px 0 10px}
+.v2-resume .paper[data-paper-template="moss-business"] h3{font-family:inherit;font-size:12px;font-weight:700;letter-spacing:.04em;color:#14352A;border-bottom:2px solid #14352A;padding-bottom:3px;margin:15px 0 7px}
+.v2-resume .paper[data-paper-template="moss-business"] .work-head{font-size:10.5px;color:#1F3029}
+.v2-resume .paper[data-paper-template="moss-business"] .work-head b{color:#14352A}
+.v2-resume .paper[data-paper-template="moss-business"] .work-head .wh-mid{color:#14352A;font-weight:400}
+.v2-resume .paper[data-paper-template="moss-business"] .work-head .wh-right{color:#506B42;font-weight:400}
+.v2-resume .paper[data-paper-template="moss-business"] li{color:#2F3A33}
+.v2-resume .paper[data-paper-template="moss-business"] li strong{color:#14352A}
+
+.v2-resume .paper[data-paper-template="academic-serif"]{font-family:"Times New Roman","SimSun","Songti SC",serif;color:#111111}
+.v2-resume .paper[data-paper-template="academic-serif"] .paper-name{display:block;text-align:center;border-bottom:0;padding-bottom:0;margin-bottom:8px}
+.v2-resume .paper[data-paper-template="academic-serif"] .paper-name h2{font-family:inherit;font-size:21px;font-weight:700;letter-spacing:.04em;color:#111111;margin:0 0 3px}
+.v2-resume .paper[data-paper-template="academic-serif"] .paper-contact{text-align:center;font-size:10px;color:#444444}
+.v2-resume .paper[data-paper-template="academic-serif"] .paper-role{text-align:center;font-size:10.5px;color:#444444;margin:2px 0 10px}
+.v2-resume .paper[data-paper-template="academic-serif"] h3{font-family:inherit;font-size:12.5px;font-weight:700;letter-spacing:.03em;color:#111111;border-bottom:1px solid #222222;padding-bottom:3px;margin:15px 0 7px}
+.v2-resume .paper[data-paper-template="academic-serif"] .work-head{font-size:10.5px;color:#111111}
+.v2-resume .paper[data-paper-template="academic-serif"] .work-head b{color:#111111}
+.v2-resume .paper[data-paper-template="academic-serif"] .work-head .wh-mid{color:#333333;font-weight:400}
+.v2-resume .paper[data-paper-template="academic-serif"] .work-head .wh-right{color:#333333;font-weight:400}
+.v2-resume .paper[data-paper-template="academic-serif"] li{color:#1F1F1F}
+.v2-resume .paper[data-paper-template="academic-serif"] li strong{color:#111111}
+
+.v2-resume .paper[data-paper-template="standard"]{font-family:"Aptos","Calibri","Microsoft YaHei","PingFang SC",sans-serif;color:#1A2E42}
+.v2-resume .paper[data-paper-template="standard"] .paper-name{display:block;text-align:left;border-bottom:0;padding-bottom:0;margin-bottom:6px}
+.v2-resume .paper[data-paper-template="standard"] .paper-name h2{font-family:inherit;font-size:22px;font-weight:700;letter-spacing:.01em;color:#203B5D;margin:0 0 2px}
+.v2-resume .paper[data-paper-template="standard"] .paper-contact{text-align:left;font-size:10px;color:#4C6077}
+.v2-resume .paper[data-paper-template="standard"] .paper-role{text-align:left;font-size:10.5px;font-weight:600;color:#203B5D;margin:4px 0 12px}
+.v2-resume .paper[data-paper-template="standard"] h3{font-family:inherit;font-size:11.5px;font-weight:700;letter-spacing:.04em;color:#203B5D;border-bottom:1px solid rgb(32 59 93 / 22%);padding-bottom:3px;margin:15px 0 6px}
+.v2-resume .paper[data-paper-template="standard"] .work-head{font-size:10.5px;color:#1A2E42}
+.v2-resume .paper[data-paper-template="standard"] .work-head b{color:#203B5D}
+.v2-resume .paper[data-paper-template="standard"] .work-head .wh-mid{color:#4C6077;font-weight:400}
+.v2-resume .paper[data-paper-template="standard"] .work-head .wh-right{color:#4C6077;font-weight:400}
+.v2-resume .paper[data-paper-template="standard"] li{color:#1A2E42}
+.v2-resume .paper[data-paper-template="standard"] li strong{color:#203B5D}
+
 .v2-resume .check-line{display:flex;align-items:flex-start;gap:8px;font-size:13px;line-height:1.6;color:var(--v2-muted);cursor:pointer}
 .v2-resume .check-line input{-webkit-appearance:none;appearance:none;width:15px;height:15px;margin:2px 0 0;border:1.5px solid var(--v2-line-strong);border-radius:3px;background:#fff;flex:none;cursor:pointer;display:grid;place-items:center}
 .v2-resume .check-line input:checked{background:var(--v2-deep) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2 6.2 4.7 9 10 3.4' fill='none' stroke='%23fff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 10px 10px no-repeat;border-color:var(--v2-deep)}

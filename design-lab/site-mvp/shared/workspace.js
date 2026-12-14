@@ -359,9 +359,15 @@
       return sections;
     }
 
+    function applyTemplatePreview() {
+      if (!paper) return;
+      paper.setAttribute('data-paper-template', state.templateId || 'finance-classic');
+    }
+
     function renderPaper() {
       if (!paper) return;
       paper.classList.add('word-classic');
+      applyTemplatePreview();
       const sections = state.draft ? state.draft.sections : buildPreviewSectionsBeforeDraft();
       let flatIdx = 0;
       const sectionsHtml = sections.map(sec => `
@@ -576,6 +582,7 @@
     templateSelect?.addEventListener('change', () => {
       state.templateId = templateSelect.value;
       if (sampleLink) sampleLink.href = sampleHref(state.templateId);
+      applyTemplatePreview();
     });
 
     templateUploadInput?.addEventListener('change', async () => {
@@ -591,6 +598,7 @@
           state.templateId = res.selected || res.templates[0].id;
           templateSelect.value = state.templateId;
           if (sampleLink) sampleLink.href = sampleHref(state.templateId);
+          applyTemplatePreview();
         }
         showToast(`Word 模板「${file.name}」已保存并设为当前导出模板！`);
       } catch (err) {
@@ -741,13 +749,6 @@
         } catch (err) {
           showToast(err.message || '保存 Key 失败。');
         }
-        return;
-      }
-      const pill = event.target.closest('[data-template]');
-      if (pill) {
-        $$('[data-template]').forEach(item => item.setAttribute('aria-pressed', String(item === pill)));
-        paper?.classList.toggle('compact', pill.dataset.template === 'compact');
-        showToast(pill.dataset.template === 'compact' ? '预览已切换为紧凑单页。' : '预览已切换为专业单页。');
         return;
       }
       const collapse = event.target.closest('[data-collapse]');
