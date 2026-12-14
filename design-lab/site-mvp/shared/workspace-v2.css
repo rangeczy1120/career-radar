@@ -641,7 +641,7 @@
 .v2-resume .doc-tools{gap:6px}
 .v2-resume .doc-status{gap:6px 10px;align-items:center}
 .v2-resume .doc-status [data-doc-status]{font-family:var(--body);font-size:12.5px;letter-spacing:0;color:var(--v2-muted)}
-.v2-resume .doc-status [data-doc-status]:empty{display:none}
+.v2-resume .doc-status [data-doc-status]:empty,.v2-resume .doc-status .chip:empty{display:none}
 .v2-resume .tool-btn{display:inline-flex;align-items:center;gap:5px;padding:0 1px 3px;border:0;border-bottom:1px solid var(--v2-line-strong);border-radius:0;background:none;font-family:var(--body);font-size:12.5px;line-height:1.3;color:var(--v2-muted);cursor:pointer;transition:color .18s var(--ease),border-color .18s var(--ease)}
 .v2-resume .tool-btn:hover{background:none;color:var(--v2-deep);border-bottom-color:var(--v2-deep)}
 .v2-resume .tool-btn[aria-pressed="true"]{background:none;border-bottom-color:var(--v2-deep);color:var(--v2-deep);font-weight:600}

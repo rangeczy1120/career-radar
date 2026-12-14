@@ -833,7 +833,7 @@
         state.selectedJobId = (paramJob && state.jobs.some(j => j.id === paramJob)) ? paramJob : (state.jobs[0]?.id || '');
         if (jobSelect) jobSelect.value = state.selectedJobId;
         renderJobMeta();
-        updateStatus('已连接真实素材库 · 点击「生成简历」定制正文', '就绪', 'ok');
+        updateStatus('', '', 'info');
       } catch (err) {
         updateStatus('加载失败：' + (err.message || '无法连接后端'), '离线', 'err');
         showToast(err.message || '无法加载后端数据，请通过 http://127.0.0.1:18777/app/ 访问。');
