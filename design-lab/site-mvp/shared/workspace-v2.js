@@ -1165,6 +1165,7 @@
       mobileDetail: false,
       applications: [], // 服务端申请记录缓存（用于「已记录申请」判断）
       busy: false,
+      hasCandidate: false, // 是否已导入用户自己的经历/简历（未导入时不展示演示岗位自带的匹配分）
     };
     const tabs = $$('[data-mode]');
 
@@ -1197,6 +1198,16 @@
         if (re.test(company)) return { src, label: '职业场景摄影' };
       }
       return pickIndustryPhoto(raw?.tracks, raw?.title);
+    }
+    // 是否已导入用户自己的经历或简历信息；没有时不展示演示岗位自带的匹配分与依据
+    function hasCandidateData(profileData, resumeData) {
+      const profile = profileData?.profile || {};
+      if ((profile.experiences || []).some(exp => exp.state !== 'archived')) return true;
+      if (!resumeData) return false;
+      if (String(resumeData.summary || '').trim()) return true;
+      const basics = resumeData.basics || {};
+      if ((basics.education || []).length || (basics.skills || []).length || (basics.campus || []).length) return true;
+      return (resumeData.materials || []).length > 0;
     }
     function hashPick(str, list) {
       let h = 0;
@@ -1327,14 +1338,17 @@
 
     function filteredJobs() {
       const query = state.query.trim().toLowerCase();
-      return JOBS.filter(job => {
+      const matched = JOBS.filter(job => {
         if (state.city !== 'all' && !job.cities.includes(state.city)) return false;
         if (state.direction !== 'all' && !job.tracks.includes(state.direction)) return false;
         if (state.source !== 'all' && job.sourceState !== state.source) return false;
         if (!query) return true;
         return [job.title, job.company, job.city, job.type, ...job.tracks, job.summary,
           ...job.work, ...job.requirements].join(' ').toLowerCase().includes(query);
-      }).sort((a, b) => b.score - a.score || b.verified.localeCompare(a.verified));
+      });
+      return state.hasCandidate
+        ? matched.sort((a, b) => b.score - a.score || b.verified.localeCompare(a.verified))
+        : matched;
     }
 
     function featureHtml(job, photoOverride) {
@@ -1382,7 +1396,9 @@
         directionsEl.innerHTML = '';
         return;
       }
-      const sorted = [...JOBS].sort((a, b) => b.score - a.score || b.verified.localeCompare(a.verified));
+      const sorted = state.hasCandidate
+        ? [...JOBS].sort((a, b) => b.score - a.score || b.verified.localeCompare(a.verified))
+        : [...JOBS];
       const tiles = sorted.slice(0, 4);
       const usedPhotos = new Set();
       const photoFor = job => {
@@ -1394,7 +1410,8 @@
         usedPhotos.add(src);
         return src;
       };
-      leadEl.innerHTML = `<div class="v2-feature-grid">${tiles.map(job => jobCardHtml(job, photoFor(job))).join('')}</div>`;
+      const notice = state.hasCandidate ? '' : `<p class="v2-discovery-note"><span>尚未导入你的经历与简历，以下岗位暂不显示匹配分。</span><a class="v2-link" href="experience.html">去经历库导入 <svg class="icon" aria-hidden="true"><use href="#i-arrow-up-right"></use></svg></a></p>`;
+      leadEl.innerHTML = `${notice}<div class="v2-feature-grid">${tiles.map(job => jobCardHtml(job, photoFor(job))).join('')}</div>`;
       const trackCounts = new Map();
       JOBS.forEach(job => job.tracks.forEach(t => trackCounts.set(t, (trackCounts.get(t) || 0) + 1)));
       const topDirs = [...trackCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8);
@@ -1416,7 +1433,7 @@
             <h2 class="v2-tile-title">${esc(job.title)}</h2>
             <p class="v2-tile-meta">
               <span class="v2-status" data-kind="${job.statusKind}">${esc(job.status)}</span>
-              <span>匹配 ${job.score} 分</span>
+              ${state.hasCandidate ? `<span>匹配 ${job.score} 分</span>` : '<span title="导入经历与简历后可生成匹配分">待评估</span>'}
               <span>核验 ${esc(job.verified)}</span>
             </p>
             <p class="v2-tile-summary">${esc(job.summary || '')}</p>
@@ -1438,7 +1455,7 @@
           <button class="v2-job-main" type="button" data-select-job="${esc(job.id)}">
             <span class="title">${esc(job.title)}</span>
             <span class="company">${esc(job.company)}</span>
-            <span class="meta"><span>${esc(job.city)}</span><span class="v2-status" data-kind="${job.statusKind}">${esc(job.status)}</span><span>核验 ${esc(job.verified)}</span><span class="meta-score">${job.score} 分</span></span>
+            <span class="meta"><span>${esc(job.city)}</span><span class="v2-status" data-kind="${job.statusKind}">${esc(job.status)}</span><span>核验 ${esc(job.verified)}</span><span class="meta-score">${state.hasCandidate ? `${job.score} 分` : '待评估'}</span></span>
           </button>
           ${bookmarkButton(job)}
         </div>`).join('');
@@ -1462,7 +1479,7 @@
         job.studyAdvice && { label: '面试/准备建议', state: 'info', tag: '准备建议', text: job.studyAdvice },
       ].filter(Boolean);
 
-      const matchHtml = `
+      const matchHtml = state.hasCandidate ? `
         <p class="match-summary">综合匹配 <strong>${job.score} / 100</strong><span class="match-dims">技能 ${job.scores[0]}/40 · 证据 ${job.scores[1]}/35 · 迁移 ${job.scores[2]}/25</span></p>
         <div class="match-list">
           ${matchRows.map(row => `
@@ -1472,7 +1489,11 @@
               <span class="match-evidence">${esc(row.text)}</span>
             </div>`).join('')}
         </div>
-        <p class="match-note">基于你的简历与事实库计算；更新资料后可重新匹配。</p>`;
+        <p class="match-note">基于你的简历与事实库计算；更新资料后可重新匹配。</p>` : `
+        <div class="v2-match-empty">
+          <p>还没有可匹配的经历。到经历库导入简历或补全经历后，点击右上角「重新匹配」，这里会给出基于你真实经历的匹配分与依据。</p>
+          <a class="v2-tile-link" href="experience.html">去经历库导入 <span class="arrow" aria-hidden="true">↗</span></a>
+        </div>`;
 
       detailEl.innerHTML = `
         <div class="v2-job-detail">
@@ -1602,6 +1623,7 @@
       showToast('正在全网检索岗位…');
       try {
         const res = await api.discoverJobs({ keywords, cities, replaceSeed: false, maxJobs: 8 });
+        state.hasCandidate = true; // 检索成功说明后端已读取到简历内容
         if (res.feed) applyFeed(res.feed);
         if (discoverStatus) {
           discoverStatus.textContent = `检索完成：新增/匹配 ${res.discoveredCount || 0} 个真实岗位（通道：${(res.enginesUsed || []).join(' / ') || '公开检索'}）。`;
@@ -1622,6 +1644,7 @@
       showToast('正在结合最新简历重新计算岗位匹配分…');
       try {
         const res = await api.rematchJobs();
+        state.hasCandidate = true; // 重新匹配成功说明后端已读取到简历内容
         if (res.feed) applyFeed(res.feed);
         showToast(`重新匹配完成（已更新 ${res.updatedCount || 0} 个岗位）。`);
       } catch (err) {
@@ -1765,11 +1788,14 @@
       try {
         await api.ready;
         for (const id of api.readSavedJobs()) saved.add(id);
-        const [feed, appsData] = await Promise.all([
+        const [feed, appsData, profileData, resumeData] = await Promise.all([
           api.getJobs(),
           api.listApplications().catch(() => ({ applications: [] })),
+          api.getCareerProfile().catch(() => null),
+          api.getResume().catch(() => null),
         ]);
         state.applications = appsData.applications || [];
+        state.hasCandidate = hasCandidateData(profileData, resumeData);
         applyFeed(feed);
         const params = new URLSearchParams(location.search);
         const targetId = params.get('job');
