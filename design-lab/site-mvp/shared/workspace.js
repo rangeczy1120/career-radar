@@ -251,8 +251,6 @@
     function renderMaterials() {
       if (!materialsBox) return;
       const list = state.resume?.materials || [];
-      const counts = state.resume?.confirmedFactCounts;
-      const briefs = new Set(state.resume?.projectBriefIds || []);
       if (!list.length) {
         materialsBox.innerHTML = '<p class="hint">素材库为空。请先到 <a href="experience.html" style="text-decoration:underline">经历库</a> 添加经历。</p>';
         syncProgress();
@@ -260,20 +258,10 @@
       }
       materialsBox.innerHTML = list.map(item => {
         const eligible = isMaterialEligible(item);
-        const hasBrief = briefs.has(item.id);
-        const confirmed = counts ? (counts[item.id] || 0) : null;
-        const badge = hasBrief
-          ? '<span class="chip ok">项目简介</span>'
-          : confirmed === null
-            ? `<span class="chip ok">${esc(item.category)}</span>`
-            : confirmed > 0
-              ? `<span class="chip ok">${confirmed} 条已确认</span>`
-              : '<span class="chip warn">需先在经历库确认</span>';
         const checked = eligible && state.selectedMaterials.has(item.id);
         return `<label class="ws-check" style="${eligible ? '' : 'opacity:.65'}">
           <input type="checkbox" value="${esc(item.id)}" data-mat-box ${checked ? 'checked' : ''} ${eligible ? '' : 'disabled'}>
           <span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(item.title)}">${esc(item.title)}</span>
-          ${badge}
         </label>`;
       }).join('') + '<p class="hint">仅展示有「项目简介」或「已确认事实」的可勾选素材；未确认项请先到 <a href="experience.html" style="text-decoration:underline">经历库</a> 一键确认。</p>';
       syncProgress();
