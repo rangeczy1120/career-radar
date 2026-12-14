@@ -325,8 +325,11 @@ async function serveReader(pathname, outgoing) {
   } catch { outgoing.writeHead(404).end(); }
 }
 
+const publicHosts = String(process.env.PREVIEW_PUBLIC_HOST || '')
+  .split(',').map(value => value.trim().toLowerCase()).filter(Boolean);
 const server = createServer(async (incoming, outgoing) => {
-  if (![new URL(origin).host, 'localhost:' + port].includes(incoming.headers.host)) {
+  const incomingHost = String(incoming.headers.host || '').toLowerCase();
+  if (![new URL(origin).host, 'localhost:' + port, ...publicHosts].includes(incomingHost)) {
     outgoing.writeHead(403).end('Local loopback only');
     return;
   }
@@ -340,7 +343,9 @@ const server = createServer(async (incoming, outgoing) => {
     headers.set('oai-authenticated-user-id', 'device:' + deviceId);
     const init = { method: incoming.method, headers };
     if (!['GET', 'HEAD'].includes(incoming.method)) Object.assign(init, { body: Readable.toWeb(incoming), duplex: 'half' });
-    const request = new Request(new URL(incoming.url, 'http://' + incoming.headers.host), init);
+    const forwardedProto = String(incoming.headers['x-forwarded-proto'] || '').split(',')[0].trim().toLowerCase();
+    const isHttps = forwardedProto === 'https' || String(incoming.headers['cf-visitor'] || '').includes('"https"');
+    const request = new Request(new URL(incoming.url, (isHttps ? 'https' : 'http') + '://' + incoming.headers.host), init);
     const reqUrl = new URL(request.url);
     if (request.method === 'POST' && reqUrl.pathname === '/api/reset-device') {
       if (request.headers.get('origin') !== reqUrl.origin) {
