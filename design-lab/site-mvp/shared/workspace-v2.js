@@ -16,6 +16,8 @@
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
   }[ch]));
   const icon = name => `<svg class="icon" aria-hidden="true"><use href="#i-${name}"></use></svg>`;
+  // 部分检索来源会把站点域名写进方向标签（如 zhihu.com），不应当成「方向」展示
+  const looksLikeUrl = value => /^(?:https?:\/\/|www\.)/i.test(value) || /^[a-z0-9-]+(?:\.[a-z0-9-]+)+(?:[:/?#].*)?$/i.test(value);
 
   /* ---------- toast ---------- */
   const toast = document.createElement('div');
@@ -1263,6 +1265,8 @@
       if (raw.salary?.label) {
         conditions.unshift(`薪资参考：${raw.salary.label}${raw.salary.note ? '（' + raw.salary.note + '）' : ''}`);
       }
+      const trackList = [...new Set((Array.isArray(raw.tracks) ? raw.tracks : [])
+        .map(track => String(track).trim()).filter(track => track && !looksLikeUrl(track)))];
       return {
         raw,
         id: raw.id,
@@ -1272,9 +1276,9 @@
         city: (raw.cities || ['全国']).join(' / '),
         type: raw.type || '招聘岗位',
         duration: raw.salary?.label || raw.eligibility || '详见原文',
-        tracks: raw.tracks || ['综合方向'],
-        direction: raw.tracks?.[0] || '综合方向',
-        industry: raw.tracks?.[1] || raw.source || '公开来源',
+        tracks: trackList.length ? trackList : ['综合方向'],
+        direction: trackList[0] || '综合方向',
+        industry: trackList[1] || raw.source || '公开来源',
         status: st.text,
         statusKind: st.kind,
         score: totalScore,

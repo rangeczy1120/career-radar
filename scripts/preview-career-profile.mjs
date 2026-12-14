@@ -122,7 +122,7 @@ function mockDeepSeekResponse(data) {
           type: /实习/.test(combined) ? '实习岗位' : /校招|应届/.test(combined) ? '校招岗位' : '招聘岗位',
           source,
           cities,
-          tracks: [/实习/.test(combined) ? '实习' : '全网招聘', source],
+          tracks: [/实习/.test(combined) ? '实习' : '全职'],
           jd: [item.snippet || cleanedTitle],
           scores: [30 - (idx % 5), 24 - (idx % 4), 19 - (idx % 3)],
           url: item.url,
