@@ -2,7 +2,7 @@
   "schemaVersion": "0.6",
   "project": "MOOWORK refined editorial photography / professional workspaces",
   "direction": "low-saturation warm grey-green career photography, unified product UI, scroll-driven editorial motion",
-  "updatedAt": "2026-12-10",
+  "updatedAt": "2026-12-14",
   "source": "StockSnap.io CC0 photography and screenshots of this project's demo pages",
   "assets": [
     {
@@ -296,6 +296,46 @@
       "source": "Unsplash",
       "sourceId": "photo-1504384308090-c894fdcc538d",
       "license": "Unsplash License"
+    },
+    {
+      "file": "industry/company-tencent.webp",
+      "title": "Hands playing a pixelated video game on a smartphone",
+      "source": "Unsplash",
+      "sourceId": "photo-1784969293884-8d3afcff1a13",
+      "sourceUrl": "https://unsplash.com/photos/hands-playing-a-pixelated-video-game-on-a-smartphone-3Z-rn9SCaQM",
+      "photographer": "Amanz",
+      "license": "Unsplash License",
+      "note": "岗位发现页 · 腾讯演示岗位配图（手持手机游戏）"
+    },
+    {
+      "file": "industry/company-bytedance.webp",
+      "title": "Person using smartphone and capturing images",
+      "source": "Unsplash",
+      "sourceId": "photo-1543525469-65b61cc2bc06",
+      "sourceUrl": "https://unsplash.com/photos/person-using-smartphone-and-capturing-images-lkHNDf-oXTk",
+      "photographer": "charlesdeluvio",
+      "license": "Unsplash License",
+      "note": "岗位发现页 · 字节跳动演示岗位配图（手机拍摄短视频）"
+    },
+    {
+      "file": "industry/company-alibaba.webp",
+      "title": "Woman checking package with phone near laptop and boxes",
+      "source": "Unsplash",
+      "sourceId": "photo-1770013413878-2530e2c3d82b",
+      "sourceUrl": "https://unsplash.com/photos/woman-checking-package-with-phone-near-laptop-and-boxes-k63Or81F8-M",
+      "photographer": "Rifki Kurniawan",
+      "license": "Unsplash License",
+      "note": "岗位发现页 · 阿里巴巴演示岗位配图（电商包裹与手机）"
+    },
+    {
+      "file": "industry/company-meituan.webp",
+      "title": "Delivery person on scooter at restaurant",
+      "source": "Unsplash",
+      "sourceId": "photo-1792587043431-801ba07d0c6d",
+      "sourceUrl": "https://unsplash.com/photos/delivery-person-on-scooter-at-restaurant-VqMRB-9Jti0",
+      "photographer": "Kris Tian",
+      "license": "Unsplash License",
+      "note": "岗位发现页 · 美团演示岗位配图（本地生活骑手）"
     }
   ],
   "notes": [

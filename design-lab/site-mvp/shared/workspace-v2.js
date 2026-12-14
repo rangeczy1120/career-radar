@@ -1135,7 +1135,6 @@
      ========================================================= */
   function initJobs() {
     const leadEl = $('[data-discovery-lead]');
-    const recentEl = $('[data-recent-list]');
     const directionsEl = $('[data-industry-links]');
     const discoveryEl = $('[data-jobs-discover]');
     const searchEl = $('[data-jobs-search]');
@@ -1152,7 +1151,7 @@
     const discoverKeywords = $('[data-discover-keywords]');
     const discoverCities = $('[data-discover-cities]');
     const discoverStatus = $('[data-discover-status]');
-    if (!leadEl || !recentEl || !listEl || !detailEl) return;
+    if (!leadEl || !listEl || !detailEl) return;
 
     let JOBS = [];
     const saved = new Set(); // 账号作用域解析完成后填充（api.ready）
@@ -1180,6 +1179,25 @@
       'assets/industry/exploration.jpg', 'assets/industry/general-industry.webp', 'assets/industry/general-study.webp',
       'assets/industry/general-medical.webp', 'assets/industry/general-code.webp', ...GENERAL_PHOTOS,
     ];
+    // 公司 → 职业场景摄影（演示数据阶段按公司业务语境配图：游戏 / 短视频 / 电商 / 本地生活）
+    const COMPANY_PHOTOS = [
+      [/腾讯/, 'assets/industry/company-tencent.webp'],
+      [/字节|抖音|tiktok/i, 'assets/industry/company-bytedance.webp'],
+      [/阿里|淘宝|天猫/, 'assets/industry/company-alibaba.webp'],
+      [/美团|大众点评/, 'assets/industry/company-meituan.webp'],
+      [/网易/, 'assets/industry/general-team.webp'],
+      [/百度|小米|华为|oppo|vivo/i, 'assets/industry/technology.webp'],
+      [/京东|拼多多/, 'assets/industry/consumer.webp'],
+      [/毕马威|普华永道|德勤|安永|咨询/, 'assets/industry/consulting.webp'],
+      [/证券|基金|银行|中金|中信/, 'assets/industry/finance.webp'],
+    ];
+    function pickJobPhoto(raw) {
+      const company = String(raw?.company || '');
+      for (const [re, src] of COMPANY_PHOTOS) {
+        if (re.test(company)) return { src, label: '职业场景摄影' };
+      }
+      return pickIndustryPhoto(raw?.tracks, raw?.title);
+    }
     function hashPick(str, list) {
       let h = 0;
       for (let i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) >>> 0;
@@ -1218,7 +1236,7 @@
         sourceState = '资格待确认';
         sourceKind = 'warn';
       }
-      const photo = pickIndustryPhoto(raw.tracks, raw.title);
+      const photo = pickJobPhoto(raw);
       const conditions = raw.detail?.conditions?.length
         ? [...raw.detail.conditions]
         : [`资格评估：${raw.eligibility || '待确认'}`, `核验日期：${raw.checked || '—'}`];
@@ -1361,26 +1379,22 @@
     function renderDiscovery() {
       if (!JOBS.length) {
         leadEl.innerHTML = `<div class="v2-empty"><strong>当前岗位目录为空</strong>点击右上角「AI 全网搜岗」立即根据你的简历实时检索岗位。</div>`;
-        recentEl.innerHTML = '';
         directionsEl.innerHTML = '';
         return;
       }
       const sorted = [...JOBS].sort((a, b) => b.score - a.score || b.verified.localeCompare(a.verified));
-      const leads = sorted.slice(0, 2);
+      const tiles = sorted.slice(0, 4);
       const usedPhotos = new Set();
       const photoFor = job => {
         let src = job.photo;
         if (usedPhotos.has(src)) {
-          // 同一页岗位命中同一张行业图时，轮换到未使用的备选图，避免视觉重复
+          // 同页多个岗位命中同一张图时，轮换到未使用的备选图，避免视觉重复
           src = PHOTO_POOL.find(p => !usedPhotos.has(p)) || src;
         }
         usedPhotos.add(src);
         return src;
       };
-      leadEl.innerHTML = leads.map(job => featureHtml(job, photoFor(job))).join('');
-      const leadIds = new Set(leads.map(job => job.id));
-      const recent = sorted.filter(job => !leadIds.has(job.id)).slice(0, 5);
-      recentEl.innerHTML = recent.map(recentRow).join('');
+      leadEl.innerHTML = `<div class="v2-feature-grid">${tiles.map(job => jobCardHtml(job, photoFor(job))).join('')}</div>`;
       const trackCounts = new Map();
       JOBS.forEach(job => job.tracks.forEach(t => trackCounts.set(t, (trackCounts.get(t) || 0) + 1)));
       const topDirs = [...trackCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8);
@@ -1388,6 +1402,27 @@
         `<button class="v2-direction-link" type="button" data-direction-link="${esc(direction)}">${esc(direction)}<span class="n">${count}</span></button>`
       ).join('');
       syncSaved();
+    }
+
+    function jobCardHtml(job, photoSrc) {
+      return `
+        <article class="v2-job-tile">
+          ${photoSrc ? `<figure class="v2-tile-photo"><img src="${esc(photoSrc)}" alt="职业场景摄影" loading="lazy"></figure>` : ''}
+          <div class="v2-tile-body">
+            <p class="v2-tile-kicker">${esc(job.company)} · ${esc(job.city)}</p>
+            <h2 class="v2-tile-title">${esc(job.title)}</h2>
+            <p class="v2-tile-meta">
+              <span class="v2-status" data-kind="${job.statusKind}">${esc(job.status)}</span>
+              <span>匹配 ${job.score} 分</span>
+              <span>核验 ${esc(job.verified)}</span>
+            </p>
+            <p class="v2-tile-summary">${esc(job.summary || '')}</p>
+            <div class="v2-tile-actions">
+              <button class="v2-btn v2-btn--sm v2-btn--primary" type="button" data-open-job="${esc(job.id)}">查看详情</button>
+              ${bookmarkButton(job)}
+            </div>
+          </div>
+        </article>`;
     }
 
     function renderJobList(list) {
