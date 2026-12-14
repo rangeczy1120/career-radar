@@ -329,7 +329,7 @@
       if (citationCountEl) citationCountEl.textContent = `${selected.length} 项待引用`;
       citationsBox.innerHTML = selected.length
         ? selected.map(m => `<div><b>${esc(m.title)}</b> <span class="chip">${esc(m.category)}</span></div>`).join('')
-        : '<p class="hint">勾选左侧经历素材后，点击「DeepSeek 生成简历」即可生成可追溯的定制草稿。</p>';
+        : '<p class="hint">勾选左侧经历素材后，点击「生成简历」即可生成可追溯的定制草稿。</p>';
     }
 
     function buildPreviewSectionsBeforeDraft() {
@@ -436,8 +436,8 @@
         return;
       }
       state.busy = true;
-      updateStatus('DeepSeek 正在阅读 JD 并改写经历…', '生成中…', 'info');
-      showToast('正在调用 DeepSeek 生成岗位定制简历，请稍候…');
+      updateStatus('正在阅读 JD 并改写经历…', '生成中…', 'info');
+      showToast('正在生成岗位定制简历，请稍候…');
       try {
         const result = await api.draftResume({
           job: job.id,
@@ -450,7 +450,7 @@
         state.items = (result.sections || []).flatMap(sec => sec.items || []);
         renderPaper();
         renderSuggestions();
-        updateStatus('DeepSeek 定制草稿已就绪 · 点击文字可直接编辑', 'AI 已生成', 'ok');
+        updateStatus('定制草稿已就绪 · 点击文字可直接编辑', 'AI 已生成', 'ok');
         showToast('AI 定制简历已生成！可直接点击正文微调，然后导出 Word 或保存版本。');
       } catch (err) {
         updateStatus('生成失败：' + (err.message || '请重试'), '生成失败', 'err');
@@ -553,10 +553,10 @@
         statusCls: 'warn',
         createdAt: now,
         boundApp: '未绑定投递',
-        note: '素材预览快照（仅本机）：如需服务端可导出版本，请先运行「DeepSeek 生成简历」。',
+        note: '素材预览快照（仅本机）：如需服务端可导出版本，请先运行「生成简历」。',
       };
       api.saveVersion(snapshot);
-      showToast('已保存本机素材预览快照；如需可导出的正式版本，请先运行 DeepSeek 生成简历。');
+      showToast('已保存本机素材预览快照；如需可导出的正式版本，请先运行生成简历。');
     }
 
     async function handleSaveSelection() {
@@ -581,7 +581,7 @@
       state.draft = null;
       state.items = [];
       renderJobMeta();
-      updateStatus('已切换目标岗位 · 点击「DeepSeek 生成简历」定制', '待生成', 'warn');
+      updateStatus('已切换目标岗位 · 点击「生成简历」定制', '待生成', 'warn');
     });
 
     templateSelect?.addEventListener('change', () => {
@@ -833,7 +833,7 @@
         state.selectedJobId = (paramJob && state.jobs.some(j => j.id === paramJob)) ? paramJob : (state.jobs[0]?.id || '');
         if (jobSelect) jobSelect.value = state.selectedJobId;
         renderJobMeta();
-        updateStatus('已连接真实素材库 · 点击「DeepSeek 生成简历」定制正文', '就绪', 'ok');
+        updateStatus('已连接真实素材库 · 点击「生成简历」定制正文', '就绪', 'ok');
       } catch (err) {
         updateStatus('加载失败：' + (err.message || '无法连接后端'), '离线', 'err');
         showToast(err.message || '无法加载后端数据，请通过 http://127.0.0.1:18777/app/ 访问。');
