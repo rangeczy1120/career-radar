@@ -1210,23 +1210,6 @@
       }
       return pickIndustryPhoto(raw?.tracks, raw?.title);
     }
-    // 公司 → Logo（岗位卡片左侧的公司识别图标；没有 Logo 时回退到职业场景摄影）
-    const COMPANY_LOGOS = [
-      [/腾讯|tencent/i, 'assets/company/tencent.svg'],
-      [/字节|抖音|tiktok/i, 'assets/company/bytedance.svg'],
-      [/阿里|淘宝|天猫/, 'assets/company/alibaba.svg'],
-      [/美团|大众点评/, 'assets/company/meituan.svg'],
-      [/百度/, 'assets/company/baidu.svg'],
-      [/小米/, 'assets/company/xiaomi.svg'],
-      [/华为/, 'assets/company/huawei.svg'],
-      [/oppo/i, 'assets/company/oppo.svg'],
-      [/vivo/i, 'assets/company/vivo.svg'],
-    ];
-    function pickCompanyLogo(raw) {
-      const company = String(raw?.company || '');
-      for (const [re, src] of COMPANY_LOGOS) if (re.test(company)) return src;
-      return '';
-    }
     // 是否已导入用户自己的经历或简历信息；没有时不展示演示岗位自带的匹配分与依据
     function hasCandidateData(profileData, resumeData) {
       const profile = profileData?.profile || {};
@@ -1308,7 +1291,6 @@
         sourceKind,
         photo: photo.src,
         photoLabel: photo.label,
-        logo: pickCompanyLogo(raw),
         summary: raw.jd?.[0] || raw.requirement || '',
         work: raw.detail?.duties?.length ? raw.detail.duties : (raw.jd || []),
         requirements: raw.detail?.requirements?.length ? raw.detail.requirements : [raw.requirement].filter(Boolean),
@@ -1455,12 +1437,9 @@
     }
 
     function jobCardHtml(job, photoSrc) {
-      const media = photoSrc
-        ? `<figure class="v2-tile-photo"><img src="${esc(photoSrc)}" alt="职业场景摄影" loading="lazy">${job.logo ? `<span class="v2-tile-badge"><img src="${esc(job.logo)}" alt="${esc(job.company)} Logo" loading="lazy"></span>` : ''}</figure>`
-        : '';
       return `
         <article class="v2-job-tile">
-          ${media}
+          ${photoSrc ? `<figure class="v2-tile-photo"><img src="${esc(photoSrc)}" alt="职业场景摄影" loading="lazy"></figure>` : ''}
           <div class="v2-tile-body">
             <div class="v2-tile-head">
               <p class="v2-tile-kicker">${esc(job.company)} · ${esc(job.city)}</p>
@@ -1490,7 +1469,7 @@
         <div class="v2-job-row${job.id === state.selected ? ' is-selected' : ''}">
           <button class="v2-job-main" type="button" data-select-job="${esc(job.id)}">
             <span class="title">${esc(job.title)}</span>
-            <span class="company">${job.logo ? `<img class="company-mark" src="${esc(job.logo)}" alt="" loading="lazy">` : ''}${esc(job.company)}</span>
+            <span class="company">${esc(job.company)}</span>
             <span class="meta"><span>${esc(job.city)}</span><span class="v2-status" data-kind="${job.statusKind}">${esc(job.status)}</span><span>核验 ${esc(job.verified)}</span><span class="meta-score">${matchReady() ? `${job.score} 分` : '待评估'}</span></span>
           </button>
           ${bookmarkButton(job)}
@@ -1542,7 +1521,7 @@
           <div class="v2-job-detail-head-main">
             <p class="v2-industry-label">${esc(job.tracks.join(' · '))}</p>
             <h2 tabindex="-1">${esc(job.title)}</h2>
-            <p class="company-line">${job.logo ? `<img class="company-mark" src="${esc(job.logo)}" alt="" loading="lazy">` : ''}${esc(job.company)}</p>
+            <p class="company-line">${esc(job.company)}</p>
             <div class="meta-line">
               <span>${esc(job.city)}</span>
               <span class="v2-status" data-kind="${job.statusKind}">${esc(job.status)}</span>
