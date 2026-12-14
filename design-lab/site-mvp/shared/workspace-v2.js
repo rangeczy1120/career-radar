@@ -1455,9 +1455,9 @@
     }
 
     function jobCardHtml(job, photoSrc) {
-      const media = job.logo
-        ? `<figure class="v2-tile-photo v2-tile-logo"><img src="${esc(job.logo)}" alt="${esc(job.company)} Logo" loading="lazy"></figure>`
-        : (photoSrc ? `<figure class="v2-tile-photo"><img src="${esc(photoSrc)}" alt="职业场景摄影" loading="lazy"></figure>` : '');
+      const media = photoSrc
+        ? `<figure class="v2-tile-photo"><img src="${esc(photoSrc)}" alt="职业场景摄影" loading="lazy">${job.logo ? `<span class="v2-tile-badge"><img src="${esc(job.logo)}" alt="${esc(job.company)} Logo" loading="lazy"></span>` : ''}</figure>`
+        : '';
       return `
         <article class="v2-job-tile">
           ${media}
