@@ -164,10 +164,22 @@
       draft: null, // result from POST /api/resume-builder/draft
       items: [],   // flat editable items for /export
       busy: false,
+      hasCandidate: false, // 是否已导入自己的经历/简历（未导入时不展示演示岗位自带的匹配分）
+      feedIsDemo: true, // 岗位目录仍是演示数据（匹配分未按用户简历重新计算）
     };
 
     const jobScore = job => (job?.scores || []).reduce((a, b) => a + (Number(b) || 0), 0);
+    const matchReady = () => state.hasCandidate && !state.feedIsDemo;
     const currentJob = () => state.jobs.find(j => j.id === state.selectedJobId) || null;
+    function hasCandidateData(profileData, resumeData) {
+      const profile = profileData?.profile || {};
+      if ((profile.experiences || []).some(exp => exp.state !== 'archived')) return true;
+      if (!resumeData) return false;
+      if (String(resumeData.summary || '').trim()) return true;
+      const basics = resumeData.basics || {};
+      if ((basics.education || []).length || (basics.skills || []).length || (basics.campus || []).length) return true;
+      return (resumeData.materials || []).length > 0;
+    }
 
     function isMaterialEligible(item) {
       const counts = state.resume?.confirmedFactCounts;
@@ -234,7 +246,7 @@
       state.target = `${job.company} / ${job.title}`;
       if (jobMark) jobMark.textContent = (job.company || '岗').slice(0, 1);
       if (jobCompany) jobCompany.textContent = `${job.company} · ${(job.cities || []).join('/')}`;
-      if (jobSub) jobSub.textContent = `${job.title} · 匹配 ${jobScore(job)} 分`;
+      if (jobSub) jobSub.textContent = matchReady() ? `${job.title} · 匹配 ${jobScore(job)} 分` : job.title;
       if (jobHint) jobHint.textContent = job.jd?.[0] || job.requirement || '已载入岗位 JD 与匹配分析。';
 
       // 自动读取该岗位已保存的素材组合，或默认勾选前 4 个可用素材
@@ -764,8 +776,13 @@
       updateStatus('正在加载岗位、经历素材与 Word 模板…', '加载中', 'info');
       try {
         await api.ready;
-        const [feed, resume, builder] = await Promise.all([api.getJobs(), api.getResume(), api.getBuilder()]);
-        state.jobs = (feed.jobs || []).slice().sort((a, b) => jobScore(b) - jobScore(a));
+        const [feed, resume, builder, profileData] = await Promise.all([
+          api.getJobs(), api.getResume(), api.getBuilder(), Promise.resolve(api.getCareerProfile?.()).catch(() => null),
+        ]);
+        state.feedIsDemo = /合成演示数据/.test(String(feed.note || ''));
+        state.hasCandidate = hasCandidateData(profileData, resume);
+        state.jobs = (feed.jobs || []).slice();
+        if (matchReady()) state.jobs.sort((a, b) => jobScore(b) - jobScore(a));
         state.resume = resume;
         state.builder = builder;
         state.name = resume.basics?.name || '';
@@ -783,7 +800,7 @@
 
         if (jobSelect) {
           jobSelect.innerHTML = state.jobs.length
-            ? state.jobs.map(j => `<option value="${esc(j.id)}">${esc(j.company)} · ${esc(j.title)} · ${jobScore(j)} 分</option>`).join('')
+            ? state.jobs.map(j => `<option value="${esc(j.id)}">${esc(j.company)} · ${esc(j.title)}${matchReady() ? ` · ${jobScore(j)} 分` : ''}</option>`).join('')
             : '<option value="">暂无岗位</option>';
         }
 
