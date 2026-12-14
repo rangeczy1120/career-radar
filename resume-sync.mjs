@@ -1,9 +1,10 @@
-import { CareerProfileError, isProjectExperience, migrateProfile, profileForRecord, replaceProfile } from './career-profile-core.mjs';
+import { CareerProfileError, migrateProfile, profileForRecord, replaceProfile } from './career-profile-core.mjs';
 
 const syncVersion = 2;
 const text = (value, limit) => typeof value === 'string' ? value.trim().slice(0, limit) : '';
 const nameKey = value => value.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
-const activeProjects = profile => profile.experiences.filter(item => isProjectExperience(item) && item.state === 'active');
+const matchableTypes = new Set(['project', 'competition', 'internship', 'employment', 'research']);
+const activeProjects = profile => profile.experiences.filter(item => matchableTypes.has(item.type) && item.state === 'active');
 const fail = (message, status) => { throw new CareerProfileError(message, status); };
 
 export function resumeBasics(record) {
@@ -63,19 +64,79 @@ function similarity(left, right) {
   return common >= 3 ? common / Math.min(ag.size, bg.size) : 0;
 }
 
+// 截断到句末，避免把最后一句切成两半
+function sentenceClip(value, limit) {
+  const text = String(value || '').trim();
+  if (text.length <= limit) return text;
+  const cut = text.slice(0, limit);
+  const lastEnd = Math.max(cut.lastIndexOf('。'), cut.lastIndexOf('；'), cut.lastIndexOf('！'), cut.lastIndexOf('？'), cut.lastIndexOf('\n'));
+  return (lastEnd > limit * 0.5 ? cut.slice(0, lastEnd + 1) : cut.trimEnd()) + '…';
+}
+
+// 「2024.09 — 2029.06」「2025.9 - 至今」等 → 经历库里可用的结构化时间
+function periodFromResume(value) {
+  const src = String(value || '');
+  const months = [...src.matchAll(/(20\d{2})\s*[.年/\-]\s*(1[0-2]|0?[1-9])(?!\d)/g)]
+    .map(match => ({ precision: 'month', value: match[1] + '-' + String(match[2]).padStart(2, '0') }));
+  const ongoing = /至今|今|present/i.test(src);
+  let start = months[0] || null;
+  if (!start) {
+    const year = src.match(/20\d{2}/)?.[0];
+    if (year) start = { precision: 'year', value: year };
+  }
+  if (!start) return null;
+  let end = null;
+  if (!ongoing) {
+    if (months[1]) end = months[1];
+    else {
+      const years = [...src.matchAll(/20\d{2}/g)].map(match => match[0]);
+      if (years.length > 1 && years[1] !== start.value.slice(0, 4)) end = { precision: 'year', value: years[1] };
+    }
+  }
+  return { start, end, status: ongoing ? 'ongoing' : (end ? 'ended' : 'unknown') };
+}
+
+const isBulletLine = line => /^[•●▪▸◆·]\s*/.test(line);
+const stripBullet = line => line.replace(/^[•●▪▸◆·]\s*/, '');
+
 function briefFromResume(notes) {
+  // 仅保存原文；结构化字段留给「AI 整理项目」或用户编辑填充，避免覆盖人工内容
   return { overview: '', contribution: '', methods: '', outcomes: '', notes, sourceIds: [], manualFields: [], updatedAt: new Date().toISOString() };
 }
 
+// 简历里的每条要点先作为「待确认」事实入库，供用户在经历库逐条核对
+function factsFromResume(notes) {
+  return String(notes || '').split(/\r?\n/).map(line => line.trim()).filter(Boolean).slice(0, 20).flatMap(line => {
+    const textValue = stripBullet(line).slice(0, 2000);
+    if (!textValue) return [];
+    return [{
+      id: crypto.randomUUID(), revision: 1,
+      kind: isBulletLine(line) ? 'contribution' : 'background',
+      text: textValue, scope: 'unknown', provenance: 'document_extraction',
+      evidenceIds: [], verification: { status: 'pending' },
+    }];
+  });
+}
+
 function linkProject(profile, candidate, target) {
+  const period = candidate.period ? periodFromResume(candidate.period) : null;
   if (!target) {
-    target = { id: crypto.randomUUID(), type: candidate.type || 'project', state: 'active', title: candidate.title, facts: [] };
+    target = {
+      id: crypto.randomUUID(), type: candidate.type || 'project', state: 'active', title: candidate.title,
+      ...(period && { period }),
+      facts: candidate.notes ? factsFromResume(candidate.notes) : [],
+    };
     if (candidate.notes) target.brief = briefFromResume(candidate.notes);
     return { id: target.id, experiences: [target, ...profile.experiences], created: true };
   }
   const changes = {};
   if (candidate.type === 'competition' && target.type === 'project') changes.type = 'competition';
-  if (candidate.notes && !target.brief && !target.facts.length) changes.brief = briefFromResume(candidate.notes);
+  if (candidate.type === 'internship' && target.type === 'project') changes.type = 'internship';
+  if (candidate.notes && !target.brief && !target.facts.length) {
+    changes.brief = briefFromResume(candidate.notes);
+    changes.facts = factsFromResume(candidate.notes);
+  }
+  if (period && !target.period) changes.period = period;
   return { id: target.id, experiences: Object.keys(changes).length
     ? profile.experiences.map(entry => entry.id === target.id ? { ...entry, ...changes } : entry) : profile.experiences };
 }
@@ -112,10 +173,10 @@ export function syncUploadedResume(record, snapshot, fileUpdated, revision, forc
     const all = activeProjects(profile);
     const projects = all.filter(item => item.type === type);
     const savedProjects = profile.experiences.filter(item => item.type === type);
-    const alias = profile.experiences.find(project => isProjectExperience(project) && project.id === links.get(key));
+    const alias = profile.experiences.find(project => matchableTypes.has(project.type) && project.id === links.get(key));
     const exact = projects.filter(project => nameKey(project.title) === normalized);
     const archived = exact.length ? null : savedProjects.find(project => project.state === 'archived' && nameKey(project.title) === normalized);
-    const candidate = { key, title, type, notes: text(item.notes, 1200) };
+    const candidate = { key, title, type, notes: sentenceClip(item.notes, 1200), ...(item.period && { period: text(item.period, 60) }) };
     const target = alias || (exact.length === 1 ? exact[0] : archived);
     const possible = type === 'competition' ? all : projects;
     const similar = exact.length > 1 ? exact : possible.map(project => ({ project, score: similarity(title, project.title) }))

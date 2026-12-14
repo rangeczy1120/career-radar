@@ -1067,12 +1067,19 @@ var ProjectMaterials = (() => {
     const needsSpace = !cjkChar.test(last) && /[A-Za-z0-9%)\]]/.test(last) || !cjkChar.test(first) && /[A-Za-z0-9(\[]/.test(first);
     return needsSpace ? prev + " " + next : prev + next;
   }
-  function pushNote(group, line) {
+  function clipText(value, limit) {
+    const text = String(value || "").trim();
+    if (text.length <= limit) return text;
+    const cut = text.slice(0, limit);
+    const lastEnd = Math.max(cut.lastIndexOf("\u3002"), cut.lastIndexOf("\uFF1B"), cut.lastIndexOf("\uFF01"), cut.lastIndexOf("\uFF1F"), cut.lastIndexOf("\n"));
+    return (lastEnd > limit * 0.6 ? cut.slice(0, lastEnd + 1) : cut.trimEnd()) + "\u2026";
+  }
+  function pushNote(group, line, merge = true) {
     const last = group.notes[group.notes.length - 1];
-    if (last !== void 0 && !closedSentence.test(last)) group.notes[group.notes.length - 1] = joinWrapped(last, line);
+    if (merge && last !== void 0 && !closedSentence.test(last)) group.notes[group.notes.length - 1] = joinWrapped(last, line);
     else group.notes.push(line);
   }
-  function groupedProjects(lines) {
+  function groupedProjects(lines, merge = true) {
     const groups = [];
     let current = null;
     let pendingTitle = "";
@@ -1117,13 +1124,13 @@ var ProjectMaterials = (() => {
         continue;
       }
       if (!current && pendingTitle) pushGroup(pendingTitle);
-      if (current) pushNote(current, line);
+      if (current) pushNote(current, line, merge);
       else pendingTitle = line;
     }
     if (!current && pendingTitle) pushGroup(pendingTitle);
-    return groups.map((item) => ({ title: item.title, ...item.period ? { period: item.period } : {}, notes: item.notes.join("\n").slice(0, 1200) })).slice(0, 24);
+    return groups.map((item) => ({ title: item.title, ...item.period ? { period: item.period } : {}, notes: clipText(item.notes.join("\n"), 1200) })).slice(0, 24);
   }
-  function groupedEducation(lines) {
+  function groupedEducation(lines, merge = true) {
     const entries = [];
     let date = "";
     for (const line of lines) {
@@ -1138,36 +1145,36 @@ var ProjectMaterials = (() => {
         entries.push({
           school: school[1],
           period: item?.period || date,
-          details: text.slice(school[0].length).replace(/^[，,、｜|]\s*/, "").slice(0, 220),
+          details: clipText(text.slice(school[0].length).replace(/^[，,、｜|·]\s*/, ""), 220),
           firstDetail: true
         });
         date = "";
       } else if (entries.length && entries.at(-1).details.length + text.length < 220) {
         const entry = entries.at(-1);
         if (!entry.details) entry.details = text;
-        else if (!entry.firstDetail && !closedSentence.test(entry.details) && !/^[^:：]{1,10}[:：]/.test(text)) entry.details = joinWrapped(entry.details, text);
+        else if (merge && !entry.firstDetail && !closedSentence.test(entry.details) && !/^[^:：]{1,10}[:：]/.test(text)) entry.details = joinWrapped(entry.details, text);
         else entry.details += " \xB7 " + text;
         entry.firstDetail = false;
       }
     }
     return entries.slice(0, 5).map(({ firstDetail, ...entry }) => entry);
   }
-  function groupedBullets(lines) {
+  function groupedBullets(lines, merge = true) {
     const entries = [];
     let bulleted = false;
     for (const line of lines) {
       if (bullet.test(line)) {
         bulleted = true;
         entries.push(line.replace(bullet, "").trim());
-      } else if (bulleted && entries.length) {
+      } else if (merge && bulleted && entries.length) {
         entries[entries.length - 1] = joinWrapped(entries[entries.length - 1], line);
       } else {
         entries.push(line);
       }
     }
-    return entries.filter(Boolean).slice(0, 6).map((item) => item.slice(0, 450));
+    return entries.filter(Boolean).slice(0, 6).map((item) => clipText(item, 450));
   }
-  function parseResumeText(text) {
+  function parseResumeText(text, { mergeWrapped = true } = {}) {
     const lines = String(text || "").split(/\r?\n/).map(cleanPdfLine).filter(Boolean);
     const blocks = { header: [], education: [], projects: [], competitions: [], internships: [], campus: [], skills: [], other: [] };
     let current = "header";
@@ -1189,14 +1196,14 @@ var ProjectMaterials = (() => {
       basics: {
         name,
         contact: [.../* @__PURE__ */ new Set([...phones.slice(0, 1), ...mail.slice(0, 1)])].join(" \xB7 "),
-        education: groupedEducation(blocks.education),
-        campus: groupedBullets(blocks.campus),
-        skills: groupedBullets(blocks.skills)
+        education: groupedEducation(blocks.education, mergeWrapped),
+        campus: groupedBullets(blocks.campus, mergeWrapped),
+        skills: groupedBullets(blocks.skills, mergeWrapped)
       },
       projects: [
-        ...groupedProjects(blocks.projects).map((item) => competitionHint.test(item.title) ? { ...item, type: "competition" } : item),
-        ...groupedProjects(blocks.internships).map((item) => ({ ...item, type: "internship" })),
-        ...groupedProjects(blocks.competitions).map((item) => ({ ...item, type: "competition" }))
+        ...groupedProjects(blocks.projects, mergeWrapped).map((item) => competitionHint.test(item.title) ? { ...item, type: "competition" } : item),
+        ...groupedProjects(blocks.internships, mergeWrapped).map((item) => ({ ...item, type: "internship" })),
+        ...groupedProjects(blocks.competitions, mergeWrapped).map((item) => ({ ...item, type: "competition" }))
       ]
     };
   }
@@ -1447,7 +1454,7 @@ var ProjectMaterials = (() => {
     if (isDocx) {
       const files = unpack(buffer);
       const paragraphs = nodes(parseXml(files, "word/document.xml"), "p").map(paragraph);
-      return parseResumeText(sanitizePlainText(paragraphs.join("\n")));
+      return parseResumeText(sanitizePlainText(paragraphs.join("\n")), { mergeWrapped: false });
     }
     const pages = await pdf(buffer, true);
     return parseResumeText(sanitizePlainText(pages.map((part) => part.text).join("\n")));

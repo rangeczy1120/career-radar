@@ -196,6 +196,8 @@
         status = '证据已核对'; statusKind = 'ok';
       } else if (verifiedCount > 0 && verifiedCount === activeFacts.length) {
         status = '本人确认'; statusKind = 'ok';
+      } else if (activeFacts.length && verifiedCount === 0) {
+        status = '待确认'; statusKind = 'warn';
       } else if (verifiedCount > 0 || hasBrief) {
         status = hasBrief && !verifiedCount ? '已有简介' : '部分已确认';
         statusKind = hasBrief ? 'info' : 'warn';
@@ -210,17 +212,17 @@
         || '暂无概括描述，点击「编辑」补充。';
 
       const contributions = [];
-      if (brief.contribution?.trim()) contributions.push(...brief.contribution.split(/\r?\n/).map(s => s.trim()).filter(Boolean));
+      if (brief.contribution?.trim()) contributions.push(...brief.contribution.split(/\r?\n/).map(s => s.trim()).filter(line => line && line !== summary));
       if (brief.methods?.trim()) contributions.push('技术与方法：' + brief.methods.trim());
       if (!contributions.length) {
         activeFacts
           .filter(f => !['outcome', 'credential'].includes(f.kind))
-          .forEach(f => contributions.push(f.text));
+          .forEach(f => { if (f.text !== summary) contributions.push(f.text); });
       }
       if (!contributions.length && brief.notes?.trim()) {
         const noteLines = brief.notes.split(/\r?\n/).map(cleanLine).filter(Boolean);
         // 首行已作为摘要展示时不重复出现在贡献列表中
-        contributions.push(...(noteLines[0] === summary ? noteLines.slice(1) : noteLines));
+        contributions.push(...(noteLines[0] === summary ? noteLines.slice(1) : noteLines).filter(line => line !== summary));
       }
 
       const outcomes = [];
@@ -244,7 +246,8 @@
           rawStatus: f.verification?.status || 'pending',
           status: meta.label,
           kind: meta.kind,
-          source: evList.length ? evList.map(e => e.label).join(' · ') : '手动记录',
+          source: evList.length ? evList.map(e => e.label).join(' · ')
+            : (f.provenance === 'document_extraction' ? '简历导入' : f.provenance === 'interview' ? '访谈记录' : '手动记录'),
           material: evList[0]?.id || null,
         };
       });
@@ -525,7 +528,7 @@
           ${materials}
           ${preview}
         </section>
-        <p class="v2-note" style="margin-top:18px">已连接真实经历事实库（revision: ${esc(String(state.raw?.profileRevision ?? 0))}）。将事实设为「本人确认」或完善项目简介后，即可在 <a href="resume.html">AI 简历</a> 中选用。</p>
+        <p class="v2-note" style="margin-top:18px">将事实设为「本人确认」或完善项目简介后，即可在 <a href="resume.html">AI 简历</a> 中选用。</p>
       `;
     }
 

@@ -67,13 +67,22 @@ function joinWrapped(prev, next) {
   const needsSpace = (!cjkChar.test(last) && /[A-Za-z0-9%)\]]/.test(last)) || (!cjkChar.test(first) && /[A-Za-z0-9(\[]/.test(first));
   return needsSpace ? prev + ' ' + next : prev + next;
 }
-function pushNote(group, line) {
+// 超长时尽量在句末截断，避免把最后一句切成两半
+function clipText(value, limit) {
+  const text = String(value || '').trim();
+  if (text.length <= limit) return text;
+  const cut = text.slice(0, limit);
+  const lastEnd = Math.max(cut.lastIndexOf('。'), cut.lastIndexOf('；'), cut.lastIndexOf('！'), cut.lastIndexOf('？'), cut.lastIndexOf('\n'));
+  return (lastEnd > limit * 0.6 ? cut.slice(0, lastEnd + 1) : cut.trimEnd()) + '…';
+}
+
+function pushNote(group, line, merge = true) {
   const last = group.notes[group.notes.length - 1];
-  if (last !== undefined && !closedSentence.test(last)) group.notes[group.notes.length - 1] = joinWrapped(last, line);
+  if (merge && last !== undefined && !closedSentence.test(last)) group.notes[group.notes.length - 1] = joinWrapped(last, line);
   else group.notes.push(line);
 }
 
-function groupedProjects(lines) {
+function groupedProjects(lines, merge = true) {
   const groups = [];
   let current = null;
   let pendingTitle = '';
@@ -109,14 +118,14 @@ function groupedProjects(lines) {
     // 短句且无句读的行视为标题候选（等待下一行日期或 bullet）；其余进入当前条目备注
     if (line.length <= 80 && !/[，,。；;]/.test(line)) { pendingTitle = line; continue; }
     if (!current && pendingTitle) pushGroup(pendingTitle);
-    if (current) pushNote(current, line);
+    if (current) pushNote(current, line, merge);
     else pendingTitle = line;
   }
   if (!current && pendingTitle) pushGroup(pendingTitle);
-  return groups.map(item => ({ title: item.title, ...(item.period ? { period: item.period } : {}), notes: item.notes.join('\n').slice(0, 1200) })).slice(0, 24);
+  return groups.map(item => ({ title: item.title, ...(item.period ? { period: item.period } : {}), notes: clipText(item.notes.join('\n'), 1200) })).slice(0, 24);
 }
 
-function groupedEducation(lines) {
+function groupedEducation(lines, merge = true) {
   const entries = [];
   let date = '';
   for (const line of lines) {
@@ -129,13 +138,13 @@ function groupedEducation(lines) {
     const school = /^(.{2,48}?(?:大学|学院|学校|University|College|Institute|School))(?=\s|[，,、｜|（(]|$)\s*/i.exec(text);
     if (school) {
       entries.push({ school: school[1], period: item?.period || date,
-        details: text.slice(school[0].length).replace(/^[，,、｜|]\s*/, '').slice(0, 220), firstDetail: true });
+        details: clipText(text.slice(school[0].length).replace(/^[，,、｜|·]\s*/, ''), 220), firstDetail: true });
       date = '';
     } else if (entries.length && entries.at(-1).details.length + text.length < 220) {
       const entry = entries.at(-1);
       if (!entry.details) entry.details = text;
       // 换行折断的句子直接接回上一段；新的字段行（如「核心课程:」）才用分隔符
-      else if (!entry.firstDetail && !closedSentence.test(entry.details) && !/^[^:：]{1,10}[:：]/.test(text)) entry.details = joinWrapped(entry.details, text);
+      else if (merge && !entry.firstDetail && !closedSentence.test(entry.details) && !/^[^:：]{1,10}[:：]/.test(text)) entry.details = joinWrapped(entry.details, text);
       else entry.details += ' · ' + text;
       entry.firstDetail = false;
     }
@@ -143,23 +152,23 @@ function groupedEducation(lines) {
   return entries.slice(0, 5).map(({ firstDetail, ...entry }) => entry);
 }
 
-function groupedBullets(lines) {
+function groupedBullets(lines, merge = true) {
   const entries = [];
   let bulleted = false;
   for (const line of lines) {
     if (bullet.test(line)) {
       bulleted = true;
       entries.push(line.replace(bullet, '').trim());
-    } else if (bulleted && entries.length) {
+    } else if (merge && bulleted && entries.length) {
       entries[entries.length - 1] = joinWrapped(entries[entries.length - 1], line);
     } else {
       entries.push(line);
     }
   }
-  return entries.filter(Boolean).slice(0, 6).map(item => item.slice(0, 450));
+  return entries.filter(Boolean).slice(0, 6).map(item => clipText(item, 450));
 }
 
-export function parseResumeText(text) {
+export function parseResumeText(text, { mergeWrapped = true } = {}) {
   const lines = String(text || '').split(/\r?\n/).map(cleanPdfLine).filter(Boolean);
   const blocks = { header: [], education: [], projects: [], competitions: [], internships: [], campus: [], skills: [], other: [] };
   let current = 'header';
@@ -185,12 +194,12 @@ export function parseResumeText(text) {
     readable: lines.length > 0,
     rawText: lines.join('\n').slice(0, 7800),
     basics: { name,
-      contact: [...new Set([...phones.slice(0, 1), ...mail.slice(0, 1)])].join(' · '), education: groupedEducation(blocks.education),
-      campus: groupedBullets(blocks.campus), skills: groupedBullets(blocks.skills) },
+      contact: [...new Set([...phones.slice(0, 1), ...mail.slice(0, 1)])].join(' · '), education: groupedEducation(blocks.education, mergeWrapped),
+      campus: groupedBullets(blocks.campus, mergeWrapped), skills: groupedBullets(blocks.skills, mergeWrapped) },
     projects: [
-      ...groupedProjects(blocks.projects).map(item => competitionHint.test(item.title) ? { ...item, type: 'competition' } : item),
-      ...groupedProjects(blocks.internships).map(item => ({ ...item, type: 'internship' })),
-      ...groupedProjects(blocks.competitions).map(item => ({ ...item, type: 'competition' })),
+      ...groupedProjects(blocks.projects, mergeWrapped).map(item => competitionHint.test(item.title) ? { ...item, type: 'competition' } : item),
+      ...groupedProjects(blocks.internships, mergeWrapped).map(item => ({ ...item, type: 'internship' })),
+      ...groupedProjects(blocks.competitions, mergeWrapped).map(item => ({ ...item, type: 'competition' })),
     ],
   };
 }
