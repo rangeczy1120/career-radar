@@ -5,35 +5,20 @@
  */
 (() => {
   const inkMode = document.body.dataset.fluid === 'ink';
+  // 五个工作页以列表、表单交互为主，不创建全屏绘制层。
+  if (document.body.matches('[data-v2-page], [data-ws-page]')) return;
   if (!document.body.classList.contains('home') && !inkMode) return;
   if (new URLSearchParams(location.search).has('nofluid')) return;
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  if (!matchMedia('(pointer: fine)').matches) return;
+  const motion = matchMedia('(pointer: fine) and (prefers-reduced-motion: no-preference)');
+  const hero = document.querySelector('.hero');
+  let visible = !hero || !('IntersectionObserver' in window);
+  const pointer = { x: null, y: null, dx: 0, dy: 0, moved: false };
+  const trailDuration = 540;
+  let canvas, gl, renderer;
+  let raf = 0, idle = 0, warmup = 0, lastTime = 0, lastMove = 0, pauseUntil = 0;
+  let needsResize = true;
 
-  const dpr = Math.min(devicePixelRatio || 1, 2);
-  const canvas = document.createElement('canvas');
-  canvas.className = 'fluid-cursor';
-  canvas.setAttribute('aria-hidden', 'true');
-  document.body.append(canvas);
-  canvas.style.width = '100%';
-  canvas.style.height = '100%';
-
-  const pointer = {
-    x: innerWidth * 0.5, y: innerHeight * 0.5,
-    dx: 0, dy: 0, moved: false, lastMove: 0
-  };
-  const fine = matchMedia('(pointer: fine)');
-  if (!fine.matches) return;
-
-  let gl = canvas.getContext('webgl2', { alpha: true, antialias: false, depth: false, stencil: false, premultipliedAlpha: false });
-  if (!gl || !gl.getExtension('EXT_color_buffer_float')) {
-    if (gl) { canvas.remove(); }
-    gl = null;
-    fallbackCanvas2D();
-    return;
-  }
-
-  const simRes = 140;
+  const simRes = 112;
   let aspect = 1;
   let simW = 256, simH = 176, dyeW = 384, dyeH = 264;
   let quad, velocity, dye, divergence, pressure;
@@ -134,42 +119,48 @@
     const s = gl.createShader(type);
     gl.shaderSource(s, source);
     gl.compileShader(s);
-    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
-      console.warn('fluid shader', gl.getShaderInfoLog(s));
-      gl.deleteShader(s);
-      return null;
-    }
     return s;
   }
 
   function program(vs, fs) {
     const p = gl.createProgram();
-    gl.attachShader(p, compile(gl.VERTEX_SHADER, vs));
-    gl.attachShader(p, compile(gl.FRAGMENT_SHADER, fs));
+    const fragment = compile(gl.FRAGMENT_SHADER, fs);
+    gl.attachShader(p, vs);
+    gl.attachShader(p, fragment);
     gl.bindAttribLocation(p, 0, 'aPosition');
     gl.linkProgram(p);
-    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) console.warn('fluid link', gl.getProgramInfoLog(p));
+    gl.deleteShader(fragment);
     return p;
   }
 
-  const programs = {
-    advection: program(shaders.vertex, shaders.advection),
-    splat: program(shaders.vertex, shaders.splat),
-    divergence: program(shaders.vertex, shaders.divergence),
-    pressure: program(shaders.vertex, shaders.pressure),
-    gradient: program(shaders.vertex, shaders.gradient),
-    display: program(shaders.vertex, shaders.display)
-  };
-
+  const programs = {};
   const uniforms = {};
-  Object.entries(programs).forEach(([name, p]) => {
-    uniforms[name] = {};
-    const count = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
-    for (let i = 0; i < count; i++) {
-      const info = gl.getActiveUniform(p, i);
-      uniforms[name][info.name] = gl.getUniformLocation(p, info.name);
+  function setupGL() {
+    // 共享顶点着色器，先提交所有链接任务，再检查结果，避免逐个同步等待。
+    const vertex = compile(gl.VERTEX_SHADER, shaders.vertex);
+    for (const [name, source] of Object.entries(shaders)) {
+        if (name !== 'vertex') programs[name] = program(vertex, source);
     }
-  });
+    gl.deleteShader(vertex);
+    for (const [name, p] of Object.entries(programs)) {
+        if (!gl.getProgramParameter(p, gl.LINK_STATUS)) return null;
+        uniforms[name] = {};
+        const count = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+        for (let i = 0; i < count; i++) {
+            const info = gl.getActiveUniform(p, i);
+            uniforms[name][info.name] = gl.getUniformLocation(p, info.name);
+        }
+    }
+    gl.disable(gl.DEPTH_TEST);
+    gl.disable(gl.CULL_FACE);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    quad = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, quad);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    return { draw: drawGL, clear: clearAll, resize };
+  }
 
   function blit(target) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, target ? target.fbo : null);
@@ -177,24 +168,12 @@
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }
 
-  const filter = gl.LINEAR;
-  gl.disable(gl.DEPTH_TEST);
-  gl.disable(gl.CULL_FACE);
-  gl.enable(gl.BLEND);
-  gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-
-  quad = gl.createBuffer();
-  gl.bindBuffer(gl.ARRAY_BUFFER, quad);
-  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
-  gl.enableVertexAttribArray(0);
-  gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-
   function createFBO(w, h, internal, format, type) {
     const texture = gl.createTexture();
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, texture);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     gl.texImage2D(gl.TEXTURE_2D, 0, internal, w, h, 0, format, type, null);
@@ -227,7 +206,7 @@
   function createTargets() {
     destroyTargets();
     aspect = innerWidth / Math.max(1, innerHeight);
-    simH = simRes; simW = Math.round(simRes * aspect);
+    simH = simRes; simW = Math.max(1, Math.round(simRes * aspect));
     dyeH = Math.round(simRes * 1.6); dyeW = Math.round(simW * 1.6);
     velocity = doubleFBO(simW, simH, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT);
     dye = doubleFBO(dyeW, dyeH, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT);
@@ -236,19 +215,13 @@
   }
 
   function resize() {
-    const w = Math.max(1, Math.round(innerWidth * dpr * 0.4));
-    const h = Math.max(1, Math.round(innerHeight * dpr * 0.4));
-    canvas.width = w; canvas.height = h;
     createTargets();
+    // 邻域采样步长只随渲染尺寸变化。
+    for (const name of ['divergence', 'pressure', 'gradient']) {
+        gl.useProgram(programs[name]);
+        gl.uniform2f(uniforms[name].texelSize, 1 / simW, 1 / simH);
+    }
   }
-  resize();
-  warmup();
-
-  let resizeTimer;
-  addEventListener('resize', () => {
-    clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(resize, 200);
-  }, { passive: true });
 
   function advect(target, source, dissipation, dt) {
     gl.useProgram(programs.advection);
@@ -301,198 +274,198 @@
     blit(velocity.write); velocity.swap();
   }
 
-  function display() {
-    gl.useProgram(programs.display);
-    gl.uniform1i(uniforms.display.uTexture, 0);
-    gl.uniform1f(uniforms.display.uOpacity, inkMode ? 0.17 : 0.22);
-    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, dye.read.texture);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    gl.viewport(0, 0, canvas.width, canvas.height);
-    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-  }
-
-  function warmup() {
-    try {
-      gl.disable(gl.BLEND);
-      gl.useProgram(programs.advection);
-      gl.uniform2f(uniforms.advection.texelSize, 1 / simW, 1 / simH);
-      advect(velocity.write, velocity.read, 1.25, .016); velocity.swap();
-      gl.uniform2f(uniforms.advection.texelSize, 1 / dyeW, 1 / dyeH);
-      advect(dye.write, dye.read, 1.25, .016); dye.swap();
-      gl.useProgram(programs.divergence);
-      gl.uniform2f(uniforms.divergence.texelSize, 1 / simW, 1 / simH);
-      divergenceStep();
-      gl.useProgram(programs.pressure);
-      gl.uniform2f(uniforms.pressure.texelSize, 1 / simW, 1 / simH);
-      for (let i = 0; i < 2; i++) pressureStep();
-      gl.useProgram(programs.gradient);
-      gl.uniform2f(uniforms.gradient.texelSize, 1 / simW, 1 / simH);
-      gradientStep();
-      gl.enable(gl.BLEND);
-      display();
-      clearAll();
-    } catch (_) {}
-  }
-
-  let lastTime = performance.now();
-  let active = false;
-  let enabled = false;
-  let stopAt = 0;
-  let raf = 0;
-
-  function frame(now) {
-    if (!active) return;
-    const dt = Math.min(0.033, Math.max(0.001, (now - lastTime) / 1000));
-    lastTime = now;
-
+  function drawGL(dt, opacity) {
     gl.disable(gl.BLEND);
-    gl.useProgram(programs.advection);
-    gl.uniform2f(uniforms.advection.texelSize, 1 / simW, 1 / simH);
     advect(velocity.write, velocity.read, 1.25, dt); velocity.swap();
-    gl.uniform2f(uniforms.advection.texelSize, 1 / dyeW, 1 / dyeH);
     advect(dye.write, dye.read, 1.25, dt); dye.swap();
-
     if (pointer.moved) {
-      pointer.moved = false;
-      const dx = pointer.dx * 6.0;
-      const dy = pointer.dy * 6.0;
-      pointer.dx = pointer.dy = 0;
-      if (Math.abs(dx) + Math.abs(dy) > 0.0008) {
-        velocitySplat(pointer.x / innerWidth, 1 - pointer.y / innerHeight, dx, dy);
-      }
+        velocitySplat(pointer.x, 1 - pointer.y, pointer.dx * 6, -pointer.dy * 6);
     }
 
-    gl.useProgram(programs.divergence);
-    gl.uniform2f(uniforms.divergence.texelSize, 1 / simW, 1 / simH);
     divergenceStep();
-    gl.useProgram(programs.pressure);
-    gl.uniform2f(uniforms.pressure.texelSize, 1 / simW, 1 / simH);
-    for (let i = 0; i < 10; i++) pressureStep();
-    gl.useProgram(programs.gradient);
-    gl.uniform2f(uniforms.gradient.texelSize, 1 / simW, 1 / simH);
+    for (let i = 0; i < 5; i++) pressureStep();
     gradientStep();
 
     gl.enable(gl.BLEND);
-    display();
-
-    if (now > stopAt) { active = false; canvas.dataset.active = '0'; clearAll(); return; }
-    raf = requestAnimationFrame(frame);
+    gl.useProgram(programs.display);
+    gl.uniform1i(uniforms.display.uTexture, 0);
+    gl.uniform1f(uniforms.display.uOpacity, (inkMode ? 0.17 : 0.22) * opacity);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, dye.read.texture);
+    blit(null);
   }
 
   function clearAll() {
-    if (!velocity || !dye) return;
-    for (const f of [velocity.read, velocity.write, dye.read, dye.write]) {
-      gl.bindFramebuffer(gl.FRAMEBUFFER, f.fbo);
-      gl.clearColor(0, 0, 0, 0);
-      gl.clear(gl.COLOR_BUFFER_BIT);
+    if (!velocity || gl.isContextLost()) return;
+    gl.clearColor(0, 0, 0, 0);
+    // 下一帧会完整覆盖写缓冲，只清空会被重新读取的状态。
+    for (const f of [velocity.read, dye.read, pressure.read]) {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, f.fbo);
+        gl.clear(gl.COLOR_BUFFER_BIT);
     }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT);
   }
 
-  function start() {
-    if (active || !enabled) return;
-    active = true;
-    canvas.dataset.active = '1';
-    lastTime = performance.now();
+  function fallbackCanvas2D() {
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+    // 将一枚柔边笔触缓存下来，移动时每帧只采样一次鼠标位置。
+    const stamp = document.createElement('canvas');
+    stamp.width = stamp.height = 96;
+    const brush = stamp.getContext('2d');
+    if (!brush) return null;
+    const gradient = brush.createRadialGradient(48, 48, 0, 48, 48, 48);
+    gradient.addColorStop(0, inkMode ? 'rgba(92,112,97,.085)' : 'rgba(250,252,244,.1)');
+    gradient.addColorStop(1, 'transparent');
+    brush.fillStyle = gradient;
+    brush.fillRect(0, 0, 96, 96);
+    const points = [];
+    function clear() {
+        points.length = 0;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+    }
+    function draw(dt, opacity) {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        if (pointer.moved) {
+            points.push({ x: pointer.x * canvas.width, y: pointer.y * canvas.height, life: 1 });
+            if (points.length > 12) points.shift();
+        }
+        for (const point of points) {
+            const r = (38 + (1 - point.life) * 48) * canvas.width / innerWidth;
+            ctx.globalAlpha = point.life * opacity;
+            ctx.drawImage(stamp, point.x - r, point.y - r, 2 * r, 2 * r);
+            point.life *= Math.exp(-6 * dt);
+        }
+    }
+    return { clear, draw };
+  }
+
+  function canDraw(now) {
+    return visible && motion.matches && !document.hidden && now >= pauseUntil;
+  }
+
+  // 两种绘制路径共用生命周期。中断时清空轨迹，恢复时从新的鼠标位置开始。
+  function pause() {
+    clearTimeout(warmup);
+    warmup = 0;
+    if (idle) {
+        if (window.cancelIdleCallback) cancelIdleCallback(idle);
+        else clearTimeout(idle);
+        idle = 0;
+    }
+    if (raf) cancelAnimationFrame(raf);
+    raf = lastTime = 0;
+    pointer.x = pointer.y = null;
+    pointer.dx = pointer.dy = 0;
+    pointer.moved = false;
+    if (renderer && !canvas.hidden) {
+        renderer.clear();
+        canvas.hidden = true;
+        canvas.dataset.active = '0';
+    }
+  }
+
+  function frame(now) {
+    raf = 0;
+    const age = Math.max(0, now - lastMove);
+    if (!canDraw(now) || age >= trailDuration) {
+        pause();
+        return;
+    }
+    if (needsResize) {
+        // 柔边光迹无需全分辨率，缩放和调整窗口结束后才重新分配缓冲。
+        const scale = Math.min((devicePixelRatio || 1) * 0.4, 0.5, 960 / innerWidth);
+        canvas.width = Math.max(1, Math.round(innerWidth * scale));
+        canvas.height = Math.max(1, Math.round(innerHeight * scale));
+        renderer.resize?.();
+        needsResize = false;
+    }
+    if (canvas.hidden) {
+        canvas.hidden = false;
+        canvas.dataset.active = '1';
+    }
+    const dt = lastTime ? Math.min(0.033, (now - lastTime) / 1000) : 1 / 60;
+    lastTime = now;
+    const fade = Math.min(1, (trailDuration - age) / 400);
+    renderer.draw(dt, fade * fade * (3 - 2 * fade));
+    pointer.dx = pointer.dy = 0;
+    pointer.moved = false;
     raf = requestAnimationFrame(frame);
   }
 
-  // Fluid is restricted to the hero this round.
-  const hero = document.querySelector('.hero');
-  if ('IntersectionObserver' in window && hero) {
-    new IntersectionObserver(entries => {
-      const next = entries.some(e => e.isIntersecting);
-      if (next === enabled) return;
-      enabled = next;
-      if (!enabled) {
-        active = false;
-        cancelAnimationFrame(raf);
-        canvas.dataset.active = '0';
-        clearAll();
-      }
-    }, { threshold: 0 }).observe(hero);
-  } else {
-    enabled = true;
-  }
-
-  let lastX = null, lastY = null;
-  addEventListener('pointermove', e => {
-    if (e.pointerType !== 'mouse') return;
+  function initialize() {
+    idle = 0;
     const now = performance.now();
-    if (lastX === null) { lastX = e.clientX; lastY = e.clientY; return; }
-    const dx = (e.clientX - lastX) / innerWidth;
-    const dy = (e.clientY - lastY) / innerHeight;
-    lastX = e.clientX; lastY = e.clientY;
-    if (!enabled) return;
-    pointer.x = e.clientX; pointer.y = e.clientY;
-    pointer.dx += dx; pointer.dy += dy;
-    pointer.moved = true;
-    pointer.lastMove = now;
-    stopAt = now + 1400;
-    start();
-  }, { passive: true });
-
-  addEventListener('pointerdown', e => {
-    if (e.pointerType !== 'mouse' || !enabled) return;
-    pointer.moved = true;
-    pointer.dx += 0.004; pointer.dy += 0.004;
-    stopAt = performance.now() + 1400;
-    start();
-  }, { passive: true });
-
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden) { active = false; canvas.dataset.active = '0'; cancelAnimationFrame(raf); clearAll(); }
-  });
-
-  function fallbackCanvas2D() {
-    const c = document.createElement('canvas');
-    c.className = 'fluid-cursor';
-    c.setAttribute('aria-hidden', 'true');
-    document.body.append(c);
-    c.style.width = '100%'; c.style.height = '100%';
-    const ctx = c.getContext('2d');
-    if (!ctx) { c.remove(); return; }
-    c.style.mixBlendMode = 'screen';
-    const points = [];
-    let running = false;
-    let heroVisible = true;
-    const heroEl = document.querySelector('.hero');
-    if ('IntersectionObserver' in window && heroEl) {
-      new IntersectionObserver(entries => {
-        heroVisible = entries.some(e => e.isIntersecting);
-        if (!heroVisible) {
-          points.length = 0;
-          ctx.clearRect(0, 0, c.width, c.height);
-        }
-      }, { threshold: 0 }).observe(heroEl);
+    if (!canDraw(now) || now - lastMove >= trailDuration) {
+        pause();
+        return;
     }
-    const resize2 = () => { c.width = Math.round(innerWidth * 0.7); c.height = Math.round(innerHeight * 0.7); };
-    resize2(); addEventListener('resize', resize2, { passive: true });
-    function draw() {
-      if (!heroVisible) { running = false; return; }
-      ctx.globalCompositeOperation = 'destination-out';
-      ctx.fillStyle = 'rgba(0,0,0,.055)';
-      ctx.fillRect(0, 0, c.width, c.height);
-      ctx.globalCompositeOperation = 'lighter';
-      let alive = false;
-      for (const p of points) {
-        p.life *= .94;
-        if (p.life > .02) alive = true;
-        const r = 34 + 46 * (1 - p.life);
-        const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r);
-        g.addColorStop(0, `rgba(255,255,248,${.10 * p.life})`);
-        g.addColorStop(1, 'rgba(255,255,248,0)');
-        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2); ctx.fill();
-      }
-      if (alive) requestAnimationFrame(draw); else running = false;
+    canvas = document.createElement('canvas');
+    gl = canvas.getContext('webgl2', {
+        alpha: true, antialias: false, depth: false, stencil: false, premultipliedAlpha: false
+    });
+    if (gl && gl.getExtension('EXT_color_buffer_float')) renderer = setupGL();
+    if (!renderer) {
+        // WebGL 不可用时只挂载一个 2D 画布。
+        canvas = document.createElement('canvas');
+        renderer = fallbackCanvas2D();
+        if (!renderer) return;
     }
-    addEventListener('pointermove', e => {
-      if (e.pointerType !== 'mouse' || !heroVisible) return;
-      const p = { x: e.clientX * .7, y: e.clientY * .7, life: 1 };
-      points.push(p); if (points.length > 24) points.shift();
-      if (!running) { running = true; requestAnimationFrame(draw); }
-    }, { passive: true });
+    canvas.className = 'fluid-cursor';
+    canvas.setAttribute('aria-hidden', 'true');
+    canvas.hidden = true;
+    document.body.append(canvas);
+    raf = requestAnimationFrame(frame);
   }
+
+  function onPointer(event) {
+    const now = performance.now();
+    if (event.pointerType !== 'mouse' || !canDraw(now)) return;
+    const x = event.clientX / innerWidth;
+    const y = event.clientY / innerHeight;
+    const click = event.type === 'pointerdown';
+    if (click && !renderer) return;
+    const dx = click ? 0.004 : x - (pointer.x ?? x);
+    const dy = click ? -0.004 : y - (pointer.y ?? y);
+    pointer.x = x;
+    pointer.y = y;
+    if (!dx && !dy) return;
+    pointer.dx += dx;
+    pointer.dy += dy;
+    pointer.moved = true;
+    lastMove = now;
+    if (raf || idle || warmup) return;
+    if (renderer) {
+        raf = requestAnimationFrame(frame);
+    } else if (!canvas) {
+        // 触控板开始滚动时可能先发出鼠标移动。给滚动事件留出取消初始化的时间。
+        warmup = setTimeout(() => {
+            warmup = 0;
+            if (window.requestIdleCallback) idle = requestIdleCallback(initialize, { timeout: 200 });
+            else initialize();
+        }, 75);
+    }
+  }
+
+  if (hero && 'IntersectionObserver' in window) {
+    new IntersectionObserver(entries => {
+        visible = entries[entries.length - 1].isIntersecting;
+        if (!visible) pause();
+    }).observe(hero);
+  }
+  addEventListener('pointermove', onPointer, { passive: true });
+  addEventListener('pointerdown', onPointer, { passive: true });
+  addEventListener('scroll', () => {
+    pauseUntil = performance.now() + 110;
+    if (raf || idle || warmup || pointer.x !== null) pause();
+  }, { passive: true });
+  addEventListener('resize', () => {
+    pauseUntil = performance.now() + 150;
+    needsResize = true;
+    pause();
+  }, { passive: true });
+  addEventListener('pagehide', pause);
+  document.addEventListener('visibilitychange', pause);
+  motion.addEventListener('change', pause);
 })();

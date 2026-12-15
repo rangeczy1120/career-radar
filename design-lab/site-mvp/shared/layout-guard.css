@@ -29,3 +29,46 @@ body.compare-active{padding-bottom:96px}
 @media (prefers-reduced-motion:reduce){
   html{scroll-behavior:auto}
 }
+
+/* 工作台沿用原有横幅、说明、分栏与操作区，仅调整屏幕上的视觉反馈。 */
+@media screen {
+    body.v2:is([data-v2-page], [data-ws-page]) {
+        --v2-ink: #1c3028;
+        --v2-muted: #4e6056;
+        --v2-faint: #627067;
+        --v2-line: rgb(32 63 47 / 12%);
+        --v2-line-strong: rgb(32 63 47 / 24%);
+        --v2-wash: rgb(68 107 81 / 7%);
+    }
+    .v2 .site-nav a[aria-current="page"] {
+        color: var(--v2-deep);
+        box-shadow: inset 0 -2px var(--v2-deep);
+        border-radius: 0;
+    }
+    .v2 .v2-mode-tabs button[aria-selected="true"] {
+        color: var(--v2-deep);
+        border-bottom-color: currentColor;
+    }
+    .v2 .v2-page-kicker, .v2 .v2-tile-kicker { color: var(--v2-muted); }
+    .v2 .v2-job-tile {
+        border-radius: 6px;
+        box-shadow: 0 2px 6px rgb(22 47 36 / 4%);
+    }
+    .v2 .v2-main :is(button, a):focus-visible {
+        outline: 2px solid var(--moss);
+        outline-offset: 2px;
+    }
+}
+@media screen and (prefers-reduced-motion: no-preference) {
+    .v2 :is(.site-nav a, .v2-act, .v2-mode-tabs button, .v2-bookmark, .v2-job-tile) {
+        transition: color .15s ease, background-color .15s ease, border-color .15s ease, box-shadow .18s ease;
+    }
+    .v2 .v2-tile-photo img { transition: transform .24s ease-out; }
+}
+@media screen and (hover: hover) and (pointer: fine) {
+    .v2 .v2-job-tile:hover { box-shadow: 0 5px 14px rgb(22 47 36 / 8%); }
+    .v2 .v2-job-tile:hover .v2-tile-photo img { transform: scale(1.015); }
+}
+@media screen and (prefers-reduced-motion: reduce) {
+    .v2 .v2-job-tile:hover .v2-tile-photo img { transform: none; }
+}
