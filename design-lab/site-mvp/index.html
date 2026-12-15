@@ -13,7 +13,7 @@
 <link rel="preload" as="image" href="assets/industry/consulting.webp">
 <link rel="preload" as="image" href="assets/industry/nature.webp">
 <link rel="stylesheet" href="shared/site.css">
-<link rel="stylesheet" href="shared/home.css?v=20261210aa">
+<link rel="stylesheet" href="shared/home.css?v=20261215snap">
 </head>
 <body class="home">
 <a class="skip" href="#main">跳到主要内容</a>
@@ -46,7 +46,7 @@
               <h1 class="hero-wordmark" aria-label="MOOWORK"><span>MOO</span><span>WORK</span></h1>
               <div class="hero-statement">
                 <p class="hero-serif">小牛马，<br>大未来。</p>
-                <p class="hero-lede">把真实经历整理成下一次机会。经历有据，岗位有源，简历有版本。</p>
+                <p class="hero-lede">把真实经历整理成下一次机会。<br>经历有据，岗位有源，简历有版本。</p>
                 <div class="hero-actions">
                   <a class="text-link" href="experience.html">开始整理经历 <span>↗</span></a>
                   <a class="text-link muted-link" href="jobs.html">探索岗位 <span>↗</span></a>
@@ -134,14 +134,20 @@
           </div>
           <div class="industry-nav">
             <button type="button" class="industry-prev" aria-label="上一个精选方向">←</button>
-            <span class="industry-count">01 / 05 · 精选方向</span>
+            <div class="industry-options" role="group" aria-label="选择行业">
+                <button type="button" aria-pressed="true">金融</button>
+                <button type="button" aria-pressed="false">科技</button>
+                <button type="button" aria-pressed="false">互联网</button>
+                <button type="button" aria-pressed="false">消费</button>
+                <button type="button" aria-pressed="false">咨询</button>
+            </div>
             <button type="button" class="industry-next" aria-label="下一个精选方向">→</button>
           </div>
           <p class="industry-note">以上为精选探索方向，更多行业及岗位可在岗位探索中查看。</p>
         </div>
 
         <div class="industry-wheel-stage" aria-hidden="true">
-          <div class="industry-wheel" id="industry-wheel" style="--wheel-rot:0deg">
+          <div class="industry-wheel" id="industry-wheel">
             <figure class="wheel-card is-active" style="--angle:0deg"><img src="assets/industry/finance.webp" alt=""></figure>
             <figure class="wheel-card" style="--angle:72deg"><img src="assets/industry/technology.webp" alt=""></figure>
             <figure class="wheel-card" style="--angle:144deg"><img src="assets/industry/internet.webp" alt=""></figure>
@@ -195,7 +201,7 @@
       </div>
       <div class="drag-gallery" id="work-gallery" tabindex="0" aria-label="作品集，可按住拖拽或使用左右方向键浏览">
         <div class="drag-track" id="work-track">
-          <article class="work-card" data-work="0" style="--photo:url('/design-lab/site-mvp/assets/home/library.jpg');--pos:center 42%">
+          <article class="work-card" data-work="0" style="--photo:url('../assets/home/library.jpg');--pos:center 42%">
             <div class="work-feature">
               <div class="work-feature-bg"></div>
               <div class="work-feature-shade"></div>
@@ -209,7 +215,7 @@
             </div>
           </article>
 
-          <article class="work-card" data-work="1" style="--photo:url('/design-lab/site-mvp/assets/industry/finance.webp');--pos:center">
+          <article class="work-card" data-work="1" style="--photo:url('../assets/industry/finance.webp');--pos:center">
             <div class="work-feature">
               <div class="work-feature-bg"></div>
               <div class="work-feature-shade"></div>
@@ -223,7 +229,7 @@
             </div>
           </article>
 
-          <article class="work-card" data-work="2" style="--photo:url('/design-lab/site-mvp/assets/industry/office.webp');--pos:center">
+          <article class="work-card" data-work="2" style="--photo:url('../assets/industry/office.webp');--pos:center">
             <div class="work-feature">
               <div class="work-feature-bg"></div>
               <div class="work-feature-shade"></div>
@@ -237,7 +243,7 @@
             </div>
           </article>
 
-          <article class="work-card" data-work="3" style="--photo:url('/design-lab/site-mvp/assets/home/library.jpg');--pos:center 22%">
+          <article class="work-card" data-work="3" style="--photo:url('../assets/home/library.jpg');--pos:center 22%">
             <div class="work-feature">
               <div class="work-feature-bg"></div>
               <div class="work-feature-shade"></div>
@@ -251,7 +257,7 @@
             </div>
           </article>
 
-          <article class="work-card" data-work="4" style="--photo:url('/design-lab/site-mvp/assets/industry/consulting.webp');--pos:center">
+          <article class="work-card" data-work="4" style="--photo:url('../assets/industry/consulting.webp');--pos:center">
             <div class="work-feature">
               <div class="work-feature-bg"></div>
               <div class="work-feature-shade"></div>
@@ -298,11 +304,9 @@
   </footer>
 </main>
 
-<script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js"></script>
 <script src="shared/site.js"></script>
-<script src="shared/home.js?v=20261210aa"></script>
+<script src="shared/home.js?v=20261215snap"></script>
 <script src="shared/auth-nav.js?v=20261215c"></script>
-<script src="shared/fluid.js"></script>
+<script src="shared/fluid.js?v=20261215snap"></script>
 </body>
 </html>
