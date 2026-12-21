@@ -29,49 +29,71 @@ export const discoveryPhaseText = {
   matching: '正在进行AI匹配与评分',
 };
 
-// F-03 行业关键词及同义词（用户词优先：命中行业时展开同义词提高召回，不虚构岗位）
+// F-03 词库：区分「行业」与「岗位职能」，各自带强同义词；泛化跨行业职能词单独低权重
 export const industrySynonyms = {
-  金融: ['金融', '证券', '券商', '银行', '基金', '投行', '投资', '行业研究', '行研', '量化', '风控', '保险'],
-  证券: ['证券', '券商', '行业研究', '行研', '研究所', '投行', '分析师'],
-  咨询: ['咨询', '战略咨询', '管理咨询', '商业分析', '咨询顾问', 'PTA'],
-  快消: ['快消', '快速消费品', '消费品', '零售', '市场营销', '品牌', '渠道', '市场部'],
-  互联网: ['互联网', '产品经理', '产品运营', '用户增长', '运营'],
-  后端: ['后端', 'Java', 'Go', '服务端', '开发工程师', '架构'],
-  数据分析: ['数据分析', '数据', 'SQL', 'BI', '商业分析'],
+  金融: ['金融', '证券', '券商', '银行', '保险', '量化', '风控', '投资', '资本市场'],
+  证券: ['证券', '券商', '研究所', '行业研究', '行研', '分析师'],
+  咨询: ['咨询', '战略咨询', '管理咨询', '咨询顾问', 'PTA'],
+  快消: ['快消', '快速消费品', '消费品', '零售', '品牌', '渠道', '市场部'],
+  互联网: ['互联网', '产品运营', '用户增长'],
 };
-// 泛化词权重低，仅用于弱相关保留，不用于召回扩展
-const weakTerms = ['市场', '营销', '运营', '管理'];
+export const roleSynonyms = {
+  投行: ['投行', '投资银行', 'IBD', '承做', '承销'],
+  基金: ['基金', '公募', '私募', 'PE', 'VC', '资管', '投研'],
+  私募: ['私募', 'PE', 'VC', '股权投资'],
+  商业分析: ['商业分析', '经营分析', 'BA', '战略分析'],
+  市场研究: ['市场研究', '消费者研究', '市调', '用户研究'],
+  品牌营销: ['品牌营销', '品牌管理', '品牌策划', '品牌推广'],
+  管培生: ['管培生', '管理培训生', 'MT'],
+  数据分析: ['数据分析', 'SQL', 'BI', '数据科学'],
+  后端: ['后端', 'Java', 'Go', '服务端', '开发工程师', '架构'],
+  产品经理: ['产品经理', '产品策划', '产品设计'],
+};
+// 跨行业泛化职能词：仅弱相关（0.5），不用于召回扩展、不单独构成相关性门槛
+const weakTerms = ['市场', '营销', '市场营销', '运营', '管理', '产品', '实习', '全职', '校招'];
+// 岗位类型条件（组合检索用）
+const typeTerms = ['实习', '全职', '校招', '日常实习'];
 
 export function splitUserKeywords(raw) {
   return String(raw || '').split(/[,，、;；\s]+/).map(word => word.trim()).filter(Boolean).slice(0, 6);
 }
 
+export function extractTypeTerms(raw) {
+  return splitUserKeywords(raw).filter(word => typeTerms.includes(word));
+}
+
 export function expandUserKeywords(raw) {
   const words = splitUserKeywords(raw);
   const expanded = [];
+  const pushAll = list => { for (const term of list) if (!expanded.includes(term)) expanded.push(term); };
   for (const word of words) {
     expanded.push(word);
     for (const [industry, synonyms] of Object.entries(industrySynonyms)) {
-      if (industry === word || synonyms.includes(word)) {
-        for (const term of synonyms) if (!expanded.includes(term)) expanded.push(term);
-      }
+      if (industry === word || synonyms.includes(word)) pushAll(synonyms);
+    }
+    for (const [role, synonyms] of Object.entries(roleSynonyms)) {
+      if (role === word || synonyms.includes(word)) pushAll(synonyms);
     }
   }
   return expanded.slice(0, 8);
 }
 
-// 关键词相关性：用户词精确命中 2 分，行业同义词命中 1 分，泛化词命中 0.5 分
+// 关键词相关性：用户词精确命中 2 分，行业/职能强同义词 1 分，泛化职能词 0.5 分
 export function keywordRelevance(item, userWords) {
   const text = (item.title || '') + ' ' + (item.snippet || '');
   let score = 0;
   for (const word of userWords) {
     if (text.includes(word)) { score += 2; continue; }
-    for (const [industry, synonyms] of Object.entries(industrySynonyms)) {
-      if ((industry === word || synonyms.includes(word)) && synonyms.some(term => text.includes(term))) {
-        score += 1;
-        break;
+    let hit = false;
+    for (const synonyms of Object.values(industrySynonyms)) {
+      if ((word === Object.keys(industrySynonyms).find(k => industrySynonyms[k] === synonyms) || synonyms.includes(word)) && synonyms.some(term => text.includes(term))) { hit = true; break; }
+    }
+    if (!hit) {
+      for (const synonyms of Object.values(roleSynonyms)) {
+        if ((word === Object.keys(roleSynonyms).find(k => roleSynonyms[k] === synonyms) || synonyms.includes(word)) && synonyms.some(term => text.includes(term))) { hit = true; break; }
       }
     }
+    if (hit) { score += 1; continue; }
     if (weakTerms.includes(word) && text.includes(word)) score += 0.5;
   }
   return score;
@@ -719,7 +741,7 @@ async function runWebSearch(plan, preferredCities, env, requestedChannels, deepS
 
   await Promise.allSettled(tasks);
 
-  const results = interleaveByChannel(buckets, 50, 8);
+  const results = interleaveByChannel(buckets, 50, 12);
   const channelCounts = {};
   for (const item of results) {
     const label = item.engine || '全网多平台';
@@ -1030,26 +1052,42 @@ export async function runSearchPipeline(env, key, candidate, body, deps, hooks =
     throw new DiscoveryError('全网检索暂未获取到公开招聘结果，请检查网络连接或调整搜索关键词后重试。', 502, 'NO_SEARCH_RESULTS');
   }
 
+  // F-03 岗位类型条件（实习/全职/校招）：组合检索，命中标题或摘要才保留
+  const typeFilters = extractTypeTerms(keywords);
+  let typedResults = rawResults;
+  if (typeFilters.length) {
+    typedResults = rawResults.filter(item => {
+      const text = (item.title || '') + ' ' + (item.snippet || '');
+      return typeFilters.some(term => text.includes(term));
+    });
+  }
+
   // F-03：用户有关键词时按相关性过滤明显无关岗位；供给充足（≥12 条）才丢弃 0 相关条目，避免空结果
-  let candidates = rawResults;
+  let candidates = typedResults;
+  let pendingThreshold = 0;
   if (userWords.length) {
-    const ranked = rawResults.map(item => ({ item, relevance: keywordRelevance(item, userWords) }))
+    const ranked = typedResults.map(item => ({ item, relevance: keywordRelevance(item, userWords) }))
       .sort((a, b) => b.relevance - a.relevance);
     const relevant = ranked.filter(entry => entry.relevance > 0).map(entry => entry.item);
+    // 待评估岗位门槛：强相关（≥1）供给充足（≥8 条）时不混入弱相关；否则放宽到 0.5；再不足则保留全部
+    const strong = ranked.filter(entry => entry.relevance >= 1).map(entry => entry.item);
+    // 只要有少量强相关（≥3 条）就坚持 ≥1 门槛，避免弱相关混入待评估区；不足才放宽避免空结果
+    pendingThreshold = strong.length >= 3 ? 1 : (relevant.length >= 8 ? 0.5 : 0);
     candidates = relevant.length >= 12 ? relevant.slice(0, 50) : ranked.map(entry => entry.item).slice(0, 50);
   }
 
   const enriched = await phase('fetching', () => enrichTopResults(candidates));
   // F-03 检索与评分分离：前 10 进入 AI 评分池，其余保持「待评估」真实岗位
   const scoringPool = enriched.slice(0, Math.min(10, maxJobs));
-  const pendingItems = enriched.slice(scoringPool.length, 50);
+  const pendingCandidates = enriched.slice(scoringPool.length, 50).filter(item =>
+    !userWords.length || keywordRelevance(item, userWords) >= pendingThreshold);
   const allowedUrls = new Set(enriched.map(item => item.url));
   const aiJobs = await phase('matching', () => analyzeAndScoreJobs(key, env, candidate, scoringPool, preferredCities, scoringPool.length));
   const scoredJobs = aiJobs
     .map(raw => normalizeDiscoveredJob(raw, allowedUrls, preferredCities, today))
     .filter(job => job && deps.validateJob(job));
 
-  const pendingJobs = pendingItems
+  const pendingJobs = pendingCandidates
     .map(item => buildPendingJob(item, preferredCities, today))
     .filter(job => job && deps.validateJob(job));
 

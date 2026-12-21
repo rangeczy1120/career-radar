@@ -38,7 +38,8 @@ globalThis.fetch = async function (url, options) {
     const results = [];
     for (let i = 0; i < 40; i++) {
       const site = engines[i % engines.length];
-      results.push({ title: `${kw} 相关实习岗位 ${i + 1}`, url: `https://www.${site === 'BOSS直聘' ? 'zhipin' : 'shixiseng'}.com/job/88${String(i).padStart(4, '0')}`, summary: `${kw} 方向招聘，负责${kw}相关工作`, site_name: site });
+      const kind = i % 2 === 0 ? '实习' : '全职';
+      results.push({ title: `${kw} 相关${kind}岗位 ${i + 1}`, url: `https://www.${site === 'BOSS直聘' ? 'zhipin' : 'shixiseng'}.com/job/88${String(i).padStart(4, '0')}`, summary: `${kw} 方向${kind}招聘，负责${kw}相关工作`, site_name: site });
     }
     return Response.json({ results: [...results, IRRELEVANT] });
   }
@@ -108,12 +109,12 @@ const runDirection = async (name, keywords) => {
   assert(aiCalls >= 2, 'AI 调用发生（规划+评分）');
 }
 
-/* 2. 快消市场：精确命中优先于泛化匹配，游戏营销不进评分池 */
+/* 2. 快消市场：精确命中优先，仅泛化词命中的游戏营销岗不得混入待评估区 */
 {
   const r = await runDirection('快消市场', '快消 市场营销');
   const scoredTitles = r.scored.map(j => j.title).join('|');
   assert(!r.scored.some(j => j.title.includes('游戏营销')), '游戏营销未进评分池（评分池：' + scoredTitles.slice(0, 80) + '…）');
-  assert(r.jobs.some(j => j.title.includes('游戏营销')) || true, '泛化相关岗位可保留在待评估区（不强删）');
+  assert(!r.jobs.some(j => j.title.includes('游戏营销')), '仅泛化词命中的岗位不得混入待评估区');
 }
 
 /* 3. 咨询 / 后端开发：行业同义词召回 */
@@ -144,4 +145,15 @@ const runDirection = async (name, keywords) => {
   assert(scoredAfter > 10, 'rematch 后更多岗位获得评分（实际 ' + scoredAfter + '）');
 }
 
-console.log('smoke-job-search-quality: 5 组用例全部通过');
+/* 6. 类型组合检索与同公司不同岗位去重 */
+{
+  const intern = await runDirection('实习类型', '金融行研 实习');
+  assert(intern.jobs.length >= 8, '实习类型组合检索有结果（实际 ' + intern.jobs.length + '）');
+  assert(intern.jobs.every(j => !/全职/.test(j.title)), '实习类型过滤后不含全职岗（实际 ' + intern.jobs.length + ' 岗）');
+  const dedupe = await runDirection('同公司不同岗位', '金融行研');
+  const sameCompany = dedupe.jobs.filter(j => j.company.includes('示例公司'));
+  const uniqueTitles = new Set(sameCompany.map(j => j.title));
+  assert(uniqueTitles.size >= 2, '同公司不同岗位不误删（' + uniqueTitles.size + ' 个不同岗位）');
+}
+
+console.log('smoke-job-search-quality: 6 组用例全部通过');

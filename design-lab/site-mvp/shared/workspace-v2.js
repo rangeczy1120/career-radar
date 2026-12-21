@@ -1280,6 +1280,7 @@
       return {
         raw,
         id: raw.id,
+        batch: raw.batch || null,
         pendingScore,
         title: raw.title,
         company: raw.company,
@@ -1403,9 +1404,14 @@
         return [job.title, job.company, job.city, job.type, ...job.tracks, job.summary,
           ...job.work, ...job.requirements].join(' ').toLowerCase().includes(query);
       });
-      return matchReady()
-        ? matched.sort((a, b) => b.score - a.score || b.verified.localeCompare(a.verified))
-        : matched;
+      // F-03：本次搜索批次优先展示，其后按评分与核验日期；加载更多只扩展本次结果
+      const sorted = matched.sort((a, b) => {
+        const aNew = a.batch === state.lastBatch ? 0 : 1;
+        const bNew = b.batch === state.lastBatch ? 0 : 1;
+        if (aNew !== bNew) return aNew - bNew;
+        return b.score - a.score || b.verified.localeCompare(a.verified);
+      });
+      return sorted;
     }
 
     function featureHtml(job, photoOverride) {
@@ -1605,7 +1611,12 @@
       if (!visible.some(job => job.id === state.selected)) state.selected = visible[0]?.id || null;
       const verifiedCount = list.filter(job => job.sourceState === '已核验').length;
       if (countEl) {
-        countEl.textContent = list.length ? `${list.length} 个岗位${verifiedCount ? ` · ${verifiedCount} 个已核验` : ''}` : '0 个岗位';
+        const currentCount = state.lastBatch ? list.filter(job => job.batch === state.lastBatch).length : 0;
+        const historyCount = list.length - currentCount;
+        const historyNote = historyCount > 0 ? ` · 历史 ${historyCount} 个` : '';
+        countEl.textContent = list.length
+          ? `${list.length} 个岗位${currentCount ? ` · 本次 ${currentCount} 个` : ''}${historyNote}${verifiedCount ? ` · ${verifiedCount} 个已核验` : ''}`
+          : '0 个岗位';
       }
       renderJobList(visible);
       if (loadMoreBtn) {
@@ -1745,6 +1756,7 @@
         }
         if (task.status === 'completed' && task.result) {
           state.hasCandidate = true;
+          state.lastBatch = task.result.batchId || null;
           if (task.result.feed) applyFeed(task.result.feed);
           const found = task.result.discoveredCount || 0;
           const scored = task.result.scoredCount ?? found;
@@ -1783,6 +1795,8 @@
       if (discoverStatus) discoverStatus.textContent = '正在提交搜索…';
       if (discoverRunBtn) discoverRunBtn.disabled = true;
       const payload = { keywords, cities, replaceSeed: false, maxJobs: 10 };
+      const typeTokens = ['实习', '全职', '校招', '日常实习'].filter(term => keywords.includes(term));
+      if (typeTokens.length) payload.types = typeTokens;
       try {
         const created = await api.discoverJobsAsync(payload);
         showToast('已开始全网搜索，结果就绪后自动展示。');
