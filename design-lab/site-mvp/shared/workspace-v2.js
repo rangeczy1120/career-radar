@@ -1282,6 +1282,7 @@
         id: raw.id,
         batch: raw.batch || null,
         pendingScore,
+        tier: raw.tier || 'match',
         title: raw.title,
         company: raw.company,
         cities: raw.cities || ['全国'],
@@ -1380,7 +1381,7 @@
             <p class="v2-saved-co">${esc(job.company)} · ${esc(job.city)}</p>
             <p class="v2-saved-title">${esc(job.title)}</p>
           </div>
-          <div class="v2-saved-meta"><span class="v2-status" data-kind="${job.statusKind}">${esc(job.status)}</span>${job.pendingScore ? '<span>待评估</span>' : matchReady() ? `<span>匹配 ${job.score} 分</span>` : ''}</div>
+          <div class="v2-saved-meta"><span class="v2-status" data-kind="${job.statusKind}">${esc(job.status)}</span>${job.pendingScore ? (job.tier === 'extended' ? '<span>拓展推荐</span>' : '<span>待评估</span>') : matchReady() ? `<span>匹配 ${job.score} 分</span>` : ''}</div>
           <button class="v2-tile-link" type="button" data-open-job="${esc(job.id)}">查看详情 <span class="arrow" aria-hidden="true">↗</span></button>
           <button class="v2-bookmark is-saved" type="button" data-save="${esc(job.id)}" aria-pressed="true" aria-label="取消收藏">${icon('bookmark')}</button>
         </div>`;
@@ -1409,6 +1410,9 @@
         const aNew = a.batch === state.lastBatch ? 0 : 1;
         const bNew = b.batch === state.lastBatch ? 0 : 1;
         if (aNew !== bNew) return aNew - bNew;
+        const tierWeight = job => (job.tier === 'extended' ? 2 : job.pendingScore ? 1 : 0);
+        const tierDiff = tierWeight(a) - tierWeight(b);
+        if (tierDiff) return tierDiff;
         return b.score - a.score || b.verified.localeCompare(a.verified);
       });
       return sorted;
@@ -1426,7 +1430,7 @@
             <div class="v2-job-meta">
               <span class="v2-status" data-kind="${job.statusKind}">${esc(job.status)}</span>
               <span>核验 ${esc(job.verified)}</span>
-              <span class="meta-score">${job.pendingScore ? '待评估' : `匹配 ${job.score} 分`}</span>
+              <span class="meta-score">${job.pendingScore ? (job.tier === 'extended' ? '拓展推荐' : '待评估') : `匹配 ${job.score} 分`}</span>
             </div>
             <p class="v2-job-work">${esc(job.summary)}</p>
             <dl class="v2-qual">
@@ -1447,7 +1451,7 @@
           <button class="v2-recent-main" type="button" data-open-job="${esc(job.id)}">
             <span class="t">${esc(job.title)}</span>
             <span class="c">${esc(job.company)} · ${esc(job.city)}</span>
-            <span class="m"><span class="v2-status" data-kind="${job.statusKind}">${esc(job.status)}</span><span>核验 ${esc(job.verified)}</span><span class="meta-score">${job.pendingScore ? '待评估' : `${job.score} 分`}</span></span>
+            <span class="m"><span class="v2-status" data-kind="${job.statusKind}">${esc(job.status)}</span><span>核验 ${esc(job.verified)}</span><span class="meta-score">${job.pendingScore ? (job.tier === 'extended' ? '拓展推荐' : '待评估') : `${job.score} 分`}</span></span>
           </button>
           ${bookmarkButton(job)}
         </div>`;
@@ -1499,7 +1503,7 @@
             <h2 class="v2-tile-title">${esc(job.title)}</h2>
             <p class="v2-tile-meta">
               <span class="v2-status" data-kind="${job.statusKind}">${esc(job.status)}</span>
-              ${job.pendingScore ? '<span>待评估</span>' : matchReady() ? `<span>匹配 ${job.score} 分</span>` : '<span title="导入经历并重新匹配后可生成匹配分">待评估</span>'}
+              ${job.pendingScore ? (job.tier === 'extended' ? '<span>拓展推荐</span>' : '<span>待评估</span>') : matchReady() ? `<span>匹配 ${job.score} 分</span>` : '<span title="导入经历并重新匹配后可生成匹配分">待评估</span>'}
               <span>核验 ${esc(job.verified)}</span>
             </p>
             <p class="v2-tile-summary">${esc(job.summary || '')}</p>
@@ -1521,7 +1525,7 @@
           <button class="v2-job-main" type="button" data-select-job="${esc(job.id)}">
             <span class="title">${esc(job.title)}</span>
             <span class="company">${esc(job.company)}</span>
-            <span class="meta"><span>${esc(job.city)}</span><span class="v2-status" data-kind="${job.statusKind}">${esc(job.status)}</span><span>核验 ${esc(job.verified)}</span><span class="meta-score">${job.pendingScore ? '待评估' : matchReady() ? `${job.score} 分` : '待评估'}</span></span>
+            <span class="meta"><span>${esc(job.city)}</span><span class="v2-status" data-kind="${job.statusKind}">${esc(job.status)}</span><span>核验 ${esc(job.verified)}</span><span class="meta-score">${job.pendingScore ? (job.tier === 'extended' ? '拓展推荐' : '待评估') : matchReady() ? `${job.score} 分` : '待评估'}</span></span>
           </button>
           ${bookmarkButton(job)}
         </div>`).join('');
@@ -1546,7 +1550,7 @@
       ].filter(Boolean);
 
       const matchHtml = matchReady() ? `
-        <p class="match-summary">${job.pendingScore ? '<strong>待评估</strong><span class="match-dims">可在岗位列表选择「重新匹配」按需生成评分</span>' : `综合匹配 <strong>${job.score} / 100</strong><span class="match-dims">技能 ${job.scores[0]}/40 · 证据 ${job.scores[1]}/35 · 迁移 ${job.scores[2]}/25</span>`}</p>
+        <p class="match-summary">${job.pendingScore ? (job.tier === 'extended' ? '<strong>拓展推荐</strong><span class="match-dims">弱相关岗位，可在岗位列表选择「重新匹配」按需生成评分</span>' : '<strong>待评估</strong><span class="match-dims">可在岗位列表选择「重新匹配」按需生成评分</span>') : `综合匹配 <strong>${job.score} / 100</strong><span class="match-dims">技能 ${job.scores[0]}/40 · 证据 ${job.scores[1]}/35 · 迁移 ${job.scores[2]}/25</span>`}</p>
         <div class="match-list">
           ${matchRows.map(row => `
             <div class="match-row">

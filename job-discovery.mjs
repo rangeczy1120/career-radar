@@ -31,7 +31,7 @@ export const discoveryPhaseText = {
 
 // F-03 词库：区分「行业」与「岗位职能」，各自带强同义词；泛化跨行业职能词单独低权重
 export const industrySynonyms = {
-  金融: ['金融', '证券', '券商', '银行', '保险', '量化', '风控', '投资', '资本市场'],
+  金融: ['金融', '证券', '券商', '银行', '保险', '量化', '风控', '投资', '资本市场', '投研', '研究员', '固收', '权益'],
   证券: ['证券', '券商', '研究所', '行业研究', '行研', '分析师'],
   咨询: ['咨询', '战略咨询', '管理咨询', '咨询顾问', 'PTA'],
   快消: ['快消', '快速消费品', '消费品', '零售', '品牌', '渠道', '市场部'],
@@ -45,6 +45,7 @@ export const roleSynonyms = {
   市场研究: ['市场研究', '消费者研究', '市调', '用户研究'],
   品牌营销: ['品牌营销', '品牌管理', '品牌策划', '品牌推广'],
   管培生: ['管培生', '管理培训生', 'MT'],
+  行研: ['行研', '行业研究', '研究员', '投研', '研究所'],
   数据分析: ['数据分析', 'SQL', 'BI', '数据科学'],
   后端: ['后端', 'Java', 'Go', '服务端', '开发工程师', '架构'],
   产品经理: ['产品经理', '产品策划', '产品设计'],
@@ -69,13 +70,13 @@ export function expandUserKeywords(raw) {
   for (const word of words) {
     expanded.push(word);
     for (const [industry, synonyms] of Object.entries(industrySynonyms)) {
-      if (industry === word || synonyms.includes(word)) pushAll(synonyms);
+      if (industry === word || synonyms.includes(word) || word.includes(industry)) pushAll(synonyms);
     }
     for (const [role, synonyms] of Object.entries(roleSynonyms)) {
-      if (role === word || synonyms.includes(word)) pushAll(synonyms);
+      if (role === word || synonyms.includes(word) || word.includes(role)) pushAll(synonyms);
     }
   }
-  return expanded.slice(0, 8);
+  return expanded.slice(0, 10);
 }
 
 // 关键词相关性：用户词精确命中 2 分，行业/职能强同义词 1 分，泛化职能词 0.5 分
@@ -83,7 +84,8 @@ export function keywordRelevance(item, userWords) {
   const text = (item.title || '') + ' ' + (item.snippet || '');
   let score = 0;
   for (const word of userWords) {
-    if (text.includes(word)) { score += 2; continue; }
+    // 泛化职能词/类型词精确命中仅计弱相关（0.5），避免跨行业泛化词抬高相关性
+    if (text.includes(word)) { score += weakTerms.includes(word) ? 0.5 : 2; continue; }
     let hit = false;
     for (const synonyms of Object.values(industrySynonyms)) {
       if ((word === Object.keys(industrySynonyms).find(k => industrySynonyms[k] === synonyms) || synonyms.includes(word)) && synonyms.some(term => text.includes(term))) { hit = true; break; }
@@ -694,12 +696,12 @@ async function runWebSearch(plan, preferredCities, env, requestedChannels, deepS
     }
   }
   if (enabled.has('tencent')) {
-    for (const kw of keywords.slice(0, 2)) {
+    for (const kw of keywords.slice(0, 3)) {
       tasks.push(guarded('腾讯官网', searchWithTencent(kw, preferredCities)).then(items => addItems('腾讯官网', items, kw)));
     }
   }
   if (enabled.has('meituan')) {
-    for (const kw of keywords.slice(0, 2)) {
+    for (const kw of keywords.slice(0, 3)) {
       tasks.push(guarded('美团官网', searchWithMeituan(kw, preferredCities)).then(items => addItems('美团官网', items, kw)));
     }
   }
@@ -721,6 +723,8 @@ async function runWebSearch(plan, preferredCities, env, requestedChannels, deepS
       'site:liepin.com ' + primaryKw + (cityPart ? ' ' + cityPart : '') + ' 招聘',
       'site:shixiseng.com ' + primaryKw + (cityPart ? ' ' + cityPart : ''),
       'site:jobs.feishu.cn OR site:mokahr.com ' + primaryKw + (cityPart ? ' ' + cityPart : ''),
+      'site:51job.com ' + primaryKw + (cityPart ? ' ' + cityPart : '') + ' 招聘',
+      'site:lagou.com ' + primaryKw + (cityPart ? ' ' + cityPart : ''),
     ];
 
     for (const query of webQueries) {
@@ -791,14 +795,15 @@ async function enrichTopResults(results) {
 }
 
 // F-03：未评分岗位（待评估）——只保留真实来源/链接/摘要/核验日期，不虚构评分与分析字段
-function buildPendingJob(item, preferredCities, today) {
+function buildPendingJob(item, preferredCities, today, tier = 'related') {
   if (!item || !item.title || !isSafePublicUrl(item.url)) return null;
   const company = cleanStr(item.company || item.engine || item.sourceChannel || '公开招聘', 120);
   return {
     id: slugifyId(company, item.title, item.url),
     company,
     title: cleanStr(item.title, 140),
-    type: '待评估岗位',
+    type: tier === 'extended' ? '拓展推荐' : '待评估岗位',
+    tier,
     source: cleanStr(item.engine || item.sourceChannel || '全网公开招聘', 60),
     cities: preferredCities.length ? [...new Set(preferredCities.slice(0, 2))] : ['全国'],
     tracks: ['待评估'],
@@ -1077,21 +1082,38 @@ export async function runSearchPipeline(env, key, candidate, body, deps, hooks =
   }
 
   const enriched = await phase('fetching', () => enrichTopResults(candidates));
-  // F-03 检索与评分分离：前 10 进入 AI 评分池，其余保持「待评估」真实岗位
-  const scoringPool = enriched.slice(0, Math.min(10, maxJobs));
-  const pendingCandidates = enriched.slice(scoringPool.length, 50).filter(item =>
-    !userWords.length || keywordRelevance(item, userWords) >= pendingThreshold);
+  // F-03 检索与评分分离：前 10 进入 AI 评分池（相关供给 ≥5 时排除 0 相关条目），其余保持「待评估」真实岗位
+  const enrichedRanked = enriched.map(item => ({ item, relevance: userWords.length ? keywordRelevance(item, userWords) : 1 }));
+  const relevantSupply = enrichedRanked.filter(entry => entry.relevance >= 0.5).length;
+  const poolFloor = relevantSupply >= 5 ? 0.5 : 0;
+  const scoringPool = enrichedRanked
+    .filter(entry => entry.relevance >= poolFloor)
+    .map(entry => entry.item)
+    .slice(0, Math.min(10, maxJobs));
+  const poolIds = new Set(scoringPool.map(item => item.url));
+  const pendingRanked = enrichedRanked.filter(entry => !poolIds.has(entry.item.url))
+    .sort((a, b) => b.relevance - a.relevance);
+  // 相关岗位（≥阈值）与拓展推荐（0.5 弱相关）分层；核心结果不混入拓展推荐
+  const relatedCandidates = pendingRanked.filter(entry => entry.relevance >= pendingThreshold).map(entry => entry.item);
+  const extendedCandidates = pendingRanked
+    .filter(entry => entry.relevance >= 0.5 && entry.relevance < pendingThreshold)
+    .map(entry => entry.item)
+    .slice(0, 20);
   const allowedUrls = new Set(enriched.map(item => item.url));
   const aiJobs = await phase('matching', () => analyzeAndScoreJobs(key, env, candidate, scoringPool, preferredCities, scoringPool.length));
   const scoredJobs = aiJobs
     .map(raw => normalizeDiscoveredJob(raw, allowedUrls, preferredCities, today))
     .filter(job => job && deps.validateJob(job));
 
-  const pendingJobs = pendingCandidates
-    .map(item => buildPendingJob(item, preferredCities, today))
+  const extendedIds = new Set(extendedCandidates.map(item => item.url));
+  const pendingJobs = [...relatedCandidates, ...extendedCandidates]
+    .map(item => buildPendingJob(item, preferredCities, today, extendedIds.has(item.url) ? 'extended' : 'related'))
     .filter(job => job && deps.validateJob(job));
 
-  const validJobs = [...scoredJobs, ...pendingJobs].slice(0, 60);
+  const tierWeight = job => (job.tier === 'extended' ? 2 : job.scores === null ? 1 : 0);
+  const validJobs = [...scoredJobs, ...pendingJobs]
+    .sort((a, b) => tierWeight(a) - tierWeight(b))
+    .slice(0, 60);
   if (!validJobs.length) {
     throw new DiscoveryError('已检索到 ' + enriched.length + ' 条网页结果，但未能提取出结构化有效岗位，请重试或补充简历技能关键词。', 502, 'NO_VALID_JOBS');
   }
@@ -1121,6 +1143,8 @@ export async function runSearchPipeline(env, key, candidate, body, deps, hooks =
   return {
     feed: { ...updatedFeed, revision: saved.etag },
     batchId,
+    stageCounts: { raw: rawResults.length, typed: typedResults.length, candidates: candidates.length,
+      scored: scoredJobs.length, pending: pendingJobs.length },
     discoveredCount: validJobs.length,
     scoredCount: scoredJobs.length,
     pendingCount: pendingJobs.length,

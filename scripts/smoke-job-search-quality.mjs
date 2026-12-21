@@ -28,6 +28,7 @@ const env = { BUCKET, DEEPSEEK_API_KEY: 'synthetic-smoke-key', DEEPSEEK_MODEL: '
 const origin = 'https://jobs.test.invalid';
 
 const IRRELEVANT = { title: '游戏营销运营实习生 - 虚构公司', url: 'https://www.nowcoder.com/jobs/detail/999999', summary: '负责游戏活动策划与社群运营', site_name: '牛客网' };
+const WEAK_ONLY = { title: '市场营销管培生（集团总部） - 虚构集团', url: 'https://www.shixiseng.com/intern/777777', summary: '轮岗培养综合管理方向', site_name: '实习僧' };
 let aiCalls = 0;
 globalThis.fetch = async function (url, options) {
   const t = typeof url === 'string' ? url : url.url;
@@ -41,7 +42,7 @@ globalThis.fetch = async function (url, options) {
       const kind = i % 2 === 0 ? '实习' : '全职';
       results.push({ title: `${kw} 相关${kind}岗位 ${i + 1}`, url: `https://www.${site === 'BOSS直聘' ? 'zhipin' : 'shixiseng'}.com/job/88${String(i).padStart(4, '0')}`, summary: `${kw} 方向${kind}招聘，负责${kw}相关工作`, site_name: site });
     }
-    return Response.json({ results: [...results, IRRELEVANT] });
+    return Response.json({ results: [...results, IRRELEVANT, WEAK_ONLY] });
   }
   if (t.includes('api.deepseek.com/chat/completions')) {
     aiCalls++;
@@ -156,4 +157,18 @@ const runDirection = async (name, keywords) => {
   assert(uniqueTitles.size >= 2, '同公司不同岗位不误删（' + uniqueTitles.size + ' 个不同岗位）');
 }
 
-console.log('smoke-job-search-quality: 6 组用例全部通过');
+/* 7. 三层分级：拓展推荐（仅弱相关）排最后且明确标注，不混入核心结果 */
+{
+  const r = await runDirection('三层分级', '快消 市场营销');
+  const weak = r.jobs.find(j => j.title.includes('市场营销管培生'));
+  assert(weak, '弱相关岗位进入拓展推荐层');
+  assert.equal(weak.tier, 'extended', '弱相关岗位标注 extended');
+  assert.equal(weak.scores, null, '拓展推荐无虚构评分');
+  const relatedIndex = r.jobs.findIndex(j => j.tier === 'related');
+  const weakIndex = r.jobs.indexOf(weak);
+  assert(weakIndex > relatedIndex || relatedIndex === -1, '拓展推荐排在相关岗位之后');
+  const core = r.jobs.slice(0, r.scored.length);
+  assert(core.every(j => j.tier !== 'extended'), '拓展推荐不混入核心（评分）结果');
+}
+
+console.log('smoke-job-search-quality: 7 组用例全部通过');
