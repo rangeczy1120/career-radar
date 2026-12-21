@@ -29,6 +29,54 @@ export const discoveryPhaseText = {
   matching: '正在进行AI匹配与评分',
 };
 
+// F-03 行业关键词及同义词（用户词优先：命中行业时展开同义词提高召回，不虚构岗位）
+export const industrySynonyms = {
+  金融: ['金融', '证券', '券商', '银行', '基金', '投行', '投资', '行业研究', '行研', '量化', '风控', '保险'],
+  证券: ['证券', '券商', '行业研究', '行研', '研究所', '投行', '分析师'],
+  咨询: ['咨询', '战略咨询', '管理咨询', '商业分析', '咨询顾问', 'PTA'],
+  快消: ['快消', '快速消费品', '消费品', '零售', '市场营销', '品牌', '渠道', '市场部'],
+  互联网: ['互联网', '产品经理', '产品运营', '用户增长', '运营'],
+  后端: ['后端', 'Java', 'Go', '服务端', '开发工程师', '架构'],
+  数据分析: ['数据分析', '数据', 'SQL', 'BI', '商业分析'],
+};
+// 泛化词权重低，仅用于弱相关保留，不用于召回扩展
+const weakTerms = ['市场', '营销', '运营', '管理'];
+
+export function splitUserKeywords(raw) {
+  return String(raw || '').split(/[,，、;；\s]+/).map(word => word.trim()).filter(Boolean).slice(0, 6);
+}
+
+export function expandUserKeywords(raw) {
+  const words = splitUserKeywords(raw);
+  const expanded = [];
+  for (const word of words) {
+    expanded.push(word);
+    for (const [industry, synonyms] of Object.entries(industrySynonyms)) {
+      if (industry === word || synonyms.includes(word)) {
+        for (const term of synonyms) if (!expanded.includes(term)) expanded.push(term);
+      }
+    }
+  }
+  return expanded.slice(0, 8);
+}
+
+// 关键词相关性：用户词精确命中 2 分，行业同义词命中 1 分，泛化词命中 0.5 分
+export function keywordRelevance(item, userWords) {
+  const text = (item.title || '') + ' ' + (item.snippet || '');
+  let score = 0;
+  for (const word of userWords) {
+    if (text.includes(word)) { score += 2; continue; }
+    for (const [industry, synonyms] of Object.entries(industrySynonyms)) {
+      if ((industry === word || synonyms.includes(word)) && synonyms.some(term => text.includes(term))) {
+        score += 1;
+        break;
+      }
+    }
+    if (weakTerms.includes(word) && text.includes(word)) score += 0.5;
+  }
+  return score;
+}
+
 function todayBeijing() {
   return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Shanghai', dateStyle: 'short' }).format(new Date());
 }
@@ -615,7 +663,7 @@ async function runWebSearch(plan, preferredCities, env, requestedChannels, deepS
     return [];
   });
 
-  const keywords = (plan.keywords?.length ? plan.keywords : plan.queries).slice(0, 3);
+  const keywords = (plan.keywords?.length ? plan.keywords : plan.queries).slice(0, 5);
   const tasks = [];
 
   if (enabled.has('nowcoder')) {
@@ -671,7 +719,7 @@ async function runWebSearch(plan, preferredCities, env, requestedChannels, deepS
 
   await Promise.allSettled(tasks);
 
-  const results = interleaveByChannel(buckets, 24, 6);
+  const results = interleaveByChannel(buckets, 50, 8);
   const channelCounts = {};
   for (const item of results) {
     const label = item.engine || '全网多平台';
@@ -720,8 +768,35 @@ async function enrichTopResults(results) {
   return [...enriched, ...rest];
 }
 
-function slugifyId(company, title, url) {
-  const ascii = (company + '-' + title)
+// F-03：未评分岗位（待评估）——只保留真实来源/链接/摘要/核验日期，不虚构评分与分析字段
+function buildPendingJob(item, preferredCities, today) {
+  if (!item || !item.title || !isSafePublicUrl(item.url)) return null;
+  const company = cleanStr(item.company || item.engine || item.sourceChannel || '公开招聘', 120);
+  return {
+    id: slugifyId(company, item.title, item.url),
+    company,
+    title: cleanStr(item.title, 140),
+    type: '待评估岗位',
+    source: cleanStr(item.engine || item.sourceChannel || '全网公开招聘', 60),
+    cities: preferredCities.length ? [...new Set(preferredCities.slice(0, 2))] : ['全国'],
+    tracks: ['待评估'],
+    jd: [cleanStr(item.snippet || item.excerpt, 680, '详见原始招聘页')],
+    scores: null,
+    url: item.url,
+    apply: item.url,
+    deadline: null,
+    eligibility: '待确认',
+    status: 'listed',
+    checked: today,
+    requirement: '点击原始招聘页核对完整任职要求。',
+    evidence: '已检索到该公开招聘页，尚未完成 AI 匹配评分。',
+    gaps: '可在岗位列表选择「重新匹配」按需生成评分。',
+    resume: '评分生成后提供简历改写建议。',
+    study: '评分生成后提供面试准备建议。',
+  };
+}
+
+function slugifyId(company, title, url) {  const ascii = (company + '-' + title)
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
@@ -933,10 +1008,19 @@ export async function runSearchPipeline(env, key, candidate, body, deps, hooks =
   const channels = Array.isArray(body.channels) ? body.channels : undefined;
   const keywords = cleanStr(body.keywords, 160);
   const replaceSeed = body.replaceSeed !== false;
-  const maxJobs = Math.max(3, Math.min(10, Number(body.maxJobs) || 8));
+  // F-03：AI 只对评分池（≤10 个）评分，其余真实岗位以「待评估」入库
+  const maxJobs = Math.max(3, Math.min(10, Number(body.maxJobs) || 10));
   const today = todayBeijing();
+  const batchId = crypto.randomUUID();
+  const userWords = splitUserKeywords(keywords);
 
   const plan = await phase('analyzing', () => planSearchQueries(key, env, candidate, preferredCities, keywords));
+  // F-03：用户关键词与行业同义词优先于简历推断（用户词在前，合并 AI 词，最多 5 个）
+  if (userWords.length) {
+    const mergedKeywords = [...expandUserKeywords(keywords), ...(plan.keywords || [])];
+    plan.keywords = [...new Set(mergedKeywords)].slice(0, 5);
+    plan.userKeywords = userWords;
+  }
   const { results: rawResults, enginesUsed, channelCounts } = await phase('searching', () =>
     runWebSearch(plan, preferredCities, env, channels, key, channelErrors));
   if (hooks.onChannelError) {
@@ -946,13 +1030,30 @@ export async function runSearchPipeline(env, key, candidate, body, deps, hooks =
     throw new DiscoveryError('全网检索暂未获取到公开招聘结果，请检查网络连接或调整搜索关键词后重试。', 502, 'NO_SEARCH_RESULTS');
   }
 
-  const enriched = await phase('fetching', () => enrichTopResults(rawResults));
+  // F-03：用户有关键词时按相关性过滤明显无关岗位；供给充足（≥12 条）才丢弃 0 相关条目，避免空结果
+  let candidates = rawResults;
+  if (userWords.length) {
+    const ranked = rawResults.map(item => ({ item, relevance: keywordRelevance(item, userWords) }))
+      .sort((a, b) => b.relevance - a.relevance);
+    const relevant = ranked.filter(entry => entry.relevance > 0).map(entry => entry.item);
+    candidates = relevant.length >= 12 ? relevant.slice(0, 50) : ranked.map(entry => entry.item).slice(0, 50);
+  }
+
+  const enriched = await phase('fetching', () => enrichTopResults(candidates));
+  // F-03 检索与评分分离：前 10 进入 AI 评分池，其余保持「待评估」真实岗位
+  const scoringPool = enriched.slice(0, Math.min(10, maxJobs));
+  const pendingItems = enriched.slice(scoringPool.length, 50);
   const allowedUrls = new Set(enriched.map(item => item.url));
-  const aiJobs = await phase('matching', () => analyzeAndScoreJobs(key, env, candidate, enriched, preferredCities, maxJobs));
-  const validJobs = aiJobs
+  const aiJobs = await phase('matching', () => analyzeAndScoreJobs(key, env, candidate, scoringPool, preferredCities, scoringPool.length));
+  const scoredJobs = aiJobs
     .map(raw => normalizeDiscoveredJob(raw, allowedUrls, preferredCities, today))
     .filter(job => job && deps.validateJob(job));
 
+  const pendingJobs = pendingItems
+    .map(item => buildPendingJob(item, preferredCities, today))
+    .filter(job => job && deps.validateJob(job));
+
+  const validJobs = [...scoredJobs, ...pendingJobs].slice(0, 60);
   if (!validJobs.length) {
     throw new DiscoveryError('已检索到 ' + enriched.length + ' 条网页结果，但未能提取出结构化有效岗位，请重试或补充简历技能关键词。', 502, 'NO_VALID_JOBS');
   }
@@ -961,10 +1062,11 @@ export async function runSearchPipeline(env, key, candidate, body, deps, hooks =
   const existing = (replaceSeed ? feed.jobs.filter(job => !seedIds.has(job.id)) : feed.jobs)
     .filter(job => job.company !== '全网公开招聘企业' && isLikelyJobResult({ title: job.title, url: job.url, snippet: (job.jd || []).join(' ') }));
   const merged = new Map(existing.map(job => [job.id, job]));
-  for (const job of validJobs) merged.set(job.id, job);
+  // F-03：本次搜索的岗位带 batchId（区分本次与历史，不覆盖既有岗位的批次与收藏/申请引用）
+  for (const job of validJobs) merged.set(job.id, { ...job, batch: batchId });
 
   const finalJobs = [...merged.values()].slice(0, 600);
-  const note = 'DeepSeek 全网检索已匹配 ' + validJobs.length + ' 个真实岗位（检索来源：' +
+  const note = 'DeepSeek 全网检索：评分 ' + scoredJobs.length + ' 个、待评估 ' + pendingJobs.length + ' 个真实岗位（检索来源：' +
     (enginesUsed.length ? enginesUsed.join(' / ') : '公开搜索') + '）。';
   const updatedFeed = {
     schema: seed.schema,
@@ -980,7 +1082,10 @@ export async function runSearchPipeline(env, key, candidate, body, deps, hooks =
 
   return {
     feed: { ...updatedFeed, revision: saved.etag },
+    batchId,
     discoveredCount: validJobs.length,
+    scoredCount: scoredJobs.length,
+    pendingCount: pendingJobs.length,
     searchedCount: enriched.length,
     queries: plan.keywords?.length ? plan.keywords : plan.queries,
     targetRoles: plan.targetRoles,
