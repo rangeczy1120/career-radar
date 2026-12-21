@@ -37,6 +37,7 @@ await Promise.all([
   copyFile(dest('details.mjs'), dest('dist/server/details.mjs')),
   copyFile(dest('additions.mjs'), dest('dist/server/additions.mjs')),
   copyFile(dest('job-discovery.mjs'), dest('dist/server/job-discovery.mjs')),
+  copyFile(dest('job-discovery-task.mjs'), dest('dist/server/job-discovery-task.mjs')),
   copyFile(dest('resume.mjs'), dest('dist/server/resume.mjs')),
   copyFile(dest('resume-sync.mjs'), dest('dist/server/resume-sync.mjs')),
   copyFile(dest('career-profile.mjs'), dest('dist/server/career-profile.mjs')),

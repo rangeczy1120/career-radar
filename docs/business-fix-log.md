@@ -170,3 +170,57 @@
 2. **删除经历与原件关系更正**：前端「删除」调用 `/archive`，仅置 `state='archived'`，经历与 facts/evidenceIds/brief.sourceIds 均保留且可恢复，原件仍被有效引用——**归档时不应清理原件**（清理会破坏恢复与证据追溯）。上轮记录的「孤儿对象」判断有误，已更正：线上验证时留下的 436B 原件属于归档项目，非孤儿。真正的全量清理只在「初始化网站」（`wipeIdentityData` 已含 `project-sources/<id>/` 前缀）。
 3. **回归测试扩展**（`scripts/smoke-project-sources.mjs`，11 组）：新增 1MiB/5MiB/7.5MiB/8MiB 各档 SHA-256 逐字节校验、>8MiB 明确 413、重复上传去重（existing=true 且单一对象）、中断分片清扫（陈旧删除/新近保留）、跨账号分片隔离、归档后原件列表仍可读且禁止继续上传。
 4. **浏览器实测**：1MiB 单包、5/7.5/8MiB 分片（fetch 路径）与 3.5MiB PDF、4.2MiB DOCX、7.5MiB TXT（UI 文件选择器路径，中文名）全部 200，下载 SHA-256 与磁盘原文件一致；8.5MiB 前端预检拦截（零请求）；既有项目事实与证据无变化。
+
+## 2026-12-22 第六轮：F-02 搜岗异步任务化（分支 fix/job-discovery-timeout）
+
+### 变更
+
+1. **异步搜岗任务**（`job-discovery-task.mjs` 新增 + `job-discovery.mjs`/`worker.mjs` 路由）：
+   - `POST /api/jobs/discover` 带 `async:true` 且 `DISCOVERY_ASYNC_ENABLED=1` 时：预检（简历内容/Key，无 AI 调用）→ 立即返回 taskId；执行体与平台解耦（本地进程内 kick；部署后台函数可用 `/api/jobs/discover-run` 触发同一执行体）
+   - `GET /api/jobs/discover-status?task=`：状态/阶段/计时/渠道错误/结果；running 超 3 分钟未心跳 → INTERRUPTED
+   - 幂等：taskId = SHA256(账号+参数)，重复提交复用同一任务；queued→running 用 etag 条件写抢锁，杜绝重复执行/重复计费
+   - 过期任务（24h）机会式清扫；任务整体 deadline（默认 300s，env 可调）→ TASK_TIMEOUT
+   - 严格按账号前缀隔离
+2. **同步接口保留**：不带 async 标志行为不变（兼容未切换的部署），响应新增 timings/channelErrors；未启用异步时 async 请求返回 501 ASYNC_DISABLED（部署负责人配 env 后生效）
+3. **错误分类**（消除统一 502）：BuilderError/DiscoveryError 带 code——NO_API_KEY、AI_UNAUTHORIZED(401)、AI_INSUFFICIENT_BALANCE(402)、AI_RATE_LIMITED(429)、AI_TIMEOUT(504)、AI_NETWORK、AI_UPSTREAM、NO_SEARCH_RESULTS、NO_VALID_JOBS、NO_CANDIDATE_CONTENT、CONCURRENT_CONFLICT、TASK_TIMEOUT、INTERRUPTED、ASYNC_DISABLED
+4. **渠道容错**：runWebSearch 单渠道失败记录 channelErrors 并保留其他渠道结果（原逻辑已部分存在，现补齐记录与透传）
+5. **计费保护**：`requestDeepSeek` chat/completions 网络失败仅重试 1 次（原 2 次）；前端 discover/rematch 不再盲目网络重试
+6. **前端**（api-client.js + workspace-v2.js，逻辑改动不触视觉）：
+   - 异步创建 → 1.5s 轮询 → 完成应用结果/失败展示分类文案；阶段文案：正在分析求职需求/正在检索招聘渠道/正在获取岗位详情/正在进行AI匹配与评分/搜索完成
+   - 移除虚假进度条（原定时假进度），进度元素保持隐藏
+   - 任务 ID 存按账号作用域的 localStorage，刷新后自动恢复轮询；轮询网络异常 5 次后提示并可刷新恢复；任务 404 → 提示过期并清理
+   - 部署未启用异步时 501 自动回退同步路径
+   - F-01 分片上传代码完整保留
+7. **预览环境**：`DISCOVERY_ASYNC_ENABLED` 默认 1（仅本地预览）；`CAREER_RADAR_PREVIEW_LIVE_AI=0` 强制 Mock AI
+
+### 测试
+
+- 新增 `scripts/smoke-job-discovery-task.mjs` 13 组：快速返回/阶段顺序/逐阶段计时、幂等单次执行、10s/30s 级任务、deadline 超时、402/429/401/无 Key/渠道全挂错误分类、单渠道失败保留结果、INTERRUPTED 恢复、过期清扫、双账号隔离、并发启动保护、同步路径兼容、501 降级
+- 全部 8 个 smoke PASS（含 F-01 无回归）
+- 浏览器实测（Mock 模式）：异步创建+轮询完成并应用结果；刷新恢复轮询（注入键→刷新→自动轮询→完成→清键）；连点 5 次仅 1 次请求；断网轮询显示「连接中断」并保留任务
+
+### 待部署负责人确认
+
+1. 是否启用 `DISCOVERY_ASYNC_ENABLED=1` 及后台执行体（Background Function 触发 `/api/jobs/discover-run`，或同进程长驻服务）
+2. 站点同步函数实际时限（10s/26s/60s）；账号是否为 legacy（Background Functions 需 2025-09-04 后账号）
+3. 免费档 credits 消耗评估（背景任务按 GB-hour 计费）
+
+### 未完成/风险
+
+- 真实 AI 测试未执行（遵守费用控制，等待授权；Mock 全程零费用）
+- 线上 502/504 一线复现待部署后验证；「10 秒限制」未作为已证实根因写入代码假设（异步开关由部署侧控制）
+- 任务结果与岗位 feed 的最终写入仍在执行体内（feed etag 冲突 → CONCURRENT_CONFLICT 任务失败，可重提）
+
+### 第七轮补充（2026-12-22）：真实 AI 测试与缺陷修复
+
+1. **真实 DeepSeek + 真实渠道测试**（3 个虚构求职者场景，本地预览 + 真实 Key）：
+   - 金融·证券研究：总 25.96s（analyzing 557ms / searching 5517ms / fetching 0ms / matching 19150ms），7 个岗位（腾讯/美团/牛客/实习僧/BOSS/Moka/飞书/猎聘 渠道）
+   - 计算机·后端开发：总 16.79s（595/1053/0/14695ms），8 个岗位（渠道同上 + Lark）
+   - 商科·快消市场：总 21.35s（761/972/0/18187ms），7 个岗位（美团市场/沐瞳/乐元素/Garena/Ipsos/泰普尔/丹纳赫等，与「快消/市场营销」关键词基本相关）
+   - 岗位均为真实渠道真实链接，AI 匹配分 25-30/22-25/18-20；创建接口 8-17ms 返回 taskId
+   - **费用：DeepSeek 余额 5.93 → 4.67，累计 ¥1.26，超过 ¥1 预算上限**——其中第一轮 3 场景后余额显示 5.38（计费结算延迟，读数偏小）；发现超支后立即停止一切真实 AI 调用并恢复 Mock 模式。预算管控失当记录在案：单次真实搜岗实际成本约 ¥0.18-0.24（flash 模型，此前估算偏低），下次测试需按此口径预估。
+2. **修复缺陷：阶段上报时机错误**——原实现在阶段「结束时」才上报 phase，导致匹配阶段（最长 19s）期间 UI 显示上一阶段「获取岗位详情」。改为阶段开始时上报 phase（onPhase），结束时记录耗时（onPhaseEnd）；新增 smoke 用例 15（运行中可观测 analyzing→searching→fetching→matching→done）。
+3. **内部执行接口加固**：`/api/jobs/discover-run` 支持 `DISCOVERY_RUN_TOKEN` 令牌保护（生产必须配置），无令牌时仅允许本人任务（本地/测试）；新增 smoke 用例 14。
+4. **部署交接文档**：`docs/deployment/job-discovery-async.md`（环境变量、后台执行体接线方案 A/B、权限、验收、回滚）。
+5. 冲突检查：与 origin/main 无冲突；与 `fix/ui-typesetting-round2` 在 `workspace-v2.js`（搜岗区域）与 `preview-career-profile.mjs` 有重叠，建议排版分支先合并，本分支后 rebase。
+6. F-03 关键词/行业准确性问题（本轮观察到部分结果与关键词相关性弱）**仅记录不处理**，下一阶段单独立项。

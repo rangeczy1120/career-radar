@@ -114,12 +114,13 @@
     }
   }
 
-  async function requestJson(url, options = {}, timeout = TIMEOUTS.default) {
+  async function requestJson(url, options = {}, timeout = TIMEOUTS.default, retryOnNetwork = true) {
     try {
       return await requestOnce(url, options, timeout);
     } catch (err) {
       // 仅超时与断网自动重试一次（间隔 1s）；业务错误（4xx/5xx）不重试，直接展示后端文案。
-      if (isTimeoutError(err) || isNetworkError(err)) {
+      // 计费类接口（搜岗/重新匹配等 AI 调用）传入 retryOnNetwork=false，避免盲目重试导致重复计费。
+      if (retryOnNetwork && (isTimeoutError(err) || isNetworkError(err))) {
         await new Promise(resolve => setTimeout(resolve, 1000));
         try {
           return await requestOnce(url, options, timeout);
@@ -131,19 +132,30 @@
     }
   }
 
-  function postJson(url, body, timeout) {
+  function postJson(url, body, timeout, retryOnNetwork) {
     return requestJson(url, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(body),
-    }, timeout);
+    }, timeout, retryOnNetwork);
   }
 
   /* ---------- 岗位 API ---------- */
   const getJobs = () => requestJson('/api/jobs');
-  const discoverJobs = payload => postJson('/api/jobs/discover', payload || {}, TIMEOUTS.discover);
-  const rematchJobs = () => postJson('/api/jobs/rematch', {}, TIMEOUTS.rematch);
-  const removeJob = id => postJson('/api/jobs/remove', { id });
+  // 搜岗与重新匹配是 AI 计费接口：禁止盲目网络重试，避免重复扣费
+  const discoverJobs = payload => postJson('/api/jobs/discover', payload || {}, TIMEOUTS.discover, false);
+  const rematchJobs = () => postJson('/api/jobs/rematch', {}, TIMEOUTS.rematch, false);
+  const removeJob = id => postJson('/api/jobs/remove', { id }, undefined, false);
+
+  /* ---------- 异步搜岗任务（F-02） ---------- */
+  const discoverJobsAsync = payload => postJson('/api/jobs/discover', { ...(payload || {}), async: true }, 15000, false);
+  const discoverTaskStatus = taskId => requestJson('/api/jobs/discover-status?task=' + encodeURIComponent(taskId), {}, 15000, false);
+
+  /* 搜索任务本地恢复（按账号作用域隔离，仅供页面刷新后恢复轮询状态） */
+  const DISCOVER_TASK_KEY = 'moowork-discover-task';
+  const getDiscoverTask = () => scopedGet(DISCOVER_TASK_KEY, DISCOVER_TASK_KEY);
+  const setDiscoverTask = taskId => scopedSet(DISCOVER_TASK_KEY, DISCOVER_TASK_KEY, String(taskId || ''));
+  const clearDiscoverTask = () => scopedRemove(DISCOVER_TASK_KEY, DISCOVER_TASK_KEY);
 
   /* ---------- 简历与素材 API ---------- */
   const getResume = () => requestJson('/api/resume');
@@ -407,6 +419,7 @@
     getUserId: () => currentUserId,
     getUserName: () => currentUserName,
     getJobs, discoverJobs, rematchJobs, removeJob,
+    discoverJobsAsync, discoverTaskStatus, getDiscoverTask, setDiscoverTask, clearDiscoverTask,
     getResume, putResumeForm, deleteResumeFile, resetDevice,
     getCareerProfile, postCareerProfile, ensureCareerProfile,
     getProjectSources, getProjectSourceDetail, projectSourceDownloadUrl, uploadProjectSource,

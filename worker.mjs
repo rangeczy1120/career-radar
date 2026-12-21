@@ -1,6 +1,6 @@
 import { seed } from './seed.mjs';
 import { html } from './page.mjs';
-import { resumeEndpoint, resumeForMatching } from './resume.mjs';
+import { resumeEndpoint, resumeForMatching, resumeKey } from './resume.mjs';
 import { resumeBuilderEndpoint } from './resume-builder.mjs';
 import { careerProfileEndpoint } from './career-profile.mjs';
 import { projectAsset } from './project-assets.mjs';
@@ -239,6 +239,30 @@ export default {
     if (url.pathname === '/api/jobs/discover' || url.pathname === '/api/jobs/rematch' || url.pathname === '/api/jobs/remove') {
       const key = await feedKeyFor(request);
       return jobDiscoveryEndpoint(env, request, url, { readFeed: b => readFeed(b, key), feedKey: key, validateJob });
+    }
+    if (url.pathname === '/api/jobs/discover-status') {
+      // 异步搜岗任务状态（GET）：按账号前缀隔离读取，附带中断检测
+      const owner = await resumeKey(request);
+      if (!owner) return json({ error: '请先登录个人网站。' }, 401);
+      const { readTaskStatus } = await import('./job-discovery-task.mjs');
+      const task = await readTaskStatus(env.BUCKET, owner, url.searchParams.get('task'));
+      if (!task) return json({ error: '找不到该搜索任务。', code: 'TASK_NOT_FOUND' }, 404);
+      return json(task);
+    }
+    if (url.pathname === '/api/jobs/discover-run') {
+      // 异步搜岗任务执行体（POST）：本地进程内与部署后台函数共用；幂等，仅 queued 任务会被执行。
+      // 内部执行接口 fail-closed：必须携带与 DISCOVERY_RUN_TOKEN 一致的令牌；环境变量未配置时
+      // 一律拒绝（不依赖部署人员正确配置，缺失即默认拒绝）。
+      const owner = await resumeKey(request);
+      if (!owner) return json({ error: '请先登录个人网站。' }, 401);
+      if (request.headers.get('x-discovery-run-token') !== env.DISCOVERY_RUN_TOKEN) {
+        return json({ error: '内部执行接口无权限。' }, 403);
+      }
+      const taskId = url.searchParams.get('task');
+      const key = await feedKeyFor(request);
+      const { executeTask } = await import('./job-discovery-task.mjs');
+      await executeTask(env, owner, taskId, { readFeed: b => readFeed(b, key), feedKey: key, validateJob });
+      return json({ ok: true, taskId });
     }
     if (url.pathname === '/api/resume' || url.pathname === '/api/resume/file') {
       return resumeEndpoint(env.BUCKET, request, url);
