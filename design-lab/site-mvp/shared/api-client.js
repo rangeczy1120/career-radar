@@ -207,27 +207,52 @@
       const blocks = text.split(/\r?\n\s*\r?\n/).map(s => s.trim()).filter(Boolean);
       const sections = [];
       let idx = 1;
+      // 服务端限制 320,000 字：超出部分不提取，原件仍会完整保存。
+      let budget = 300000;
       for (const block of blocks) {
-        for (let pos = 0; pos < block.length; pos += 6000) {
-          sections.push({ label: `第 ${idx++} 段`, text: block.slice(pos, pos + 6000) });
+        for (let pos = 0; pos < block.length && budget > 0; pos += 6000) {
+          const slice = block.slice(pos, pos + Math.min(6000, budget));
+          sections.push({ label: `第 ${idx++} 段`, text: slice });
+          budget -= slice.length;
           if (sections.length >= 200) break;
         }
-        if (sections.length >= 200) break;
+        if (sections.length >= 200 || budget <= 0) break;
       }
       return sections.length ? sections : [{ label: '全文', text: (text.trim() || file.name).slice(0, 6000) }];
     }
     return [{ label: '已保留原件', text: `已上传原件 ${file.name}（${Math.round(file.size / 1024)} KB）。如需逐页解析 PDF/Word 文本，可在旧版工作台项目资料库中完成解析。` }];
   }
 
+  /* F-01 上传：单文件上限 8 MiB。部分托管网关对 multipart 请求体有约 6 MB 缓冲上限（二进制实测约 4.4 MiB），
+   * 超过 3 MiB 的文件改为 ≤3 MiB 分片上传 + upload-complete 组装，避免被网关 413 或中途断连。 */
+  const maxUploadFileBytes = 8 * 1024 * 1024;
+  const uploadChunkBytes = 3 * 1024 * 1024;
+
   async function uploadProjectSource(projectId, file) {
+    if (file.size > maxUploadFileBytes) {
+      const err = new Error('文件超过 8 MiB，请压缩或拆分后再上传。');
+      err.status = 413;
+      throw err;
+    }
     const sections = await extractSimpleSections(file);
-    const fd = new FormData();
-    fd.append('file', file);
-    fd.append('sections', JSON.stringify(sections));
-    return requestJson('/api/career-profile/project-sources/upload?project=' + encodeURIComponent(projectId), {
-      method: 'POST',
-      body: fd,
-    });
+    const uploadUrl = '/api/career-profile/project-sources/upload?project=' + encodeURIComponent(projectId);
+    if (file.size <= uploadChunkBytes) {
+      const fd = new FormData();
+      fd.append('file', file);
+      fd.append('sections', JSON.stringify(sections));
+      return requestJson(uploadUrl, { method: 'POST', body: fd }, 30000);
+    }
+    const uploadId = typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(16).slice(2);
+    const partCount = Math.ceil(file.size / uploadChunkBytes);
+    const chunkUrl = uploadUrl.replace('/upload', '/upload-chunk') + '&upload=' + encodeURIComponent(uploadId) + '&part=';
+    for (let part = 0; part < partCount; part++) {
+      const fd = new FormData();
+      fd.append('file', file.slice(part * uploadChunkBytes, Math.min(file.size, (part + 1) * uploadChunkBytes)));
+      await requestJson(chunkUrl + part, { method: 'POST', body: fd }, 60000);
+    }
+    return postJson('/api/career-profile/project-sources/upload-complete?project=' + encodeURIComponent(projectId) + '&upload=' + encodeURIComponent(uploadId), {
+      name: file.name, parts: Array.from({ length: partCount }, (value, index) => index), sections,
+    }, 60000);
   }
 
   /* ---------- AI 简历生成器 API ---------- */

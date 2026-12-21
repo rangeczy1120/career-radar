@@ -128,3 +128,32 @@
 5. **localStorage 隔离**待前端按协调文档实施；跨设备同步待后端接口（暂缓）。
 6. 注册限流为近似计数（R2 条件写，极端并发下略偏），生产可叠加平台层 WAF 限流。
 
+
+## 2026-12-21 第五轮：F-01 经历库项目原件上传修复（分支 fix/project-source-upload）
+
+### 根因（线上实测 + 本地复现，证据链）
+
+- 线上 `career-radar-workbench.netlify.app` 对 multipart 请求体约 **4.4 MiB** 以上：curl 实测 4352KiB 正常到达应用网关（401 密码门禁），4480KiB 起不稳定，4608KiB 起被 Netlify 网关 **413（空响应体）** 或上传中途 **连接重置**（curl 56）。与 Netlify Functions「缓冲请求 6 MB 上限（二进制有效约 4.5 MB）、不可配置」一致。
+- 浏览器 fetch 收到连接重置 → TypeError → 前端统一文案「网络连接失败」，掩盖真实原因；旧版工作台走同一接口（project-materials-ui.js），故同样失败。
+- 应用自身上限 8 MiB 与网关 4.4 MiB 不匹配，是问题的本质。
+
+### 已提交修复
+
+1. **前端分片上传**（`design-lab/site-mvp/shared/api-client.js`）：文件 ≤3 MiB 走原单包路径；3–8 MiB 切 3 MiB 分片逐片上传后 `upload-complete` 组装；>8 MiB 上传前即明确提示。单包超时 30s、分片/组装 60s。
+2. **后端分片接口**（`project-sources.mjs` + `career-profile.mjs` 路由）：`POST /project-sources/upload-chunk`（multipart，单片 ≤4 MiB）与 `POST /project-sources/upload-complete`（JSON：name/parts/sections，校验齐全后组装入库）。分片存于项目前缀下 `uploadId.part-N`，组装无论成败均在 finally 清理；uploadId 用 idPattern 校验；组装后走原有 `saveSource`（摘要、去重、8 MiB 上限、格式白名单全部复用）。
+3. **健壮性**：`storeUploaded`/`storeUploadedChunk` 对无 content-length 的 chunked 请求不再直接 413，改由字节级校验兜底。
+4. **提取文本上限对齐**：前端 `extractSimpleSections` 总字数限 300,000（服务端 320,000），大文本文件不再因提取文本超限而整次失败；原件始终完整保存。
+5. **回归测试**：新增 `scripts/smoke-project-sources.mjs`（11 组：单包/分片组装逐字节一致、缺片 409、超限 413、格式 400、非法 uploadId/分片号 400、单片超限 413、分片清理、跨账号隔离、列表元数据）。
+
+### 验证证据
+
+- 全部 7 个 smoke PASS（新增 + 既有 6 个无回归）。
+- 本地浏览器实测：TXT/PDF/DOCX/中文名/含空格名小文件 200；7.5 MiB 走 3 片分片 200 且下载 SHA-256 与原文件一致；8.5 MiB 上传前提示「文件超过 8 MiB」且零网络请求；.xyz 明确格式提示；刷新后材料仍在；分片零残留。
+- 线上未登录实测：>4.4 MiB 请求体被网关 413/重置（未绕过门禁，仅观察响应）。
+
+### 未完成与协调事项
+
+1. **线上部署验证未做**：站点密码门禁，需部署负责人提供访问密码或临时测试入口，验证小文件上传与分片路径在线上网关下通过。
+2. **部署层配置**：Netlify 函数缓冲上限不可配置；若仍需单包直传大文件，需部署负责人改走直传存储或流式网关（另见 MIGRATION.md）。本修复通过分片绕开该限制，无需部署侧改动。
+3. **旧版工作台**（project-materials-ui.js）未改前端：线上仍只能传 ≤4.4 MiB 单包；如需对齐需另行立项把分片逻辑移植过去（A 侧文件）。
+4. 失败上传若从未调用 upload-complete（如浏览器中途关闭），分片可能残留（无 TTL）；量级为单次 ≤8 MiB、按账号隔离，列为低风险待办。

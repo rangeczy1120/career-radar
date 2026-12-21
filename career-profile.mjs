@@ -4,7 +4,7 @@ import {
 } from './career-profile-core.mjs';
 import { legacyMaterialDisplay, readResume, resumeHeaders, resumeKey, writeResume } from './resume.mjs';
 import { callDeepSeek, deepSeekKeyFor, DeepSeekFormatError, scrubContacts } from './resume-builder.mjs';
-import { projectSourceGet, projectSourcePost, projectUpload } from './project-sources.mjs';
+import { projectSourceGet, projectSourcePost, projectUpload, projectUploadChunk, projectUploadComplete } from './project-sources.mjs';
 
 const root = '/api/career-profile';
 const requestLimit = 1280 * 1024;
@@ -227,7 +227,9 @@ export async function careerProfileEndpoint(env, request, url) {
       return json({ error: '请求必须来自本站。' }, 403);
     }
     if (action === '/project-sources/upload') return await projectUpload(env.BUCKET, owner, record, url.searchParams, request);
+    if (action === '/project-sources/upload-chunk') return await projectUploadChunk(env.BUCKET, owner, record, url.searchParams, request);
     const data = await readInput(request);
+    if (action === '/project-sources/upload-complete') return await projectUploadComplete(env.BUCKET, owner, record, url.searchParams, data);
     if (action === '/suggest') return json(await suggestFacts(env, owner, data));
     if (action === '/interview') return json(await askInterview(env, owner, record, data));
     if (['/project-sources/suggest', '/project-sources/github', '/project-sources/github-copy'].includes(action)) {
