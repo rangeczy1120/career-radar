@@ -89,6 +89,25 @@ function partKey(prefix, uploadId, part) {
   return prefix + uploadId + '.part-' + part;
 }
 
+// 清扫超过 24 小时未被组装的分片（上传中断/浏览器关闭遗留）。
+// 仅在每次新上传的 part 0 时执行一次，限定页数控制成本；不触碰新近分片（含其他标签页进行中的上传）。
+const stalePartMs = 24 * 60 * 60 * 1000;
+async function sweepStaleParts(bucket, prefix, currentUploadId) {
+  const cutoff = Date.now() - stalePartMs;
+  let cursor;
+  for (let page = 0; page < 3; page++) {
+    const result = await bucket.list({ prefix, limit: 100, cursor, include: ['customMetadata'] });
+    for (const item of result.objects) {
+      if (!item.key.endsWith('.part-') && !/\.part-\d+$/.test(item.key)) continue;
+      if (item.key === partKey(prefix, currentUploadId, item.key.split('.part-')[1])) continue;
+      const uploadedAt = Date.parse(item.customMetadata?.uploadedAt || '');
+      if (!uploadedAt || uploadedAt < cutoff) await bucket.delete(item.key);
+    }
+    if (!result.truncated) break;
+    cursor = result.cursor;
+  }
+}
+
 function checkUploadId(uploadId) {
   if (!idPattern.test(uploadId ?? '')) fail('上传标识无效。', 400);
   return uploadId;
@@ -97,13 +116,14 @@ function checkUploadId(uploadId) {
 async function storeUploadedChunk(bucket, prefix, uploadId, part, request) {
   checkUploadId(uploadId);
   if (!Number.isInteger(part) || part < 0 || part >= maxUploadParts) fail('分片序号无效。', 400);
+  if (part === 0) await sweepStaleParts(bucket, prefix, uploadId).catch(() => {});
   const size = Number(request.headers.get('content-length'));
   if (size && size > maxChunkBytes + 64 * 1024) fail('单个分片超过 4 MiB。', 413);
   let data;
   try { data = await request.formData(); } catch { fail('无法读取上传资料。'); }
   const file = data.get('file');
   if (!file || typeof file === 'string' || !file.size || file.size > maxChunkBytes) fail('单个分片超过 4 MiB。', 413);
-  await bucket.put(partKey(prefix, uploadId, part), await file.arrayBuffer());
+  await bucket.put(partKey(prefix, uploadId, part), await file.arrayBuffer(), { customMetadata: { uploadedAt: new Date().toISOString() } });
   return { part, size: file.size };
 }
 
