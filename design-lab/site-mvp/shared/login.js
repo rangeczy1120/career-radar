@@ -119,6 +119,7 @@
       const payload = { username: values.username.trim(), password: values.password };
       if (mode === 'register' && values.email) payload.email = values.email;
       await postAuth(mode === 'register' ? 'register' : 'login', payload);
+      try { sessionStorage.setItem('moowork:authed', '1'); } catch {}
       location.href = redirectTarget();
     } catch (err) {
       showError(err.message || '操作失败，请稍后重试。', err.status === 409 ? 'username' : null);
@@ -137,7 +138,11 @@
     try {
       const res = await fetch('/api/auth/session', { headers: { accept: 'application/json' }, cache: 'no-store' });
       const data = await res.json();
-      if (data?.authenticated === true && data.user) { location.replace(redirectTarget()); return; }
+      if (data?.authenticated === true && data.user) {
+        try { sessionStorage.setItem('moowork:authed', '1'); } catch {}
+        location.replace(redirectTarget());
+        return;
+      }
     } catch {}
     setMode('login');
   }

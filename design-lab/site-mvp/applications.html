@@ -6,11 +6,11 @@
 <meta name="robots" content="noindex,nofollow">
 <title>申请记录 · MOOWORK</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="shared/site.css?v=20261215a">
+<link rel="stylesheet" href="shared/site.css?v=20261221a">
 <link rel="stylesheet" href="shared/workspace.css?v=20261213f">
-<link rel="stylesheet" href="shared/workspace-v2.css?v=20261215s">
+<link rel="stylesheet" href="shared/workspace-v2.css?v=20261221a">
 <link rel="stylesheet" href="shared/layout-guard.css?v=20261210f">
-<script src="shared/auth-guard.js?v=20261214a"></script>
+<script src="shared/auth-guard.js?v=20261221a"></script>
 </head>
 <body class="v2 v2-applications" data-ws-page="applications" data-fluid="ink">
 <a class="skip" href="#main">跳到主要内容</a>
@@ -65,8 +65,8 @@
       <label style="flex:0 1 130px;font-size:12px">城市
         <input class="select" style="width:100%;margin-top:4px" placeholder="上海" data-app-city>
       </label>
-      <label style="flex:1 1 160px;font-size:12px">绑定简历版本
-        <select class="select" style="width:100%;margin-top:4px" data-app-version-picker><option value="">未绑定版本</option></select>
+      <label style="flex:1 1 160px;font-size:12px">关联简历
+        <select class="select" style="width:100%;margin-top:4px" data-app-version-picker><option value="">不关联简历</option></select>
       </label>
       <button class="btn sm" type="button" data-action="save-new-app">保存申请</button>
       <button class="btn sm secondary" type="button" data-action="close-panels">取消</button>
@@ -108,7 +108,7 @@
       <div class="cal-head">
         <div style="display:flex;align-items:center;gap:8px">
           <button class="mini-btn" type="button" data-cal-prev aria-label="上个月">‹</button>
-          <h2 data-cal-heading>2026 年 12 月 <small>Month view</small></h2>
+          <h2 data-cal-heading>2026 年 12 月</h2>
           <button class="mini-btn" type="button" data-cal-next aria-label="下个月">›</button>
         </div>
         <div class="cal-legend" aria-hidden="true">
@@ -119,8 +119,8 @@
         </div>
       </div>
       <div class="cal-grid" data-calendar></div>
-      <noscript><p class="ws-empty" style="margin:14px">启用 JavaScript 查看交互式示例日历。</p></noscript>
-      <div class="cal-foot"><span>选择有标记的日期查看当日安排</span><span data-cal-today-label>已自动同步岗位截止日与申请事件</span></div>
+      <noscript><p class="ws-empty" style="margin:14px">启用 JavaScript 查看日历。</p></noscript>
+      <div class="cal-foot"><span>点击有标记的日期查看当日安排</span></div>
     </section>
 
     <div class="agenda">
@@ -144,7 +144,7 @@
   <section class="archive-section" aria-label="申请档案">
     <div class="archive-head">
       <h2>申请档案</h2>
-      <p data-archive-summary>Archive · 点击行展开事件时间线与沟通记录</p>
+      <p data-archive-summary></p>
     </div>
     <div class="archive-list" data-archive-list></div>
   </section>
@@ -153,12 +153,12 @@
 <footer class="v2-footer">
   <div class="shell foot">
     <p><strong>MOOWORK</strong> · 申请记录</p>
-    <nav aria-label="页脚导航"><a href="index.html">首页</a><a href="experience.html">经历库</a><a href="jobs.html">岗位探索</a><a href="resume.html">AI 简历</a><a href="versions.html">简历管理</a><a href="/">旧版工作台</a></nav>
+    <nav aria-label="页脚导航"><a href="index.html">首页</a><a href="experience.html">经历库</a><a href="jobs.html">岗位探索</a><a href="resume.html">AI 简历</a><a href="versions.html">简历管理</a></nav>
   </div>
 </footer>
 <script src="shared/api-client.js?v=20261214a"></script>
 <script src="shared/site.js?v=20261214a"></script>
-<script src="shared/workspace.js?v=20261214n"></script>
+<script src="shared/workspace.js?v=20261221a"></script>
 <script src="shared/auth-nav.js?v=20261215c"></script>
 <script src="shared/fluid.js?v=20261213u"></script>
 </body>

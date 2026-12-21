@@ -410,7 +410,7 @@
             <span class="v2-empty-mark" aria-hidden="true"></span>
             <p class="v2-empty-kicker">${hasAny ? 'EXPERIENCE · NO MATCH' : 'EXPERIENCE · 00 RECORDS'}</p>
             <strong>${hasAny ? '没有匹配的经历' : '经历库暂时为空'}</strong>
-            <p>${hasAny ? '换一个关键词或类型，或者清除筛选。' : '经历库是你的「事实地基」：之后生成的每一份简历，都从这里引用内容。'}</p>
+            <p>${hasAny ? '换一个关键词或类型，或者清除筛选。' : '从这里整理经历，后续简历都从这些内容里取材。'}</p>
             ${hasAny ? '' : `<ol class="v2-guide">
               <li><span class="n">STEP 01</span><div><b>从简历导入</b><span>上传 PDF/DOCX，自动读取姓名、教育、实习与项目经历（也可「新建经历」手动录入）</span></div></li>
               <li><span class="n">STEP 02</span><div><b>核对事实</b><span>打开经历逐条核对，点「本人确认」；有原件可「上传项目原件」作为证据</span></div></li>
@@ -573,16 +573,15 @@
             <label class="v2-field">职责与贡献（每行一条事实）<textarea name="contributions" rows="5">${esc(defaultContrib)}</textarea></label>
             <label class="v2-field">成果摘要（每行一条成果）<textarea name="outcomes" rows="5">${esc(defaultOutcomes)}</textarea></label>
           </div>
-          <label class="v2-field">技术栈 / 方法（项目/比赛推荐填写）<input name="methods" type="text" value="${esc(defaultMethods)}" placeholder="如：Python、DeepSeek API、SQL"></label>
+          <label class="v2-field">技术栈 / 方法（项目/比赛推荐填写）<input name="methods" type="text" value="${esc(defaultMethods)}" placeholder="如：Python、SQL、数据分析"></label>
           <label style="display:flex;align-items:center;gap:8px;font-size:13px;margin:4px 0 8px">
             <input type="checkbox" name="autoConfirm" checked>
             保存后将本次填写的事实标记为「本人确认」（可直接用于 AI 简历生成）
           </label>
-          ${!isNew && record.otherFactCount ? `<p class="v2-form-note">本经历还有 ${record.otherFactCount} 条事实（技能 / 方法 / 职责等）不在上方表单中显示，本次保存会原样保留，证据与核验状态不受影响。</p>` : ''}
           <div class="v2-form-actions">
-            <button class="v2-btn v2-btn--primary" type="button" data-save-exp>保存到事实库</button>
+            <button class="v2-btn v2-btn--primary" type="button" data-save-exp>保存</button>
             <button class="v2-btn" type="button" data-cancel>取消</button>
-            <span class="v2-form-note">将真实写入本地存储（/api/career-profile/edit），刷新不丢失。</span>
+            <span class="v2-form-note">刷新后不会丢失。</span>
           </div>
         </form>`;
     }
@@ -796,7 +795,7 @@
       }
 
       state.busy = true;
-      showToast('正在保存到经历事实库…');
+      showToast('保存中…');
       try {
         let updated = await api.postCareerProfile('/edit', {
           revision: state.revision,
@@ -828,7 +827,7 @@
         renderToolbar();
         renderList();
         renderDetail();
-        showToast(isNew ? '已新增经历并写入本地事实库。' : '已保存修改到本地事实库。');
+        showToast('已保存。');
       } catch (err) {
         showToast(err.message || '保存失败，请重试。');
       } finally {
@@ -1010,14 +1009,14 @@
 
     document.addEventListener('click', async event => {
       if (event.target.closest('[data-action="reset-device"]')) {
-        if (!confirm('确定要初始化网站并清空本设备上的全部数据吗？\n\n将彻底删除已上传简历、经历库、简历版本快照、申请记录与收藏，恢复为全新空白状态。')) return;
-        showToast('正在清空本设备全部数据…');
+        if (!confirm('确定要清空全部数据吗？\n\n将删除已上传简历、经历库、简历版本、申请记录与收藏，操作不可恢复。')) return;
+        showToast('正在清空数据…');
         try {
           await api.resetDevice();
-          showToast('网站已初始化完成，即将刷新…');
+          showToast('已清空，即将刷新…');
           setTimeout(() => location.reload(), 400);
         } catch (err) {
-          showToast(err.message || '初始化失败。');
+          showToast(err.message || '清空失败。');
         }
         return;
       }
@@ -1120,7 +1119,7 @@
 
     // 初始化：读取真实经历事实库
     (async () => {
-      listEl.innerHTML = '<div class="v2-empty"><strong>正在加载真实经历事实库…</strong></div>';
+      listEl.innerHTML = '<div class="v2-empty"><strong>正在加载…</strong></div>';
       try {
         const data = await api.ensureCareerProfile(false);
         syncFromProfile(data);
@@ -1129,7 +1128,7 @@
         renderList();
         renderDetail();
       } catch (err) {
-        listEl.innerHTML = `<div class="v2-empty"><strong>无法连接本地经历库</strong>${esc(err.message || '请通过本地服务 http://127.0.0.1:18777/app/ 访问。')}</div>`;
+        listEl.innerHTML = `<div class="v2-empty"><strong>加载失败</strong>${esc(err.message || '请刷新重试。')}</div>`;
         detailEl.innerHTML = '';
       }
     })();
@@ -1147,13 +1146,14 @@
     const detailEl = $('[data-jobs-detail]');
     const browserEl = $('[data-jobs-browser]');
     const searchInput = $('[data-job-search]');
+    const jobSearchForm = $('[data-job-search-form]');
     const citySelect = $('[data-city]');
     const directionSelect = $('[data-direction]');
     const sourceSelect = $('[data-source]');
     const countEl = $('[data-job-count]');
     const discoverPanel = $('[data-discover-panel]');
     const discoverKeywords = $('[data-discover-keywords]');
-    const discoverCities = $('[data-discover-cities]');
+    const discoverCitySet = new Set(['北京', '上海', '深圳', '广州']);
     const discoverStatus = $('[data-discover-status]');
     const discoverProgress = $('[data-discover-progress]');
     const discoverProgressTrack = $('[data-discover-progress-track]');
@@ -1181,6 +1181,13 @@
     };
     const matchReady = () => state.hasCandidate && !state.feedIsDemo;
     const tabs = $$('[data-mode]');
+    const syncIndustryTags = () => {
+      const value = (discoverKeywords?.value || '').trim();
+      $$('[data-industry-tag]').forEach(btn => btn.setAttribute('aria-pressed', String(btn.dataset.industryTag === value)));
+    };
+    const syncCityTags = () => {
+      $$('[data-discover-city-tag]').forEach(btn => btn.setAttribute('aria-pressed', String(discoverCitySet.has(btn.dataset.discoverCityTag))));
+    };
 
     // 通用职业场景摄影：岗位未命中具体行业时，按标题稳定取图
     const GENERAL_PHOTOS = [
@@ -1329,11 +1336,16 @@
         state.city = citySelect.value;
       }
       if (directionSelect) {
-        const dirs = [...new Set(JOBS.flatMap(j => j.tracks))];
+        const counts = new Map();
+        JOBS.forEach(j => j.tracks.forEach(t => counts.set(t, (counts.get(t) || 0) + 1)));
+        const top = [...counts.entries()]
+          .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'zh'))
+          .slice(0, 8).map(([d]) => d);
         const cur = state.direction;
-        directionSelect.innerHTML = `<option value="all">全部方向（${dirs.length}）</option>` +
-          dirs.map(d => `<option value="${esc(d)}">${esc(d)}</option>`).join('');
-        directionSelect.value = dirs.includes(cur) ? cur : 'all';
+        if (cur !== 'all' && !top.includes(cur) && counts.has(cur)) top.unshift(cur);
+        directionSelect.innerHTML = '<option value="all">全部方向</option>' +
+          top.map(d => `<option value="${esc(d)}">${esc(d)}</option>`).join('');
+        directionSelect.value = top.includes(cur) ? cur : 'all';
         state.direction = directionSelect.value;
       }
     }
@@ -1364,7 +1376,7 @@
     function renderSavedPanel() {
       if (!savedList) return;
       if (!saved.size) {
-        savedList.innerHTML = `<p class="v2-saved-empty">还没有收藏的岗位。在岗位卡片右上角点书签即可收藏。</p>`;
+        savedList.innerHTML = `<p class="v2-saved-empty">暂无收藏</p>`;
         return;
       }
       savedList.innerHTML = [...saved].map(id => {
@@ -1450,7 +1462,7 @@
 
     function renderDiscovery() {
       if (!JOBS.length) {
-        leadEl.innerHTML = `<div class="v2-empty"><strong>当前岗位目录为空</strong>点击右上角「全网搜岗」立即根据你的简历实时检索岗位。</div>`;
+        leadEl.innerHTML = `<div class="v2-empty"><strong>暂无岗位</strong><span>输入关键词，或直接检索全网岗位。</span><button class="v2-tile-link" type="button" data-action="toggle-discover-panel">全网搜岗 <span class="arrow" aria-hidden="true">↗</span></button></div>`;
         directionsEl.innerHTML = '';
         return;
       }
@@ -1470,8 +1482,8 @@
       };
       const notice = matchReady() ? ''
         : !state.hasCandidate
-          ? `<p class="v2-discovery-note"><span>尚未导入你的经历与简历，以下岗位暂不显示匹配分。</span><a class="v2-link" href="experience.html">去经历库导入 <svg class="icon" aria-hidden="true"><use href="#i-arrow-up-right"></use></svg></a></p>`
-          : `<p class="v2-discovery-note"><span>尚未按你的简历生成匹配分。</span><button class="v2-link" type="button" data-action="rematch-jobs">重新匹配 <svg class="icon" aria-hidden="true"><use href="#i-arrow-up-right"></use></svg></button></p>`;
+          ? `<p class="v2-discovery-note"><span>导入经历后可显示匹配分。</span><a class="v2-link" href="experience.html">去经历库导入 <svg class="icon" aria-hidden="true"><use href="#i-arrow-up-right"></use></svg></a></p>`
+          : `<p class="v2-discovery-note"><span>重新匹配后可显示匹配分。</span><button class="v2-link" type="button" data-action="rematch-jobs">重新匹配 <svg class="icon" aria-hidden="true"><use href="#i-arrow-up-right"></use></svg></button></p>`;
       leadEl.innerHTML = `${notice}<div class="v2-feature-grid">${tiles.map(job => jobCardHtml(job, photoFor(job))).join('')}</div>`;
       const trackCounts = new Map();
       JOBS.forEach(job => job.tracks.forEach(t => trackCounts.set(t, (trackCounts.get(t) || 0) + 1)));
@@ -1494,8 +1506,7 @@
             <h2 class="v2-tile-title">${esc(job.title)}</h2>
             <p class="v2-tile-meta">
               <span class="v2-status" data-kind="${job.statusKind}">${esc(job.status)}</span>
-              ${matchReady() ? `<span>匹配 ${job.score} 分</span>` : '<span title="导入经历并重新匹配后可生成匹配分">待评估</span>'}
-              <span>核验 ${esc(job.verified)}</span>
+              ${matchReady() ? `<span>匹配 ${job.score} 分</span>` : ''}
             </p>
             <p class="v2-tile-summary">${esc(job.summary || '')}</p>
             <div class="v2-tile-actions">
@@ -1507,7 +1518,7 @@
 
     function renderJobList(list) {
       if (!list.length) {
-        listEl.innerHTML = `<div class="v2-empty"><strong>没有匹配的岗位</strong>换一个关键词或来源条件，或清除筛选。</div>
+        listEl.innerHTML = `<div class="v2-empty"><strong>没有匹配的岗位</strong><span>换个关键词试试，或直接检索全网岗位。</span><button class="v2-tile-link" type="button" data-action="toggle-discover-panel">全网搜岗 <span class="arrow" aria-hidden="true">↗</span></button></div>
           <div style="padding:12px 18px"><button class="v2-textbtn" type="button" data-reset-job-filters>清除筛选</button></div>`;
         return;
       }
@@ -1516,7 +1527,7 @@
           <button class="v2-job-main" type="button" data-select-job="${esc(job.id)}">
             <span class="title">${esc(job.title)}</span>
             <span class="company">${esc(job.company)}</span>
-            <span class="meta"><span>${esc(job.city)}</span><span class="v2-status" data-kind="${job.statusKind}">${esc(job.status)}</span><span>核验 ${esc(job.verified)}</span><span class="meta-score">${matchReady() ? `${job.score} 分` : '待评估'}</span></span>
+            <span class="meta"><span>${esc(job.city)}</span><span class="v2-status" data-kind="${job.statusKind}">${esc(job.status)}</span>${matchReady() ? `<span class="meta-score">${job.score} 分</span>` : ''}</span>
           </button>
           ${bookmarkButton(job)}
         </div>`).join('');
@@ -1526,7 +1537,7 @@
     function renderJobDetail() {
       const job = JOBS.find(item => item.id === state.selected);
       if (!job) {
-        detailEl.innerHTML = `<div class="v2-job-detail"><div class="v2-empty"><strong>没有匹配的岗位</strong>调整关键词或来源条件后重新浏览，或点击右上角「全网搜岗」。</div></div>`;
+        detailEl.innerHTML = `<div class="v2-job-detail"><div class="v2-empty"><strong>没有匹配的岗位</strong><span>调整筛选条件后重新浏览。</span></div></div>`;
         return;
       }
       const existingApps = state.applications || [];
@@ -1550,13 +1561,13 @@
               <span class="match-evidence">${esc(row.text)}</span>
             </div>`).join('')}
         </div>
-        <p class="match-note">基于你的简历与事实库计算；更新资料后可重新匹配。</p>` : !state.hasCandidate ? `
+        <p class="match-note">基于你的简历计算；更新资料后可重新匹配。</p>` : !state.hasCandidate ? `
         <div class="v2-match-empty">
-          <p>还没有可匹配的经历。到经历库导入简历或补全经历后，点击右上角「重新匹配」，这里会给出基于你真实经历的匹配分与依据。</p>
+          <p>暂无匹配分析</p>
           <a class="v2-tile-link" href="experience.html">去经历库导入 <span class="arrow" aria-hidden="true">↗</span></a>
         </div>` : `
         <div class="v2-match-empty">
-          <p>还没有按你的简历生成匹配分。重新匹配后，这里会给出这个岗位与你的匹配依据。</p>
+          <p>暂无匹配分析</p>
           <button class="v2-tile-link" type="button" data-action="rematch-jobs">重新匹配 <span class="arrow" aria-hidden="true">↗</span></button>
         </div>`;
 
@@ -1713,8 +1724,11 @@
       if (state.busy) return;
       state.busy = true;
       const keywords = discoverKeywords?.value.trim() || '';
-      const cities = (discoverCities?.value || '').split(/[、,\s]+/).map(s => s.trim()).filter(Boolean).slice(0, 5);
-      if (discoverStatus) discoverStatus.textContent = '正在调用 DeepSeek 规划检索词并抓取全网招聘岗位，请稍候（约 15–40 秒）…';
+      const cities = [...discoverCitySet];
+      if (discoverStatus) {
+        discoverStatus.textContent = '正在检索全网岗位，请稍候…';
+        discoverStatus.removeAttribute('title');
+      }
       if (discoverRunBtn) discoverRunBtn.disabled = true;
       startDiscoverProgress();
       showToast('正在全网检索岗位…');
@@ -1727,14 +1741,15 @@
         const engines = (res.enginesUsed || []).join(' / ') || '公开检索';
         if (discoverStatus) {
           discoverStatus.textContent = found
-            ? `检索完成：新增 ${found} 个相关岗位（来源：${engines}）。`
-            : `检索完成：未新增相关岗位（来源：${engines}），可调整关键词或城市后重试。`;
+            ? `新增 ${found} 个相关岗位`
+            : '未新增相关岗位，可调整关键词或城市后重试';
+          discoverStatus.title = `来源：${engines}`;
         }
         showToast(found ? `已发现 ${found} 个相关岗位` : '未发现新的相关岗位');
         setMode('search');
       } catch (err) {
         stopDiscoverProgress(false);
-        if (discoverStatus) discoverStatus.textContent = '检索失败：' + (err.message || '请检查简历与网络连接。');
+        if (discoverStatus) discoverStatus.textContent = '检索失败：' + (err.message || '请稍后重试。');
         showToast(err.message || '全网搜岗失败。');
       } finally {
         state.busy = false;
@@ -1797,7 +1812,7 @@
           state.applications = data.applications || [];
         } catch {}
         renderJobDetail();
-        showToast('已写入「申请记录」（服务端），可前往申请记录页追踪进度。');
+        showToast('已记录到「申请记录」，可前往追踪进度。');
       } catch (err) {
         showToast(err.message || '记录申请失败，请重试。');
       } finally {
@@ -1807,11 +1822,40 @@
 
     document.addEventListener('click', event => {
       if (event.target.closest('[data-action="toggle-discover-panel"]')) {
-        if (discoverPanel) discoverPanel.hidden = !discoverPanel.hidden;
-        if (discoverPanel && !discoverPanel.hidden) {
+        if (!discoverPanel) return;
+        const open = discoverPanel.hidden;
+        discoverPanel.hidden = !open;
+        $$('[data-action="toggle-discover-panel"]').forEach(btn => btn.setAttribute('aria-expanded', String(open)));
+        if (open) {
           if (savedPanel && !savedPanel.hidden) setSavedPanel(false);
+          const typed = searchInput?.value.trim() || '';
+          if (discoverKeywords && !discoverKeywords.value.trim() && typed) discoverKeywords.value = typed;
+          syncIndustryTags();
+          discoverPanel.scrollIntoView({ behavior: reduceMotion.matches ? 'auto' : 'smooth', block: 'nearest' });
           discoverKeywords?.focus();
         }
+        return;
+      }
+      if (event.target.closest('[data-action="search-local"]')) {
+        setMode('search');
+        return;
+      }
+      const industryTag = event.target.closest('[data-industry-tag]');
+      if (industryTag) {
+        if (!discoverKeywords) return;
+        const value = industryTag.dataset.industryTag || '';
+        discoverKeywords.value = discoverKeywords.value.trim() === value ? '' : value;
+        syncIndustryTags();
+        discoverKeywords.focus();
+        return;
+      }
+      const cityTag = event.target.closest('[data-discover-city-tag]');
+      if (cityTag) {
+        const city = cityTag.dataset.discoverCityTag;
+        if (discoverCitySet.has(city)) discoverCitySet.delete(city);
+        else if (discoverCitySet.size >= 5) { showToast('最多选择 5 个城市。'); return; }
+        else discoverCitySet.add(city);
+        syncCityTags();
         return;
       }
       if (event.target.closest('[data-action="toggle-saved-panel"]')) {
@@ -1864,7 +1908,7 @@
         if (saved.has(id)) saved.delete(id); else saved.add(id);
         api.writeSavedJobs(saved);
         syncSaved();
-        showToast(saved.has(id) ? '已收藏岗位（与旧版工作台同步）。' : '已取消收藏。');
+        showToast(saved.has(id) ? '已收藏岗位。' : '已取消收藏。');
         return;
       }
       const tile = event.target.closest('.v2-job-tile');
@@ -1893,7 +1937,20 @@
       }
     });
 
-    searchInput?.addEventListener('input', () => { state.query = searchInput.value; renderSearch(); });
+    searchInput?.addEventListener('input', () => {
+      state.query = searchInput.value;
+      if (state.mode !== 'search') {
+        if (searchInput.value.trim()) setMode('search');
+        return;
+      }
+      renderSearch();
+    });
+    jobSearchForm?.addEventListener('submit', event => {
+      event.preventDefault();
+      setMode('search');
+    });
+    syncIndustryTags();
+    syncCityTags();
     citySelect?.addEventListener('change', () => { state.city = citySelect.value; renderSearch(); });
     directionSelect?.addEventListener('change', () => { state.direction = directionSelect.value; renderSearch(); });
     sourceSelect?.addEventListener('change', () => { state.source = sourceSelect.value; renderSearch(); });
@@ -1919,7 +1976,7 @@
           openJob(targetId);
         }
       } catch (err) {
-        leadEl.innerHTML = `<div class="v2-empty"><strong>无法连接本地岗位目录</strong>${esc(err.message || '请通过 http://127.0.0.1:18777/app/ 访问。')}</div>`;
+        leadEl.innerHTML = `<div class="v2-empty"><strong>岗位加载失败</strong>${esc(err.message || '请刷新重试。')}</div>`;
       }
     })();
   }

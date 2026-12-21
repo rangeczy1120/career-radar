@@ -6,11 +6,11 @@
 <meta name="robots" content="noindex,nofollow">
 <title>AI 简历 · MOOWORK</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="shared/site.css?v=20261215a">
+<link rel="stylesheet" href="shared/site.css?v=20261221a">
 <link rel="stylesheet" href="shared/workspace.css?v=20261213f">
-<link rel="stylesheet" href="shared/workspace-v2.css?v=20261215s">
+<link rel="stylesheet" href="shared/workspace-v2.css?v=20261221a">
 <link rel="stylesheet" href="shared/layout-guard.css?v=20261210f">
-<script src="shared/auth-guard.js?v=20261214a"></script>
+<script src="shared/auth-guard.js?v=20261221a"></script>
 </head>
 <body class="v2 v2-resume" data-ws-page="resume" data-fluid="ink">
 <a class="skip" href="#main">跳到主要内容</a>
@@ -40,34 +40,27 @@
     </div>
     <div class="v2-page-actions v2-jobs-actions">
       <button class="v2-act v2-act--primary" type="button" data-action="generate-draft">生成简历 <span class="arrow" aria-hidden="true">↗</span></button>
-      <button class="v2-act" type="button" data-action="save-version">保存版本快照</button>
+      <button class="v2-act" type="button" data-action="save-version">保存版本</button>
       <button class="v2-act" type="button" data-action="export-docx">导出 Word</button>
-      <span class="v2-action-rule" aria-hidden="true"></span>
-      <button class="v2-act" type="button" data-action="reset-device" style="color:#8A4439" title="清空本设备上的全部数据">初始化网站</button>
     </div>
   </header>
 
   <div class="studio-workbench" data-studio>
     <aside class="studio-source" aria-label="岗位与经历素材">
       <section class="rail-card">
-        <div class="rail-head">01 · 目标岗位 <span class="step">Position</span></div>
+        <div class="rail-head">01 · 目标岗位</div>
         <div class="rail-body">
-          <select class="select" aria-label="目标岗位" style="width:100%" data-job-select><option>正在加载真实岗位…</option></select>
-          <div class="job-meta">
-            <strong data-job-company>读取中…</strong>
-            <span class="mono" data-job-sub>—</span>
-          </div>
-          <p class="hint" data-job-hint>选择目标岗位后，勾选下方经历素材并点击「生成简历」。</p>
-          <div class="rail-links"><button class="v2-textbtn" type="button" data-action="save-selection">保存素材组合</button></div>
+          <select class="select" aria-label="目标岗位" style="width:100%" data-job-select><option>正在加载岗位…</option></select>
+          <p class="job-line" data-job-line>—</p>
+          <p class="hint" data-job-hint hidden></p>
         </div>
       </section>
 
       <section class="rail-card">
         <div class="rail-head">02 · 经历素材 <span class="step" data-material-count>0 已选</span></div>
         <div class="rail-body" data-materials>
-          <p class="hint">正在加载真实经历素材…</p>
+          <p class="hint">正在加载经历素材…</p>
         </div>
-        <div class="studio-progress"><span>Selected</span><span class="bar"><i data-progress-bar style="width:0%"></i></span><span data-progress-text>0%</span></div>
       </section>
     </aside>
 
@@ -80,61 +73,32 @@
         <div class="doc-tools doc-status"><span data-doc-status></span><span class="chip warn" data-doc-chip></span></div>
       </div>
 
-      <div class="paper word-classic" data-paper>
-        <div class="paper-name">
-          <h2>林一</h2>
-          <div class="paper-contact">金融科技 · 2027 届<br>示例大学 · 示例城市<br>linyi@example.edu</div>
+      <div class="paper word-classic" data-paper aria-busy="true">
+        <div class="paper-skeleton" role="status" aria-label="正在加载简历">
+          <i></i><i></i><i></i><i></i><i></i><i></i><i></i>
         </div>
-        <p class="paper-role">目标岗位：AI 产品实习生 · 示例科技</p>
-
-        <h3>教育背景</h3>
-        <div class="work-head"><b>示例大学 · 金融科技</b><span>2023 – 2027</span></div>
-        <p>主修课程：数据分析、金融科技导论、产品设计基础。</p>
-
-        <h3>项目经历</h3>
-        <div class="work-head" data-material-block="agent"><b>AI Agent 求职分析项目</b><span>2026 · 个人主导</span></div>
-        <ul data-material-block="agent">
-          <li contenteditable="true" data-bullet="agent-first">整理岗位 JD 与真实经历，设计匹配与简历草稿流程。</li>
-          <li contenteditable="true" data-bullet="agent-second">核对 20 条岗位信息的来源与核验时间，记录可复核的交付。</li>
-        </ul>
-        <div class="ghost-insert" data-ghost>
-          <span>AI 建议：补充量化交付“20 条 JD 来源核对记录”；插入后数字口径仍需本人确认。</span>
-          <button type="button" data-ghost-accept>插入</button><button type="button" data-ghost-dismiss>忽略</button>
-        </div>
-        <div class="work-head"><b>数据分析课程项目</b><span>2025 · 团队 3 人</span></div>
-        <ul><li contenteditable="true">使用 Python 清洗公开数据，输出可复核的分析结论与图表。</li></ul>
-
-        <h3>技能</h3>
-        <p contenteditable="true" data-skills>Python · SQL · 数据分析 · AI Agent · 英文阅读</p>
-
-        <h3>校园经历</h3>
-        <div class="work-head" data-material-block="campus"><b>学生会职业发展部</b><span>2025 · 活动负责人</span></div>
-        <ul data-material-block="campus"><li contenteditable="true">策划并主持 2 场行业分享会，组织简历工作坊并联系校友嘉宾。</li></ul>
-
-        <h3>证据说明</h3>
-        <p style="font-size:9.5px;color:#6C766E">每句正文均可追溯到已确认事实与原文；修改正文不会自动回写经历库，AI 也不会虚构经历或成果。</p>
       </div>
     </section>
 
     <aside class="studio-assist" aria-label="AI 建议与事实依据">
       <section class="rail-card assist-card">
-        <div class="rail-head">岗位重点与改写建议 <span class="step" data-suggest-count>0 条</span></div>
+        <div class="rail-head">建议 <span class="step" data-suggest-count>0 条</span></div>
         <div class="rail-body" data-suggestions>
-          <p class="hint">选择岗位后显示真实 JD 改写建议；AI 生成后显示 JD 优先级分析。</p>
+          <p class="hint">选择岗位后显示改写建议。</p>
         </div>
       </section>
 
       <section class="rail-card">
-        <div class="rail-head">事实依据与引用</div>
+        <div class="rail-head">依据</div>
         <div class="rail-body">
           <div class="assist-evidence" data-citations>
-            <p class="hint">点击「生成简历」后，这里展示每条经历所引用的真实核验事实与项目原文。</p>
+            <p class="hint">生成后显示引用依据</p>
           </div>
         </div>
       </section>
 
       <section class="rail-card">
-        <div class="rail-head">版式与导出 <span class="step">Output</span></div>
+        <div class="rail-head">导出</div>
         <div class="rail-body">
           <select class="select" aria-label="Word 导出模板" style="width:100%" data-word-template><option value="finance-classic">内置 · 金融商科经典单栏（推荐）</option></select>
           <div class="rail-links">
@@ -144,9 +108,8 @@
           </div>
           <label class="check-line">
             <input type="checkbox" data-fact-reviewed>
-            <span>我已核对中央文档中的事实与数据无误，允许导出 Word。</span>
+            <span>我已核对内容无误</span>
           </label>
-          <div class="rail-links"><a class="v2-textbtn" href="versions.html">前往简历管理 ↗</a></div>
         </div>
       </section>
     </aside>
@@ -156,13 +119,13 @@
 <footer class="v2-footer">
   <div class="shell foot">
     <p><strong>MOOWORK</strong> · AI 简历</p>
-    <nav aria-label="页脚导航"><a href="index.html">首页</a><a href="experience.html">经历库</a><a href="jobs.html">岗位探索</a><a href="versions.html">简历管理</a><a href="applications.html">申请记录</a><a href="/">旧版工作台</a></nav>
+    <nav aria-label="页脚导航"><a href="index.html">首页</a><a href="experience.html">经历库</a><a href="jobs.html">岗位探索</a><a href="versions.html">简历管理</a><a href="applications.html">申请记录</a></nav>
   </div>
 </footer>
 <script src="shared/pdf-readers.js?v=20261214g"></script>
 <script src="shared/api-client.js?v=20261214a"></script>
 <script src="shared/site.js?v=20261214a"></script>
-<script src="shared/workspace.js?v=20261214n"></script>
+<script src="shared/workspace.js?v=20261221a"></script>
 <script src="shared/auth-nav.js?v=20261215c"></script>
 <script src="shared/fluid.js?v=20261213u"></script>
 </body>

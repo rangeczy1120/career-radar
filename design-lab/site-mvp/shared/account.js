@@ -82,7 +82,7 @@
   function renderUser(u) {
     user = u;
     nameEl.textContent = u.username || '—';
-    const parts = [u.email || '未绑定邮箱', u.avatarUpdatedAt ? '已设置头像' : '默认头像'];
+    const parts = [u.email || '未填写邮箱', u.avatarUpdatedAt ? '已设置头像' : '默认头像'];
     metaEl.textContent = parts.join(' · ');
     joinedEl.textContent = formatDate(u.createdAt) || '—';
     if (idEl) {
@@ -109,6 +109,7 @@
     try { data = await res.json(); } catch {}
     if (!res.ok) {
       if (res.status === 401) {
+        try { sessionStorage.removeItem('moowork:authed'); } catch {}
         location.replace('login.html?redirect=' + encodeURIComponent('account.html'));
         throw new Error('登录已失效，请重新登录。');
       }
@@ -255,6 +256,29 @@
     }
   });
 
+  $('[data-account-reset]')?.addEventListener('click', async event => {
+    if (!confirm('确定要清空全部数据吗？\n\n将删除已上传简历、经历库、简历版本、申请记录与收藏，操作不可恢复。')) return;
+    const btn = event.currentTarget;
+    btn.disabled = true;
+    btn.textContent = '正在清空…';
+    try {
+      const res = await fetch('/api/reset-device', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ confirm: true }),
+      });
+      let data = null;
+      try { data = await res.json(); } catch {}
+      if (!res.ok) throw new Error(data?.error || '清空失败，请稍后重试。');
+      showMsg('已清空，即将刷新…', 'ok');
+      setTimeout(() => location.reload(), 600);
+    } catch (err) {
+      showMsg(err.message || '清空失败，请稍后重试。', 'err');
+      btn.disabled = false;
+      btn.textContent = '清空本机数据（不可恢复）';
+    }
+  });
+
   logoutBtn?.addEventListener('click', async () => {
     logoutBtn.disabled = true;
     try {
@@ -264,6 +288,7 @@
         body: '{}',
       });
     } catch {}
+    try { sessionStorage.removeItem('moowork:authed'); } catch {}
     location.replace('login.html');
   });
 

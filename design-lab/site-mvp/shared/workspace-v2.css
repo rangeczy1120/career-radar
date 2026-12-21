@@ -251,6 +251,18 @@
 .v2-footer .foot-note{color:var(--v2-faint)}
 
 /* ---------- jobs: discovery ---------- */
+/* 统一搜索区：一个搜索框 + 搜已有岗位 / 全网搜岗 */
+.v2-unified-search{padding:16px 0 2px}
+.v2-job-search{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px}
+.v2-job-search .v2-search{flex:1 1 320px;max-width:560px}
+.v2-job-search .v2-search input{min-height:42px;font-size:15px;border-bottom-color:var(--v2-deep)}
+.v2-search-modes{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 16px}
+.v2-discover-tags{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 12px;margin-top:12px}
+.v2-discover-tags-label{font-size:12px;color:var(--v2-muted);white-space:nowrap}
+.v2-tag-list{display:flex;flex-wrap:wrap;gap:6px}
+.v2-tag{min-height:28px;padding:0 10px;border:1px solid var(--v2-line-strong);border-radius:3px;background:var(--v2-paper);color:var(--v2-ink);font-size:12px;line-height:1;cursor:pointer;transition:background .15s var(--ease),border-color .15s var(--ease),color .15s var(--ease)}
+.v2-tag:hover{border-color:var(--v2-deep)}
+.v2-tag[aria-pressed="true"]{background:var(--v2-deep);border-color:var(--v2-deep);color:var(--cream)}
 .v2-mode-tabs{display:flex;gap:2px;border-bottom:1px solid var(--v2-line);margin-top:0}
 .v2-mode-tabs button{min-height:40px;padding:0 14px;border:0;border-bottom:2px solid transparent;background:none;color:var(--v2-muted);font-size:13.5px;cursor:pointer}
 .v2-mode-tabs button:hover{color:var(--v2-ink)}
@@ -367,7 +379,7 @@
 
 
 /* jobs: search */
-.v2-job-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:12px 0;border-bottom:1px solid var(--v2-line-strong)}
+.v2-job-toolbar{position:sticky;top:66px;z-index:40;display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:12px 0;border-bottom:1px solid var(--v2-line-strong);background:var(--v2-paper)}
 .v2-job-toolbar .v2-search{max-width:320px;flex-basis:260px}
 .v2-job-toolbar .v2-count{margin-left:auto}
 .v2-job-toolbar .v2-link{font-size:12px}
@@ -418,6 +430,9 @@
   .v2-detail,.v2-job-detail{padding:24px 26px 38px}
   .v2-discovery-grid{gap:24px}
   .v2-feature{grid-template-columns:1fr 1fr;gap:16px}
+}
+@media (max-width:1024px){
+  .v2-job-toolbar{position:static}
 }
 @media (max-width:920px){
   .v2-page-head{grid-template-columns:1fr;gap:16px;align-items:start}
@@ -594,6 +609,22 @@
 .v2-resume .v2-textbtn.is-danger{color:#8A4439}
 .v2-resume .v2-textbtn.is-danger:hover{color:#6E3229}
 
+/* 左栏 · 目标岗位单行 & 加载骨架 / 空态 */
+.v2-resume .job-line{margin:0;font-size:13px;line-height:1.6;color:var(--v2-ink);word-break:break-word}
+.v2-resume [data-job-hint]{margin:0}
+.paper-skeleton{display:grid;gap:12px;padding:10px 4px}
+.paper-skeleton i{display:block;height:8px;border-radius:1px;background:rgb(80 107 66 / 10%)}
+.paper-skeleton i:nth-child(1){width:32%;height:18px}
+.paper-skeleton i:nth-child(2){width:46%}
+.paper-skeleton i:nth-child(3){width:86%;margin-top:10px}
+.paper-skeleton i:nth-child(4){width:78%}
+.paper-skeleton i:nth-child(5){width:82%}
+.paper-skeleton i:nth-child(6){width:64%}
+.paper-skeleton i:nth-child(7){width:74%}
+.paper-empty{display:grid;justify-items:center;gap:6px;padding:48px 16px;text-align:center;color:var(--v2-muted);font-size:13px;line-height:1.7}
+.paper-empty strong{font-family:var(--v2-serif);font-size:17px;color:var(--v2-ink)}
+.paper-empty p{margin:0}
+
 /* 01 · 目标岗位 */
 .v2 [data-job-sub]{font-family:var(--mono);font-size:10.5px;letter-spacing:.04em;color:var(--v2-faint)}
 .v2-resume .job-meta{display:grid;gap:2px;min-width:0}
@@ -625,6 +656,15 @@
 .v2 .assist-evidence div:last-child{border-bottom:0;padding-bottom:0}
 .v2 .assist-evidence b{font-family:var(--body);font-weight:600;font-size:13px;color:var(--v2-ink)}
 .v2 .assist-evidence .chip{font-size:10px;padding:2px 7px}
+
+/* 建议分类：岗位重点 + 改写建议（内容补充 / 措辞优化 / 关键词匹配） */
+.suggest-group + .suggest-group{margin-top:14px;padding-top:12px;border-top:1px solid var(--v2-line)}
+.suggest-group-title{margin:0 0 8px;font-size:12.5px;font-weight:600;color:var(--v2-ink)}
+.suggest-cat + .suggest-cat{margin-top:10px}
+.suggest-cat-title{display:flex;align-items:baseline;justify-content:space-between;margin:0 0 5px;font-family:var(--mono);font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--v2-faint)}
+.v2 .suggest-card .suggest-tip-text{display:-webkit-box;margin:0;overflow:hidden;font-size:13px;line-height:1.65;color:var(--v2-muted);-webkit-line-clamp:3;-webkit-box-orient:vertical}
+.v2-resume .suggest-more{margin-top:4px;font-size:12px}
+.suggest-selected{margin:10px 0 0;font-size:12px;color:var(--v2-muted)}
 
 /* 右栏 · 版式与导出 */
 /* 中央纸张实时预览：随「简历模板」下拉切换对应的版式与配色 */
@@ -787,6 +827,14 @@
 .v2 .dialog-doc h3{font-family:var(--v2-serif);font-size:14px;font-weight:600}
 .v2 .dialog-diff h3{font-family:var(--mono);font-size:9.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--v2-muted)}
 .v2 .dialog-diff .tag{border-radius:2px}
+
+/* 版本信息 · 更多信息折叠 */
+.v2 .meta-more{margin-top:12px;border-top:1px solid var(--v2-line);padding-top:10px}
+.v2 .meta-more summary{display:flex;align-items:center;justify-content:space-between;cursor:pointer;font-size:12px;color:var(--v2-muted);list-style:none}
+.v2 .meta-more summary::-webkit-details-marker{display:none}
+.v2 .meta-more summary::after{content:"＋";font-family:var(--mono);font-size:11px;color:var(--v2-faint)}
+.v2 .meta-more[open] summary::after{content:"－"}
+.v2 .meta-more .meta-list{margin:6px 0 0}
 
 /* ---------- 05 · 申请记录 applications ---------- */
 .v2 .app-layout{gap:18px;margin-top:18px}
@@ -965,6 +1013,7 @@
 .account-session-copy{display:grid;gap:2px}
 .account-session-copy b{font-family:var(--v2-serif);font-size:15px;font-weight:600;color:var(--v2-deep)}
 .account-session-copy span{font-size:12px;line-height:1.6;color:var(--v2-muted)}
+.account-danger{margin-top:10px}
 .v2-act--danger{color:#8A4439;border-bottom-color:rgb(138 68 57 / 40%)}
 .v2-act--danger:hover{color:#6E3329;border-bottom-color:#6E3329}
 
