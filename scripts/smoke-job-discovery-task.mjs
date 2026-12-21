@@ -11,7 +11,7 @@ const AI = {
   chatCalls: 0,
   hang: false,
 };
-const CHANNELS = { failNowcoder: false, failAll: false };
+const CHANNELS = { failNowcoder: false, failAll: false, delayMs: 0, noExcerpt: false };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 /* ---------- 内存 BUCKET（etag + customMetadata + list 游标） ---------- */
@@ -58,15 +58,17 @@ const ownerHeader = { 'oai-authenticated-user-id': 'smoke-task-owner' };
 /* ---------- fetch 桩：渠道静态数据 + DeepSeek 可控延迟/错误 ---------- */
 globalThis.fetch = async (url, options) => {
   const target = typeof url === 'string' ? url : url.url;
+  if (CHANNELS.delayMs) await sleep(CHANNELS.delayMs);
   const failChannel = name => {
     if (CHANNELS.failAll) throw new TypeError('all channels down');
     if (name === 'nowcoder' && CHANNELS.failNowcoder) throw new TypeError('nowcoder down');
   };
   if (target.includes('api.deepseek.com/v1/tools/search')) {
     if (CHANNELS.failAll) throw new TypeError('search down');
+    const summary = CHANNELS.noExcerpt ? '' : '负责经营数据分析';
     return Response.json({ results: [
-      { title: '数据分析实习生 - 深圳', url: 'https://www.zhipin.com/job/900001', summary: '负责经营数据分析', content: '虚构内容', site_name: 'BOSS直聘' },
-      { title: '数据产品实习生', url: 'https://www.shixiseng.com/intern/900002', summary: '数据看板设计', content: '虚构内容', site_name: '实习僧' },
+      { title: '数据分析实习生 - 深圳', url: 'https://www.zhipin.com/job/900001', summary, ...(CHANNELS.noExcerpt ? {} : { content: '虚构内容' }), site_name: 'BOSS直聘' },
+      { title: '数据产品实习生', url: 'https://www.shixiseng.com/intern/900002', summary, ...(CHANNELS.noExcerpt ? {} : { content: '虚构内容' }), site_name: '实习僧' },
     ] });
   }
   if (target.includes('api.deepseek.com/chat/completions')) {
@@ -367,4 +369,49 @@ AI.failStatus = null;
   assert.equal(body.code, 'ASYNC_DISABLED');
 }
 
-console.log('smoke-job-discovery-task: 13 组用例全部通过');
+// 14. 内部执行接口令牌保护：生产配置令牌后，无令牌调用被拒
+{
+  AI.delayMs = 400;
+  const payload = { keywords: '令牌保护', cities: ['深圳'], maxJobs: 8 };
+  const created = await discoverAsync(payload);
+  const tokenEnv = { ...env, DISCOVERY_RUN_TOKEN: 'internal-secret-token' };
+  const runWith = async (tokenHeader) => {
+    const headers = { origin, 'oai-authenticated-user-id': 'smoke-task-owner' };
+    if (tokenHeader) headers['x-discovery-run-token'] = tokenHeader;
+    const response = await worker.fetch(new Request(origin + '/api/jobs/discover-run?task=' + created.data.taskId, { headers, method: 'POST' }), tokenEnv);
+    return response.status;
+  };
+  assert.equal(await runWith(null), 403, '无令牌被拒');
+  assert.equal(await runWith('wrong-token'), 403, '错误令牌被拒');
+  assert.equal(await runWith('internal-secret-token'), 200, '正确令牌可执行');
+  const done = await waitDone(created.data.taskId);
+  assert.equal(done.data.status, 'completed');
+  AI.delayMs = 0;
+}
+
+// 15. 运行中阶段可见性：慢任务执行期间轮询能观测到中间阶段（真实阶段反馈的基础）
+{
+  AI.delayMs = 3000;
+  CHANNELS.delayMs = 800; // 让检索/详情阶段有可观测窗口
+  CHANNELS.noExcerpt = true; // 强制走岗位详情抓取路径
+  const created = await discoverAsync({ keywords: '阶段可见性', cities: ['深圳'], maxJobs: 8 });
+  const seen = [];
+  const t0 = Date.now();
+  while (Date.now() - t0 < 40_000) {
+    const s = await statusOf(created.data.taskId);
+    const phase = s.data?.phase;
+    if (phase && !seen.includes(phase)) seen.push(phase);
+    if (['completed', 'failed'].includes(s.data?.status)) break;
+    await sleep(300);
+  }
+  assert(seen.includes('analyzing'), '运行中可见 analyzing（实际 ' + seen.join('→') + '）');
+  assert(seen.includes('searching'), '运行中可见 searching（实际 ' + seen.join('→') + '）');
+  assert(seen.includes('fetching'), '运行中可见 fetching（实际 ' + seen.join('→') + '）');
+  assert(seen.includes('matching'), '运行中可见 matching（实际 ' + seen.join('→') + '）');
+  assert(seen.includes('done'), '完成可见 done（实际 ' + seen.join('→') + '）');
+  AI.delayMs = 0;
+  CHANNELS.delayMs = 0;
+  CHANNELS.noExcerpt = false;
+}
+
+console.log('smoke-job-discovery-task: 15 组用例全部通过');

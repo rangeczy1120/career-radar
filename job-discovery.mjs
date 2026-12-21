@@ -905,7 +905,8 @@ async function analyzeAndScoreJobs(key, env, candidate, searchResults, preferred
 }
 
 // 搜岗流水线（同步接口与异步任务共用）：分阶段计时并通过 hooks 上报真实进度。
-// hooks = { onPhase(phase, ms), onChannelError(channel, message), deadlineMs }
+// hooks = { onPhase(phase) 阶段开始即上报（供 UI 展示当前阶段）, onPhaseEnd(phase, ms) 阶段结束时上报耗时,
+//           onChannelError(channel, message), deadlineMs }
 export async function runSearchPipeline(env, key, candidate, body, deps, hooks = {}) {
   const tStart = Date.now();
   const timings = {};
@@ -917,11 +918,12 @@ export async function runSearchPipeline(env, key, candidate, body, deps, hooks =
   };
   const phase = async (name, work) => {
     checkDeadline();
+    if (hooks.onPhase) await hooks.onPhase(name);
     const t0 = Date.now();
     const result = await work();
     const ms = Date.now() - t0;
     timings[name] = ms;
-    if (hooks.onPhase) await hooks.onPhase(name, ms);
+    if (hooks.onPhaseEnd) await hooks.onPhaseEnd(name, ms);
     return result;
   };
 

@@ -166,8 +166,12 @@ export async function executeTask(env, owner, taskId, deps) {
     const key = await deepSeekKeyFor(env, owner);
     const result = await runSearchPipeline(env, key, candidate, record.request, deps, {
       deadlineMs,
-      onPhase: async (phase, ms) => {
-        await persist({ phase, phases: [phase], timings: { [phase]: ms } });
+      onPhase: async (phase) => {
+        // 阶段开始即上报：轮询中的前端展示的是「当前」阶段
+        await persist({ phase, phases: [phase] });
+      },
+      onPhaseEnd: async (phase, ms) => {
+        await persist({ timings: { [phase]: ms } });
       },
       onChannelError: async (channel, message) => {
         const current = await readTaskRecord(env.BUCKET, owner, taskId);
