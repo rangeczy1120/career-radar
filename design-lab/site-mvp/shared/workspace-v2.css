@@ -938,6 +938,15 @@
 .login-form .v2-field[hidden]{display:none}
 .login-form .v2-field input{min-height:44px;padding:10px 12px;font-size:14px}
 .login-form .v2-field input[aria-invalid="true"]{border-color:#8A4439}
+.login-password{position:relative;display:block}
+.login-password input{width:100%;padding-right:44px}
+.login-eye{position:absolute;right:5px;top:50%;transform:translateY(-50%);display:grid;place-items:center;width:34px;height:34px;padding:0;border:0;border-radius:4px;background:none;color:var(--v2-faint);cursor:pointer;transition:color .15s var(--ease),background .15s var(--ease)}
+.login-eye:hover{color:var(--v2-ink);background:var(--v2-wash)}
+.login-eye:focus-visible{outline:2px solid var(--v2-deep);outline-offset:1px}
+.login-eye svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.login-eye .eye-off{display:none}
+.login-eye[aria-pressed="true"] .eye{display:none}
+.login-eye[aria-pressed="true"] .eye-off{display:block}
 .login-form-note{margin:0;font-size:12.5px;line-height:1.6;color:var(--v2-muted)}
 .login-error{margin:0;padding:9px 11px;border:1px solid rgb(178 91 75 / 40%);background:rgb(231 137 120 / 10%);font-size:12.5px;line-height:1.6;color:#8A4439}
 .login-error[hidden]{display:none}
