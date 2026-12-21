@@ -7,7 +7,7 @@
 <title>岗位探索 · MOOWORK</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="shared/site.css?v=20261215a">
-<link rel="stylesheet" href="shared/workspace-v2.css?v=20261221b">
+<link rel="stylesheet" href="shared/workspace-v2.css?v=20261221c">
 <link rel="stylesheet" href="shared/layout-guard.css?v=20261210f">
 <script src="shared/auth-guard.js?v=20261214a"></script>
 </head>
@@ -44,35 +44,6 @@
     </div>
   </header>
 
-  <section class="v2-discover-panel" data-discover-panel aria-label="全网搜岗">
-    <div class="v2-discover-head">
-      <span class="v2-discover-title">全网搜岗</span>
-      <span class="v2-discover-sub">按关键词与城市检索全网岗位，关键词可留空按简历规划</span>
-    </div>
-    <div class="v2-discover-fields">
-      <label class="v2-field">关键词（可选）
-        <input type="text" placeholder="如：AI Agent、量化、产品实习生、数据分析" data-discover-keywords>
-      </label>
-      <label class="v2-field">目标城市（最多 5 个，空格分隔）
-        <input type="text" value="北京 上海 深圳 广州 武汉" placeholder="北京 上海 深圳 广州" data-discover-cities>
-      </label>
-    </div>
-    <div class="v2-discover-foot">
-      <div class="v2-discover-status">
-        <p class="v2-note" data-discover-status></p>
-        <div class="v2-progress" data-discover-progress hidden>
-          <span class="v2-progress-track" role="progressbar" aria-label="全网检索进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" data-discover-progress-track>
-            <span class="v2-progress-bar" data-discover-progress-bar></span>
-          </span>
-          <b class="v2-progress-pct" data-discover-progress-pct>0%</b>
-        </div>
-      </div>
-      <div class="v2-discover-actions">
-        <button class="v2-act v2-act--primary" type="button" data-action="run-discover">开始检索 <span class="arrow" aria-hidden="true">↗</span></button>
-      </div>
-    </div>
-  </section>
-
   <section class="v2-saved-panel" id="jobs-saved-panel" data-saved-panel hidden aria-label="收藏夹">
     <div class="v2-saved-head">
       <p class="v2-saved-heading">收藏夹</p>
@@ -95,6 +66,35 @@
   </section>
 
   <section class="v2-search-workspace" id="jobs-search" role="tabpanel" aria-label="搜索岗位" data-jobs-search hidden>
+    <section class="v2-discover-panel" data-discover-panel aria-label="全网搜岗">
+      <div class="v2-discover-head">
+        <span class="v2-discover-title">全网搜岗</span>
+        <span class="v2-discover-sub">按关键词与城市检索全网岗位，关键词可留空按简历规划</span>
+      </div>
+      <div class="v2-discover-fields">
+        <label class="v2-field">关键词（可选）
+          <input type="text" placeholder="如：AI Agent、量化、产品实习生、数据分析" data-discover-keywords>
+        </label>
+        <label class="v2-field">目标城市（最多 5 个，空格分隔）
+          <input type="text" value="北京 上海 深圳 广州 武汉" placeholder="北京 上海 深圳 广州" data-discover-cities>
+        </label>
+      </div>
+      <div class="v2-discover-foot">
+        <div class="v2-discover-status">
+          <p class="v2-note" data-discover-status></p>
+          <div class="v2-progress" data-discover-progress hidden>
+            <span class="v2-progress-track" role="progressbar" aria-label="全网检索进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" data-discover-progress-track>
+              <span class="v2-progress-bar" data-discover-progress-bar></span>
+            </span>
+            <b class="v2-progress-pct" data-discover-progress-pct>0%</b>
+          </div>
+        </div>
+        <div class="v2-discover-actions">
+          <button class="v2-act v2-act--primary" type="button" data-action="run-discover">开始检索 <span class="arrow" aria-hidden="true">↗</span></button>
+        </div>
+      </div>
+    </section>
+
     <div class="v2-job-toolbar" role="search">
       <label class="v2-search">
         <svg class="icon" aria-hidden="true"><use href="#i-search"></use></svg>
@@ -159,7 +159,7 @@
 </svg>
 
 <script src="shared/api-client.js?v=20261214a"></script>
-<script src="shared/workspace-v2.js?v=20261221b"></script>
+<script src="shared/workspace-v2.js?v=20261221c"></script>
 <script src="shared/auth-nav.js?v=20261215c"></script>
 <script src="shared/fluid.js?v=20261213u"></script>
 </body>
