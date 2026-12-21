@@ -624,6 +624,14 @@
       }
     }
 
+    function syncResumeUrl() {
+      const params = new URLSearchParams(location.search);
+      if (state.selectedJobId) params.set('job', state.selectedJobId); else params.delete('job');
+      const qs = params.toString();
+      const next = location.pathname + (qs ? '?' + qs : '');
+      if (next !== location.pathname + location.search) history.replaceState(null, '', next);
+    }
+
     // Events
     jobSelect?.addEventListener('change', () => {
       state.selectedJobId = jobSelect.value;
@@ -632,6 +640,7 @@
       renderJobMeta();
       updateStatus('岗位已切换，请重新生成', '待生成', 'warn');
       showToast('已切换目标岗位，请点击「生成简历」重新生成。');
+      syncResumeUrl();
     });
 
     const sampleHref = id => '/api/resume-builder/sample?template=' + encodeURIComponent(id || 'finance-classic');
@@ -893,6 +902,7 @@
         if (jobSelect) jobSelect.value = state.selectedJobId;
         renderJobMeta();
         updateStatus('', '', 'info');
+        if (paramJob) syncResumeUrl();
       } catch (err) {
         updateStatus('加载失败', '加载失败', 'err');
         if (paper) paper.innerHTML = '<div class="paper-empty"><strong>加载失败</strong><p>请刷新重试。</p></div>';

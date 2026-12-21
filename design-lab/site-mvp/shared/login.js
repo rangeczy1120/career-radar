@@ -15,6 +15,8 @@
   const submitBtn = $('[data-auth-submit]');
   const hintLogin = $('[data-auth-hint-login]');
   const hintRegister = $('[data-auth-hint-register]');
+  const titleEl = $('.login-title');
+  const subEl = $('.login-sub');
   let mode = 'login';
   let busy = false;
 
@@ -74,6 +76,9 @@
     if (passwordInput) passwordInput.setAttribute('autocomplete', mode === 'register' ? 'new-password' : 'current-password');
     if (hintLogin) hintLogin.hidden = mode !== 'login';
     if (hintRegister) hintRegister.hidden = mode !== 'register';
+    if (titleEl) titleEl.textContent = mode === 'register' ? '注册哞工' : '登录哞工';
+    if (subEl) subEl.textContent = (mode === 'register' ? '注册' : '登录') + '后即可开始整理经历、生成简历、管理版本与追踪申请。';
+    document.title = (mode === 'register' ? '注册' : '登录') + ' · MOOWORK';
     clearError();
   }
 

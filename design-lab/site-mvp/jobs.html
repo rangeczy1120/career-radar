@@ -5,9 +5,20 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <title>岗位探索 · MOOWORK</title>
-<link rel="icon" href="data:,">
-<link rel="stylesheet" href="shared/site.css?v=20261215a">
-<link rel="stylesheet" href="shared/workspace-v2.css?v=20261221d">
+<link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<meta name="theme-color" content="#F2EFE6">
+<meta name="description" content="岗位探索 · 按关键词、城市与来源浏览岗位，或用全网搜岗检索更多机会。">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="MOOWORK 哞工">
+<meta property="og:title" content="岗位探索 · MOOWORK">
+<meta property="og:description" content="岗位探索 · 按关键词、城市与来源浏览岗位，或用全网搜岗检索更多机会。">
+<meta property="og:image" content="assets/og-cover.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="shared/site.css?v=20261222a">
+<link rel="stylesheet" href="shared/workspace-v2.css?v=20261222a">
 <link rel="stylesheet" href="shared/layout-guard.css?v=20261210f">
 <script src="shared/auth-guard.js?v=20261214a"></script>
 </head>
@@ -30,7 +41,7 @@
 
 <main id="main" class="shell v2-main">
   <figure class="v2-page-banner" aria-hidden="true">
-    <img src="assets/industry/office.webp" alt="" loading="eager">
+    <img width="960" height="640" src="assets/industry/office.webp" alt="" loading="eager">
   </figure>
   <header class="v2-page-head">
     <div class="v2-page-head-main">
@@ -78,6 +89,10 @@
         <label class="v2-field">目标城市（最多 5 个，空格分隔）
           <input type="text" value="北京 上海 深圳 广州 武汉" placeholder="北京 上海 深圳 广州" data-discover-cities>
         </label>
+      </div>
+      <div class="v2-discover-recent" data-discover-recent hidden>
+        <span class="v2-discover-sub">最近搜索</span>
+        <div class="v2-recent-list" data-discover-recent-list></div>
       </div>
       <div class="v2-discover-foot">
         <div class="v2-discover-status">
@@ -159,7 +174,7 @@
 </svg>
 
 <script src="shared/api-client.js?v=20261214a"></script>
-<script src="shared/workspace-v2.js?v=20261221c"></script>
+<script src="shared/workspace-v2.js?v=20261222a"></script>
 <script src="shared/auth-nav.js?v=20261215c"></script>
 <script src="shared/fluid.js?v=20261213u"></script>
 </body>

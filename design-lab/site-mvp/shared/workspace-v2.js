@@ -1119,7 +1119,9 @@
 
     // 初始化：读取真实经历事实库
     (async () => {
-      listEl.innerHTML = '<div class="v2-empty"><strong>正在加载…</strong></div>';
+      listEl.innerHTML = `<div class="v2-skel-list" role="status" aria-label="正在加载经历">
+        ${Array.from({ length: 5 }).map(() => '<div class="v2-skel-row"><i class="a"></i><i class="b"></i><i class="c"></i></div>').join('')}
+      </div>`;
       try {
         const data = await api.ensureCareerProfile(false);
         syncFromProfile(data);
@@ -1153,6 +1155,8 @@
     const discoverPanel = $('[data-discover-panel]');
     const discoverKeywords = $('[data-discover-keywords]');
     const discoverCities = $('[data-discover-cities]');
+    const recentBox = $('[data-discover-recent]');
+    const recentList = $('[data-discover-recent-list]');
     const discoverStatus = $('[data-discover-status]');
     const discoverProgress = $('[data-discover-progress]');
     const discoverProgressTrack = $('[data-discover-progress-track]');
@@ -1162,6 +1166,38 @@
     const savedPanel = $('[data-saved-panel]');
     const savedList = $('[data-saved-list]');
     if (!leadEl || !listEl || !detailEl) return;
+
+    // 全网搜岗：记住上次关键词/城市与最近搜索（仅本机浏览器）
+    const DISCOVER_MEMORY_KEY = 'moowork-discover-memory-v1';
+    let discoverMemory = { keywords: '', cities: '', recent: [] };
+    try {
+      const stored = JSON.parse(localStorage.getItem(DISCOVER_MEMORY_KEY) || 'null');
+      if (stored && typeof stored === 'object') {
+        discoverMemory = {
+          keywords: typeof stored.keywords === 'string' ? stored.keywords.slice(0, 120) : '',
+          cities: typeof stored.cities === 'string' ? stored.cities.slice(0, 120) : '',
+          recent: Array.isArray(stored.recent) ? stored.recent.filter(v => typeof v === 'string' && v.trim()).slice(0, 5) : [],
+        };
+      }
+    } catch {}
+    function renderRecentSearches() {
+      if (!recentBox || !recentList) return;
+      if (!discoverMemory.recent.length) { recentBox.hidden = true; recentList.innerHTML = ''; return; }
+      recentBox.hidden = false;
+      recentList.innerHTML = discoverMemory.recent.map(item =>
+        `<button class="v2-textbtn" type="button" data-recent-keyword="${esc(item)}">${esc(item)}</button>`).join('');
+    }
+    function saveDiscoverMemory(keywords, cities) {
+      const kw = String(keywords || '').trim();
+      discoverMemory.keywords = kw;
+      if (typeof cities === 'string') discoverMemory.cities = cities.trim();
+      if (kw) discoverMemory.recent = [kw, ...discoverMemory.recent.filter(item => item !== kw)].slice(0, 5);
+      try { localStorage.setItem(DISCOVER_MEMORY_KEY, JSON.stringify(discoverMemory)); } catch {}
+      renderRecentSearches();
+    }
+    if (discoverKeywords && discoverMemory.keywords) discoverKeywords.value = discoverMemory.keywords;
+    if (discoverCities && discoverMemory.cities) discoverCities.value = discoverMemory.cities;
+    renderRecentSearches();
 
     let JOBS = [];
     const saved = new Set(); // 账号作用域解析完成后填充（api.ready）
@@ -1179,7 +1215,7 @@
       feedIsDemo: true, // 岗位目录仍是演示数据（匹配分未按用户简历重新计算）
     };
     const matchReady = () => state.hasCandidate && !state.feedIsDemo;
-    const tabs = $$('[data-mode]');
+    const tabs = $$('.v2-mode-tabs [data-mode]');
 
     // 通用职业场景摄影：岗位未命中具体行业时，按标题稳定取图
     const GENERAL_PHOTOS = [
@@ -1189,7 +1225,7 @@
     const PHOTO_POOL = [
       'assets/industry/technology.webp', 'assets/industry/finance.webp', 'assets/industry/consulting.webp',
       'assets/industry/consumer.webp', 'assets/industry/internet.webp', 'assets/industry/office.webp',
-      'assets/industry/exploration.jpg', 'assets/industry/general-industry.webp', 'assets/industry/general-study.webp',
+      'assets/industry/exploration.webp', 'assets/industry/general-industry.webp', 'assets/industry/general-study.webp',
       'assets/industry/general-medical.webp', 'assets/industry/general-code.webp', ...GENERAL_PHOTOS,
     ];
     // 公司 → 职业场景摄影（演示数据阶段按公司业务语境配图：游戏 / 短视频 / 电商 / 本地生活）
@@ -1611,6 +1647,52 @@
       }
       renderJobList(list);
       renderJobDetail();
+      syncUrl();
+    }
+
+    function syncUrl() {
+      const params = new URLSearchParams(location.search);
+      ['mode', 'q', 'city', 'direction', 'source', 'job'].forEach(key => params.delete(key));
+      const inSearch = state.mode === 'search';
+      if (inSearch) {
+        params.set('mode', 'search');
+        if (state.query.trim()) params.set('q', state.query.trim());
+        if (state.city !== 'all') params.set('city', state.city);
+        if (state.direction !== 'all') params.set('direction', state.direction);
+        if (state.source !== 'all') params.set('source', state.source);
+        if (state.selected && JOBS.some(j => j.id === state.selected)) params.set('job', state.selected);
+      }
+      const qs = params.toString();
+      const next = location.pathname + (qs ? '?' + qs : '');
+      if (next !== location.pathname + location.search) history.replaceState(null, '', next);
+    }
+
+    function restoreFromUrl() {
+      const params = new URLSearchParams(location.search);
+      const q = (params.get('q') || '').trim();
+      const pick = (select, value) => {
+        const allowed = select ? [...select.options].map(o => o.value) : [];
+        const next = allowed.includes(value) ? value : 'all';
+        if (select) select.value = next;
+        return next;
+      };
+      state.query = q;
+      if (searchInput) searchInput.value = q;
+      state.city = pick(citySelect, params.get('city') || 'all');
+      state.direction = pick(directionSelect, params.get('direction') || 'all');
+      state.source = pick(sourceSelect, params.get('source') || 'all');
+      const targetId = params.get('job') || '';
+      state.selected = targetId && JOBS.some(j => j.id === targetId) ? targetId : null;
+      state.mobileDetail = false;
+      const wantsSearch = params.get('mode') === 'search' || Boolean(q) ||
+        state.city !== 'all' || state.direction !== 'all' || state.source !== 'all' || Boolean(state.selected);
+      setMode(wantsSearch ? 'search' : 'discover');
+      if (state.mode === 'search' && state.selected) {
+        renderSearch();
+        if (targetId) {
+          window.scrollTo({ top: searchEl.getBoundingClientRect().top + window.scrollY - 78, behavior: reduceMotion.matches ? 'auto' : 'smooth' });
+        }
+      }
     }
 
     function setMode(mode) {
@@ -1626,6 +1708,7 @@
       } else {
         renderSearch();
       }
+      syncUrl();
     }
 
     function openJob(jobId) {
@@ -1670,6 +1753,7 @@
       if (sourceSelect) sourceSelect.value = 'all';
       state.selected = null;
       renderSearch();
+      syncUrl();
     }
 
     function applyFeed(feed) {
@@ -1716,7 +1800,9 @@
       if (state.busy) return;
       state.busy = true;
       const keywords = discoverKeywords?.value.trim() || '';
-      const cities = (discoverCities?.value || '').split(/[、,\s]+/).map(s => s.trim()).filter(Boolean).slice(0, 5);
+      const citiesRaw = (discoverCities?.value || '').trim();
+      const cities = citiesRaw.split(/[、,\s]+/).map(s => s.trim()).filter(Boolean).slice(0, 5);
+      saveDiscoverMemory(keywords, citiesRaw);
       if (discoverStatus) {
         discoverStatus.textContent = '正在检索全网岗位，请稍候…';
         discoverStatus.removeAttribute('title');
@@ -1825,6 +1911,14 @@
         runRematch();
         return;
       }
+      const recentBtn = event.target.closest('[data-recent-keyword]');
+      if (recentBtn) {
+        if (discoverKeywords) {
+          discoverKeywords.value = recentBtn.dataset.recentKeyword || '';
+          discoverKeywords.focus();
+        }
+        return;
+      }
       const modeButton = event.target.closest('[data-mode]');
       if (modeButton) {
         setMode(modeButton.dataset.mode);
@@ -1846,6 +1940,7 @@
         state.selected = selectButton.dataset.selectJob;
         renderJobList(filteredJobs());
         renderJobDetail();
+        syncUrl();
         if (isMobile()) {
           state.mobileDetail = true;
           browserEl.classList.add('is-detail-open');
@@ -1888,14 +1983,16 @@
       }
     });
 
-    searchInput?.addEventListener('input', () => { state.query = searchInput.value; renderSearch(); });
-    citySelect?.addEventListener('change', () => { state.city = citySelect.value; renderSearch(); });
-    directionSelect?.addEventListener('change', () => { state.direction = directionSelect.value; renderSearch(); });
-    sourceSelect?.addEventListener('change', () => { state.source = sourceSelect.value; renderSearch(); });
+    searchInput?.addEventListener('input', () => { state.query = searchInput.value; renderSearch(); syncUrl(); });
+    citySelect?.addEventListener('change', () => { state.city = citySelect.value; renderSearch(); syncUrl(); });
+    directionSelect?.addEventListener('change', () => { state.direction = directionSelect.value; renderSearch(); syncUrl(); });
+    sourceSelect?.addEventListener('change', () => { state.source = sourceSelect.value; renderSearch(); syncUrl(); });
 
     // 初始化：读取真实岗位目录与申请记录（用于「已记录申请」状态）
     (async () => {
-      leadEl.innerHTML = '<div class="v2-empty"><strong>正在加载…</strong></div>';
+      leadEl.innerHTML = `<div class="v2-skel-grid" role="status" aria-label="正在加载岗位">
+        ${Array.from({ length: 4 }).map(() => '<div class="v2-skel-card"><i class="sk-photo"></i><div class="sk-body"><i></i><i></i><i></i><i class="short"></i></div></div>').join('')}
+      </div>`;
       try {
         await api.ready;
         for (const id of api.readSavedJobs()) saved.add(id);
@@ -1908,11 +2005,7 @@
         state.applications = appsData.applications || [];
         state.hasCandidate = hasCandidateData(profileData, resumeData);
         applyFeed(feed);
-        const params = new URLSearchParams(location.search);
-        const targetId = params.get('job');
-        if (targetId && JOBS.some(j => j.id === targetId)) {
-          openJob(targetId);
-        }
+        restoreFromUrl();
       } catch (err) {
         leadEl.innerHTML = `<div class="v2-empty"><strong>岗位加载失败</strong>${esc(err.message || '请刷新重试。')}</div>`;
       }
