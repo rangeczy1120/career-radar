@@ -6,10 +6,10 @@
 <meta name="robots" content="noindex,nofollow">
 <title>岗位探索 · MOOWORK</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="shared/site.css?v=20261221a">
-<link rel="stylesheet" href="shared/workspace-v2.css?v=20261221a">
+<link rel="stylesheet" href="shared/site.css?v=20261215a">
+<link rel="stylesheet" href="shared/workspace-v2.css?v=20261221b">
 <link rel="stylesheet" href="shared/layout-guard.css?v=20261210f">
-<script src="shared/auth-guard.js?v=20261221a"></script>
+<script src="shared/auth-guard.js?v=20261214a"></script>
 </head>
 <body class="v2 v2-jobs" data-v2-page="jobs" data-fluid="ink">
 <a class="skip" href="#main">跳到主要内容</a>
@@ -44,63 +44,30 @@
     </div>
   </header>
 
-  <section class="v2-unified-search" aria-label="岗位搜索">
-    <form class="v2-job-search" role="search" data-job-search-form>
-      <label class="v2-search">
-        <svg class="icon" aria-hidden="true"><use href="#i-search"></use></svg>
-        <input type="search" placeholder="搜索公司、岗位或技能" aria-label="搜索岗位" data-job-search>
-      </label>
-      <div class="v2-search-modes" role="group" aria-label="搜索方式">
-        <button class="v2-act" type="button" data-action="search-local">搜已有岗位</button>
-        <button class="v2-act v2-act--primary" type="button" data-action="toggle-discover-panel" aria-expanded="false" aria-controls="jobs-discover-panel">全网搜岗 <span class="arrow" aria-hidden="true">↗</span></button>
-      </div>
-    </form>
-  </section>
-
-  <section class="v2-discover-panel" id="jobs-discover-panel" data-discover-panel hidden aria-label="全网搜岗">
+  <section class="v2-discover-panel" data-discover-panel aria-label="全网搜岗">
+    <div class="v2-discover-head">
+      <span class="v2-discover-title">全网搜岗</span>
+      <span class="v2-discover-sub">按关键词与城市检索全网岗位，关键词可留空按简历规划</span>
+    </div>
     <div class="v2-discover-fields">
       <label class="v2-field">关键词（可选）
         <input type="text" placeholder="如：AI Agent、量化、产品实习生、数据分析" data-discover-keywords>
       </label>
-    </div>
-    <div class="v2-discover-tags">
-      <span class="v2-discover-tags-label">不知道搜什么？选一个行业</span>
-      <div class="v2-tag-list" data-discover-industry-tags>
-        <button class="v2-tag" type="button" data-industry-tag="互联网" aria-pressed="false">互联网</button>
-        <button class="v2-tag" type="button" data-industry-tag="金融" aria-pressed="false">金融</button>
-        <button class="v2-tag" type="button" data-industry-tag="快消" aria-pressed="false">快消</button>
-        <button class="v2-tag" type="button" data-industry-tag="咨询" aria-pressed="false">咨询</button>
-        <button class="v2-tag" type="button" data-industry-tag="制造" aria-pressed="false">制造</button>
-        <button class="v2-tag" type="button" data-industry-tag="产品" aria-pressed="false">产品</button>
-        <button class="v2-tag" type="button" data-industry-tag="数据" aria-pressed="false">数据</button>
-        <button class="v2-tag" type="button" data-industry-tag="运营" aria-pressed="false">运营</button>
-      </div>
-    </div>
-    <div class="v2-discover-tags">
-      <span class="v2-discover-tags-label">城市（最多 5 个）</span>
-      <div class="v2-tag-list" data-discover-city-tags>
-        <button class="v2-tag" type="button" data-discover-city-tag="北京" aria-pressed="true">北京</button>
-        <button class="v2-tag" type="button" data-discover-city-tag="上海" aria-pressed="true">上海</button>
-        <button class="v2-tag" type="button" data-discover-city-tag="深圳" aria-pressed="true">深圳</button>
-        <button class="v2-tag" type="button" data-discover-city-tag="广州" aria-pressed="true">广州</button>
-        <button class="v2-tag" type="button" data-discover-city-tag="武汉" aria-pressed="false">武汉</button>
-        <button class="v2-tag" type="button" data-discover-city-tag="杭州" aria-pressed="false">杭州</button>
-        <button class="v2-tag" type="button" data-discover-city-tag="成都" aria-pressed="false">成都</button>
-        <button class="v2-tag" type="button" data-discover-city-tag="香港" aria-pressed="false">香港</button>
-      </div>
+      <label class="v2-field">目标城市（最多 5 个，空格分隔）
+        <input type="text" value="北京 上海 深圳 广州 武汉" placeholder="北京 上海 深圳 广州" data-discover-cities>
+      </label>
     </div>
     <div class="v2-discover-foot">
       <div class="v2-discover-status">
+        <p class="v2-note" data-discover-status></p>
         <div class="v2-progress" data-discover-progress hidden>
           <span class="v2-progress-track" role="progressbar" aria-label="全网检索进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" data-discover-progress-track>
             <span class="v2-progress-bar" data-discover-progress-bar></span>
           </span>
           <b class="v2-progress-pct" data-discover-progress-pct>0%</b>
         </div>
-        <p class="v2-note" data-discover-status>按关键词与城市检索全网岗位。</p>
       </div>
       <div class="v2-discover-actions">
-        <button class="v2-act" type="button" data-action="toggle-discover-panel">收起</button>
         <button class="v2-act v2-act--primary" type="button" data-action="run-discover">开始检索 <span class="arrow" aria-hidden="true">↗</span></button>
       </div>
     </div>
@@ -115,7 +82,7 @@
 
   <nav class="v2-mode-tabs" role="tablist" aria-label="岗位浏览模式">
     <button type="button" role="tab" data-mode="discover" aria-selected="true" aria-controls="jobs-discover">发现</button>
-    <button type="button" role="tab" data-mode="search" aria-selected="false" aria-controls="jobs-search">浏览岗位</button>
+    <button type="button" role="tab" data-mode="search" aria-selected="false" aria-controls="jobs-search">搜索岗位</button>
   </nav>
 
   <section class="v2-discovery" id="jobs-discover" role="tabpanel" aria-label="发现岗位" data-jobs-discover>
@@ -127,8 +94,12 @@
     </div>
   </section>
 
-  <section class="v2-search-workspace" id="jobs-search" role="tabpanel" aria-label="浏览岗位" data-jobs-search hidden>
-    <div class="v2-job-toolbar" role="search" aria-label="岗位筛选">
+  <section class="v2-search-workspace" id="jobs-search" role="tabpanel" aria-label="搜索岗位" data-jobs-search hidden>
+    <div class="v2-job-toolbar" role="search">
+      <label class="v2-search">
+        <svg class="icon" aria-hidden="true"><use href="#i-search"></use></svg>
+        <input type="search" placeholder="搜索公司、岗位或技能" aria-label="搜索岗位" data-job-search>
+      </label>
       <select class="v2-select" aria-label="城市" data-city>
         <option value="all">全部城市</option>
         <option value="深圳">深圳</option>
@@ -188,7 +159,7 @@
 </svg>
 
 <script src="shared/api-client.js?v=20261214a"></script>
-<script src="shared/workspace-v2.js?v=20261221a"></script>
+<script src="shared/workspace-v2.js?v=20261221b"></script>
 <script src="shared/auth-nav.js?v=20261215c"></script>
 <script src="shared/fluid.js?v=20261213u"></script>
 </body>

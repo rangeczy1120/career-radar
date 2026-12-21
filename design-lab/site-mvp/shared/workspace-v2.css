@@ -251,23 +251,15 @@
 .v2-footer .foot-note{color:var(--v2-faint)}
 
 /* ---------- jobs: discovery ---------- */
-/* 统一搜索区：一个搜索框 + 搜已有岗位 / 全网搜岗 */
-.v2-unified-search{padding:16px 0 2px}
-.v2-job-search{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px}
-.v2-job-search .v2-search{flex:1 1 320px;max-width:560px}
-.v2-job-search .v2-search input{min-height:42px;font-size:15px;border-bottom-color:var(--v2-deep)}
-.v2-search-modes{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 16px}
-.v2-discover-tags{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 12px;margin-top:12px}
-.v2-discover-tags-label{font-size:12px;color:var(--v2-muted);white-space:nowrap}
-.v2-tag-list{display:flex;flex-wrap:wrap;gap:6px}
-.v2-tag{min-height:28px;padding:0 10px;border:1px solid var(--v2-line-strong);border-radius:3px;background:var(--v2-paper);color:var(--v2-ink);font-size:12px;line-height:1;cursor:pointer;transition:background .15s var(--ease),border-color .15s var(--ease),color .15s var(--ease)}
-.v2-tag:hover{border-color:var(--v2-deep)}
-.v2-tag[aria-pressed="true"]{background:var(--v2-deep);border-color:var(--v2-deep);color:var(--cream)}
 .v2-mode-tabs{display:flex;gap:2px;border-bottom:1px solid var(--v2-line);margin-top:0}
 .v2-mode-tabs button{min-height:40px;padding:0 14px;border:0;border-bottom:2px solid transparent;background:none;color:var(--v2-muted);font-size:13.5px;cursor:pointer}
 .v2-mode-tabs button:hover{color:var(--v2-ink)}
 .v2-mode-tabs button[aria-selected="true"]{color:var(--v2-ink);border-bottom-color:var(--moss)}
 .v2-discover-panel{margin:0 0 18px;padding:16px 18px;border:1px solid var(--v2-line);background:var(--v2-paper-warm)}
+.v2-discover-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin-bottom:10px}
+.v2-discover-title{font-family:var(--v2-serif);font-size:16.5px;font-weight:600;line-height:1.3;color:var(--v2-ink)}
+.v2-discover-sub{font-size:12px;color:var(--v2-muted)}
+.v2-discover-status .v2-note:empty{display:none}
 .v2-discover-fields{display:flex;flex-wrap:wrap;gap:10px}
 .v2-discover-fields .v2-field{flex:1 1 220px;margin:0}
 .v2-discover-foot{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px 18px;margin-top:12px}

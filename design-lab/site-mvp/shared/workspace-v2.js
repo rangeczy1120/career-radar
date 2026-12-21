@@ -1146,14 +1146,13 @@
     const detailEl = $('[data-jobs-detail]');
     const browserEl = $('[data-jobs-browser]');
     const searchInput = $('[data-job-search]');
-    const jobSearchForm = $('[data-job-search-form]');
     const citySelect = $('[data-city]');
     const directionSelect = $('[data-direction]');
     const sourceSelect = $('[data-source]');
     const countEl = $('[data-job-count]');
     const discoverPanel = $('[data-discover-panel]');
     const discoverKeywords = $('[data-discover-keywords]');
-    const discoverCitySet = new Set(['北京', '上海', '深圳', '广州']);
+    const discoverCities = $('[data-discover-cities]');
     const discoverStatus = $('[data-discover-status]');
     const discoverProgress = $('[data-discover-progress]');
     const discoverProgressTrack = $('[data-discover-progress-track]');
@@ -1181,13 +1180,6 @@
     };
     const matchReady = () => state.hasCandidate && !state.feedIsDemo;
     const tabs = $$('[data-mode]');
-    const syncIndustryTags = () => {
-      const value = (discoverKeywords?.value || '').trim();
-      $$('[data-industry-tag]').forEach(btn => btn.setAttribute('aria-pressed', String(btn.dataset.industryTag === value)));
-    };
-    const syncCityTags = () => {
-      $$('[data-discover-city-tag]').forEach(btn => btn.setAttribute('aria-pressed', String(discoverCitySet.has(btn.dataset.discoverCityTag))));
-    };
 
     // 通用职业场景摄影：岗位未命中具体行业时，按标题稳定取图
     const GENERAL_PHOTOS = [
@@ -1462,7 +1454,7 @@
 
     function renderDiscovery() {
       if (!JOBS.length) {
-        leadEl.innerHTML = `<div class="v2-empty"><strong>暂无岗位</strong><span>输入关键词，或直接检索全网岗位。</span><button class="v2-tile-link" type="button" data-action="toggle-discover-panel">全网搜岗 <span class="arrow" aria-hidden="true">↗</span></button></div>`;
+        leadEl.innerHTML = `<div class="v2-empty"><strong>暂无岗位</strong><span>在上方输入关键词与城市，点击「开始检索」。</span></div>`;
         directionsEl.innerHTML = '';
         return;
       }
@@ -1518,7 +1510,7 @@
 
     function renderJobList(list) {
       if (!list.length) {
-        listEl.innerHTML = `<div class="v2-empty"><strong>没有匹配的岗位</strong><span>换个关键词试试，或直接检索全网岗位。</span><button class="v2-tile-link" type="button" data-action="toggle-discover-panel">全网搜岗 <span class="arrow" aria-hidden="true">↗</span></button></div>
+        listEl.innerHTML = `<div class="v2-empty"><strong>没有匹配的岗位</strong><span>换个关键词，或在上方使用「开始检索」。</span></div>
           <div style="padding:12px 18px"><button class="v2-textbtn" type="button" data-reset-job-filters>清除筛选</button></div>`;
         return;
       }
@@ -1724,7 +1716,7 @@
       if (state.busy) return;
       state.busy = true;
       const keywords = discoverKeywords?.value.trim() || '';
-      const cities = [...discoverCitySet];
+      const cities = (discoverCities?.value || '').split(/[、,\s]+/).map(s => s.trim()).filter(Boolean).slice(0, 5);
       if (discoverStatus) {
         discoverStatus.textContent = '正在检索全网岗位，请稍候…';
         discoverStatus.removeAttribute('title');
@@ -1821,49 +1813,8 @@
     }
 
     document.addEventListener('click', event => {
-      if (event.target.closest('[data-action="toggle-discover-panel"]')) {
-        if (!discoverPanel) return;
-        const open = discoverPanel.hidden;
-        discoverPanel.hidden = !open;
-        $$('[data-action="toggle-discover-panel"]').forEach(btn => btn.setAttribute('aria-expanded', String(open)));
-        if (open) {
-          if (savedPanel && !savedPanel.hidden) setSavedPanel(false);
-          const typed = searchInput?.value.trim() || '';
-          if (discoverKeywords && !discoverKeywords.value.trim() && typed) discoverKeywords.value = typed;
-          syncIndustryTags();
-          discoverPanel.scrollIntoView({ behavior: reduceMotion.matches ? 'auto' : 'smooth', block: 'nearest' });
-          discoverKeywords?.focus();
-        }
-        return;
-      }
-      if (event.target.closest('[data-action="search-local"]')) {
-        setMode('search');
-        return;
-      }
-      const industryTag = event.target.closest('[data-industry-tag]');
-      if (industryTag) {
-        if (!discoverKeywords) return;
-        const value = industryTag.dataset.industryTag || '';
-        discoverKeywords.value = discoverKeywords.value.trim() === value ? '' : value;
-        syncIndustryTags();
-        discoverKeywords.focus();
-        return;
-      }
-      const cityTag = event.target.closest('[data-discover-city-tag]');
-      if (cityTag) {
-        const city = cityTag.dataset.discoverCityTag;
-        if (discoverCitySet.has(city)) discoverCitySet.delete(city);
-        else if (discoverCitySet.size >= 5) { showToast('最多选择 5 个城市。'); return; }
-        else discoverCitySet.add(city);
-        syncCityTags();
-        return;
-      }
       if (event.target.closest('[data-action="toggle-saved-panel"]')) {
-        if (savedPanel) {
-          const open = savedPanel.hidden;
-          if (open && discoverPanel) discoverPanel.hidden = true;
-          setSavedPanel(open);
-        }
+        if (savedPanel) setSavedPanel(savedPanel.hidden);
         return;
       }
       if (event.target.closest('[data-action="run-discover"]')) {
@@ -1937,27 +1888,14 @@
       }
     });
 
-    searchInput?.addEventListener('input', () => {
-      state.query = searchInput.value;
-      if (state.mode !== 'search') {
-        if (searchInput.value.trim()) setMode('search');
-        return;
-      }
-      renderSearch();
-    });
-    jobSearchForm?.addEventListener('submit', event => {
-      event.preventDefault();
-      setMode('search');
-    });
-    syncIndustryTags();
-    syncCityTags();
+    searchInput?.addEventListener('input', () => { state.query = searchInput.value; renderSearch(); });
     citySelect?.addEventListener('change', () => { state.city = citySelect.value; renderSearch(); });
     directionSelect?.addEventListener('change', () => { state.direction = directionSelect.value; renderSearch(); });
     sourceSelect?.addEventListener('change', () => { state.source = sourceSelect.value; renderSearch(); });
 
     // 初始化：读取真实岗位目录与申请记录（用于「已记录申请」状态）
     (async () => {
-      leadEl.innerHTML = '<div class="v2-empty"><strong>正在加载岗位目录…</strong></div>';
+      leadEl.innerHTML = '<div class="v2-empty"><strong>正在加载…</strong></div>';
       try {
         await api.ready;
         for (const id of api.readSavedJobs()) saved.add(id);
