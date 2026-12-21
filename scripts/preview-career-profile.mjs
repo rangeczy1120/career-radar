@@ -58,6 +58,9 @@ const env = {
   TAVILY_API_KEY: process.env.TAVILY_API_KEY || '',
   SERPER_API_KEY: process.env.SERPER_API_KEY || '',
   RESUME_CREDENTIALS_KEY: process.env.RESUME_CREDENTIALS_KEY || await localCipherKey(),
+  // 本地预览默认启用异步搜岗（进程内执行体）；线上由部署负责人配置后开启
+  DISCOVERY_ASYNC_ENABLED: process.env.DISCOVERY_ASYNC_ENABLED ?? '1',
+  DISCOVERY_TASK_DEADLINE_MS: process.env.DISCOVERY_TASK_DEADLINE_MS || '300000',
 };
 
 function detectPlatform(url) {

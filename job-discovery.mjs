@@ -13,11 +13,21 @@ export const supportedCities = new Set([
 ]);
 
 class DiscoveryError extends Error {
-  constructor(message, status = 400) {
+  constructor(message, status = 400, code = 'INTERNAL') {
     super(message);
     this.status = status;
+    this.code = code;
   }
 }
+
+// 搜岗流水线阶段（与前端文案一一对应，不产生虚假进度）
+export const discoveryPhases = ['analyzing', 'searching', 'fetching', 'matching'];
+export const discoveryPhaseText = {
+  analyzing: '正在分析求职需求',
+  searching: '正在检索招聘渠道',
+  fetching: '正在获取岗位详情',
+  matching: '正在进行AI匹配与评分',
+};
 
 function todayBeijing() {
   return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Shanghai', dateStyle: 'short' }).format(new Date());
@@ -63,6 +73,16 @@ async function readJsonBody(request, limit = 64 * 1024) {
   } catch {
     throw new DiscoveryError('请求 JSON 格式无效。', 400);
   }
+}
+
+// 读取并校验候选人上下文（同步与异步搜岗共用的预检，不发起任何 AI 调用）
+export async function discoverCandidate(env, owner) {
+  const { record } = await readResume(env.BUCKET, owner);
+  const candidate = buildCandidateContext(record);
+  if (!candidate.hasContent) {
+    throw new DiscoveryError('请先上传 PDF 简历或填写简历匹配文字，再发起 AI 匹配。', 400, 'NO_CANDIDATE_CONTENT');
+  }
+  return candidate;
 }
 
 function buildCandidateContext(record) {
@@ -571,7 +591,7 @@ function interleaveByChannel(buckets, maxTotal = 22, maxPerChannel = 6) {
   return merged;
 }
 
-async function runWebSearch(plan, preferredCities, env, requestedChannels, deepSeekKey) {
+async function runWebSearch(plan, preferredCities, env, requestedChannels, deepSeekKey, channelErrors = []) {
   const allChannels = new Set(['nowcoder', 'tencent', 'meituan', 'greenhouse', 'web']);
   const enabled = Array.isArray(requestedChannels) && requestedChannels.length
     ? new Set(requestedChannels.filter(c => allChannels.has(c)))
@@ -589,27 +609,32 @@ async function runWebSearch(plan, preferredCities, env, requestedChannels, deepS
       list.push({ ...item, query: queryLabel });
     }
   };
+  // 单个渠道失败不拖垮整体：记录失败原因并保留其他渠道的有效结果
+  const guarded = (channelName, task) => task.then(result => result).catch(error => {
+    channelErrors.push({ channel: channelName, message: String(error?.message || error || '渠道请求失败') });
+    return [];
+  });
 
   const keywords = (plan.keywords?.length ? plan.keywords : plan.queries).slice(0, 3);
   const tasks = [];
 
   if (enabled.has('nowcoder')) {
     for (const kw of keywords) {
-      tasks.push(searchWithNowcoder(kw, preferredCities).then(items => addItems('牛客网', items, kw)).catch(() => {}));
+      tasks.push(guarded('牛客网', searchWithNowcoder(kw, preferredCities)).then(items => addItems('牛客网', items, kw)));
     }
   }
   if (enabled.has('tencent')) {
     for (const kw of keywords.slice(0, 2)) {
-      tasks.push(searchWithTencent(kw, preferredCities).then(items => addItems('腾讯官网', items, kw)).catch(() => {}));
+      tasks.push(guarded('腾讯官网', searchWithTencent(kw, preferredCities)).then(items => addItems('腾讯官网', items, kw)));
     }
   }
   if (enabled.has('meituan')) {
     for (const kw of keywords.slice(0, 2)) {
-      tasks.push(searchWithMeituan(kw, preferredCities).then(items => addItems('美团官网', items, kw)).catch(() => {}));
+      tasks.push(guarded('美团官网', searchWithMeituan(kw, preferredCities)).then(items => addItems('美团官网', items, kw)));
     }
   }
   if (enabled.has('greenhouse')) {
-    tasks.push(searchWithGreenhouse(keywords, preferredCities).then(items => addItems('国际名企官网', items, keywords.join(' '))).catch(() => {}));
+    tasks.push(guarded('国际名企官网', searchWithGreenhouse(keywords, preferredCities)).then(items => addItems('国际名企官网', items, keywords.join(' '))));
   }
   if (enabled.has('web')) {
     const webProviders = [];
@@ -629,7 +654,7 @@ async function runWebSearch(plan, preferredCities, env, requestedChannels, deepS
     ];
 
     for (const query of webQueries) {
-      tasks.push((async () => {
+      tasks.push(guarded('网页搜索', (async () => {
         for (const provider of webProviders) {
           try {
             const items = await provider(query);
@@ -640,7 +665,7 @@ async function runWebSearch(plan, preferredCities, env, requestedChannels, deepS
             break;
           } catch {}
         }
-      })());
+      })()));
     }
   }
 
@@ -652,7 +677,7 @@ async function runWebSearch(plan, preferredCities, env, requestedChannels, deepS
     const label = item.engine || '全网多平台';
     channelCounts[label] = (channelCounts[label] || 0) + 1;
   }
-  return { results, enginesUsed: Object.keys(channelCounts), channelCounts };
+  return { results, enginesUsed: Object.keys(channelCounts), channelCounts, channelErrors };
 }
 
 async function fetchLightweightExcerpt(url) {
@@ -879,6 +904,92 @@ async function analyzeAndScoreJobs(key, env, candidate, searchResults, preferred
   }
 }
 
+// 搜岗流水线（同步接口与异步任务共用）：分阶段计时并通过 hooks 上报真实进度。
+// hooks = { onPhase(phase, ms), onChannelError(channel, message), deadlineMs }
+export async function runSearchPipeline(env, key, candidate, body, deps, hooks = {}) {
+  const tStart = Date.now();
+  const timings = {};
+  const channelErrors = [];
+  const checkDeadline = () => {
+    if (hooks.deadlineMs && Date.now() - tStart > hooks.deadlineMs) {
+      throw new DiscoveryError('搜岗任务超时，请稍后重试。', 504, 'TASK_TIMEOUT');
+    }
+  };
+  const phase = async (name, work) => {
+    checkDeadline();
+    const t0 = Date.now();
+    const result = await work();
+    const ms = Date.now() - t0;
+    timings[name] = ms;
+    if (hooks.onPhase) await hooks.onPhase(name, ms);
+    return result;
+  };
+
+  const preferredCities = Array.isArray(body.cities)
+    ? body.cities.filter(c => supportedCities.has(c)).slice(0, 5)
+    : [];
+  const channels = Array.isArray(body.channels) ? body.channels : undefined;
+  const keywords = cleanStr(body.keywords, 160);
+  const replaceSeed = body.replaceSeed !== false;
+  const maxJobs = Math.max(3, Math.min(10, Number(body.maxJobs) || 8));
+  const today = todayBeijing();
+
+  const plan = await phase('analyzing', () => planSearchQueries(key, env, candidate, preferredCities, keywords));
+  const { results: rawResults, enginesUsed, channelCounts } = await phase('searching', () =>
+    runWebSearch(plan, preferredCities, env, channels, key, channelErrors));
+  if (hooks.onChannelError) {
+    for (const failure of channelErrors) await hooks.onChannelError(failure.channel, failure.message);
+  }
+  if (!rawResults.length) {
+    throw new DiscoveryError('全网检索暂未获取到公开招聘结果，请检查网络连接或调整搜索关键词后重试。', 502, 'NO_SEARCH_RESULTS');
+  }
+
+  const enriched = await phase('fetching', () => enrichTopResults(rawResults));
+  const allowedUrls = new Set(enriched.map(item => item.url));
+  const aiJobs = await phase('matching', () => analyzeAndScoreJobs(key, env, candidate, enriched, preferredCities, maxJobs));
+  const validJobs = aiJobs
+    .map(raw => normalizeDiscoveredJob(raw, allowedUrls, preferredCities, today))
+    .filter(job => job && deps.validateJob(job));
+
+  if (!validJobs.length) {
+    throw new DiscoveryError('已检索到 ' + enriched.length + ' 条网页结果，但未能提取出结构化有效岗位，请重试或补充简历技能关键词。', 502, 'NO_VALID_JOBS');
+  }
+
+  const { feed, etag } = await deps.readFeed(env.BUCKET);
+  const existing = (replaceSeed ? feed.jobs.filter(job => !seedIds.has(job.id)) : feed.jobs)
+    .filter(job => job.company !== '全网公开招聘企业' && isLikelyJobResult({ title: job.title, url: job.url, snippet: (job.jd || []).join(' ') }));
+  const merged = new Map(existing.map(job => [job.id, job]));
+  for (const job of validJobs) merged.set(job.id, job);
+
+  const finalJobs = [...merged.values()].slice(0, 600);
+  const note = 'DeepSeek 全网检索已匹配 ' + validJobs.length + ' 个真实岗位（检索来源：' +
+    (enginesUsed.length ? enginesUsed.join(' / ') : '公开搜索') + '）。';
+  const updatedFeed = {
+    schema: seed.schema,
+    updated: today,
+    note,
+    jobs: finalJobs,
+  };
+  const saved = await env.BUCKET.put(deps.feedKey, JSON.stringify(updatedFeed), {
+    onlyIf: etag ? { etagMatches: etag } : { etagDoesNotMatch: '*' },
+    httpMetadata: { contentType: 'application/json' },
+  });
+  if (!saved) throw new DiscoveryError('岗位目录刚被并发更新，请重试。', 409, 'CONCURRENT_CONFLICT');
+
+  return {
+    feed: { ...updatedFeed, revision: saved.etag },
+    discoveredCount: validJobs.length,
+    searchedCount: enriched.length,
+    queries: plan.keywords?.length ? plan.keywords : plan.queries,
+    targetRoles: plan.targetRoles,
+    profileSummary: plan.profileSummary,
+    enginesUsed,
+    channelCounts,
+    channelErrors,
+    timings,
+  };
+}
+
 async function rematchExistingJobs(key, env, candidate, jobs) {
   const compactJobs = jobs.slice(0, 20).map(job => ({
     id: job.id,
@@ -934,14 +1045,14 @@ export async function jobDiscoveryEndpoint(env, request, url, { readFeed, feedKe
         onlyIf: etag ? { etagMatches: etag } : { etagDoesNotMatch: '*' },
         httpMetadata: { contentType: 'application/json' },
       });
-      if (!saved) throw new DiscoveryError('岗位目录刚被并发更新，请重试。', 409);
+      if (!saved) throw new DiscoveryError('岗位目录刚被并发更新，请重试。', 409, 'CONCURRENT_CONFLICT');
       return json({ feed: { ...updatedFeed, revision: saved.etag }, removedId: id });
     }
 
     const { record } = await readResume(env.BUCKET, owner);
     const candidate = buildCandidateContext(record);
     if (!candidate.hasContent) {
-      throw new DiscoveryError('请先上传 PDF 简历或填写简历匹配文字，再发起 AI 匹配。', 400);
+      throw new DiscoveryError('请先上传 PDF 简历或填写简历匹配文字，再发起 AI 匹配。', 400, 'NO_CANDIDATE_CONTENT');
     }
 
     const key = await deepSeekKeyFor(env, owner);
@@ -984,72 +1095,32 @@ export async function jobDiscoveryEndpoint(env, request, url, { readFeed, feedKe
         onlyIf: etag ? { etagMatches: etag } : { etagDoesNotMatch: '*' },
         httpMetadata: { contentType: 'application/json' },
       });
-      if (!saved) throw new DiscoveryError('岗位目录刚被并发更新，请重试。', 409);
+      if (!saved) throw new DiscoveryError('岗位目录刚被并发更新，请重试。', 409, 'CONCURRENT_CONFLICT');
       return json({ feed: { ...updatedFeed, revision: saved.etag }, updatedCount: updateMap.size });
     }
 
     if (url.pathname === '/api/jobs/discover') {
-      const preferredCities = Array.isArray(body.cities)
-        ? body.cities.filter(c => supportedCities.has(c)).slice(0, 5)
-        : [];
-      const channels = Array.isArray(body.channels) ? body.channels : undefined;
-      const keywords = cleanStr(body.keywords, 160);
-      const replaceSeed = body.replaceSeed !== false;
-      const maxJobs = Math.max(3, Math.min(10, Number(body.maxJobs) || 8));
+      const deps = { readFeed, feedKey, validateJob };
 
-      const plan = await planSearchQueries(key, env, candidate, preferredCities, keywords);
-      const { results: rawResults, enginesUsed, channelCounts } = await runWebSearch(plan, preferredCities, env, channels, key);
-      if (!rawResults.length) {
-        throw new DiscoveryError('全网检索暂未获取到公开招聘结果，请检查网络连接或调整搜索关键词后重试。', 502);
+      // 异步搜岗：立即返回 taskId，执行体与平台解耦（本地进程内运行；部署环境可切换为后台函数触发）
+      if (body.async === true) {
+        if (env.DISCOVERY_ASYNC_ENABLED !== '1') {
+          throw new DiscoveryError('异步搜岗暂未启用。', 501, 'ASYNC_DISABLED');
+        }
+        // candidate 与 key 已在上方校验完成（不发起 AI 调用），这里只创建/复用任务
+        const { createOrResumeTask, kickDiscoveryTask } = await import('./job-discovery-task.mjs');
+        const { taskId, status, resumed } = await createOrResumeTask(env.BUCKET, owner, body);
+        if (!resumed) kickDiscoveryTask(env, owner, taskId, deps);
+        return json({ taskId, status, async: true, resumed });
       }
 
-      const enriched = await enrichTopResults(rawResults);
-      const allowedUrls = new Set(enriched.map(item => item.url));
-      const aiJobs = await analyzeAndScoreJobs(key, env, candidate, enriched, preferredCities, maxJobs);
-      const validJobs = aiJobs
-        .map(raw => normalizeDiscoveredJob(raw, allowedUrls, preferredCities, today))
-        .filter(job => job && validateJob(job));
-
-      if (!validJobs.length) {
-        throw new DiscoveryError('已检索到 ' + enriched.length + ' 条网页结果，但未能提取出结构化有效岗位，请重试或补充简历技能关键词。', 502);
-      }
-
-      const { feed, etag } = await readFeed(env.BUCKET);
-      const existing = (replaceSeed ? feed.jobs.filter(job => !seedIds.has(job.id)) : feed.jobs)
-        .filter(job => job.company !== '全网公开招聘企业' && isLikelyJobResult({ title: job.title, url: job.url, snippet: (job.jd || []).join(' ') }));
-      const merged = new Map(existing.map(job => [job.id, job]));
-      for (const job of validJobs) merged.set(job.id, job);
-
-      const finalJobs = [...merged.values()].slice(0, 600);
-      const note = 'DeepSeek 全网检索已匹配 ' + validJobs.length + ' 个真实岗位（检索来源：' +
-        (enginesUsed.length ? enginesUsed.join(' / ') : '公开搜索') + '）。';
-      const updatedFeed = {
-        schema: seed.schema,
-        updated: today,
-        note,
-        jobs: finalJobs,
-      };
-      const saved = await env.BUCKET.put(feedKey, JSON.stringify(updatedFeed), {
-        onlyIf: etag ? { etagMatches: etag } : { etagDoesNotMatch: '*' },
-        httpMetadata: { contentType: 'application/json' },
-      });
-      if (!saved) throw new DiscoveryError('岗位目录刚被并发更新，请重试。', 409);
-
-      return json({
-        feed: { ...updatedFeed, revision: saved.etag },
-        discoveredCount: validJobs.length,
-        searchedCount: enriched.length,
-        queries: plan.keywords?.length ? plan.keywords : plan.queries,
-        targetRoles: plan.targetRoles,
-        profileSummary: plan.profileSummary,
-        enginesUsed,
-        channelCounts,
-      });
+      // 同步搜岗：行为保持不变（兼容未切换的部署与旧前端），响应附带真实阶段耗时与渠道错误
+      return json(await runSearchPipeline(env, key, candidate, body, deps));
     }
 
     return json({ error: '未知岗位发现接口。' }, 404);
   } catch (error) {
     const status = error.status || 500;
-    return json({ error: error.message || '全网搜岗暂时失败，请稍后重试。' }, status);
+    return json({ error: error.message || '全网搜岗暂时失败，请稍后重试。', ...(error.code && { code: error.code }) }, status);
   }
 }

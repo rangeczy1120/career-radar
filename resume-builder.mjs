@@ -28,9 +28,10 @@ const rankedSections = new Set(['项目经历', '比赛经历']);
 const rankedCategories = new Set([...rankedSections].flatMap(title => resumeSections.get(title)));
 
 class BuilderError extends Error {
-  constructor(message, status = 400) {
+  constructor(message, status = 400, code) {
     super(message);
     this.status = status;
+    this.code = code;
   }
 }
 
@@ -80,7 +81,7 @@ const deepSeekPath = resumePath => 'deepseek-settings/' + resumePath.split('/').
 
 export async function deepSeekKeyFor(env, resumePath, temporary) {
   const key = temporary || await savedDeepSeekKey(env, deepSeekPath(resumePath)) || env.DEEPSEEK_API_KEY;
-  if (!validDeepSeekKey(key)) throw new BuilderError('请先在 DeepSeek 设置中保存 API Key。');
+  if (!validDeepSeekKey(key)) throw new BuilderError('请先在 DeepSeek 设置中保存 API Key。', 400, 'NO_API_KEY');
   return key;
 }
 
@@ -207,7 +208,10 @@ function modelInputs(job, selected, tips) {
 async function requestDeepSeek(path, key, options, timeoutMs) {
   let response;
   let lastError;
-  for (let attempt = 0; attempt < 3; attempt++) {
+  // chat/completions 为计费接口：收到响应前网络失败只重试 1 次，避免断连重试造成重复计费；
+  // 其余非计费接口（如余额查询）保留 2 次重试。
+  const maxAttempts = path.endsWith('/chat/completions') ? 2 : 3;
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
     const timeout = AbortSignal.timeout(timeoutMs);
     try {
       response = await fetch('https://api.deepseek.com' + path, {
@@ -222,28 +226,33 @@ async function requestDeepSeek(path, key, options, timeoutMs) {
       lastError = error;
       if (timeout.aborted) {
         if (attempt < 1) { await new Promise(r => setTimeout(r, 500)); continue; }
-        throw new BuilderError('DeepSeek 响应超时，请稍后重试。', 504);
+        throw new BuilderError('DeepSeek 响应超时，请稍后重试。', 504, 'AI_TIMEOUT');
       }
-      if (attempt < 2) {
+      if (attempt < maxAttempts - 1) {
         await new Promise(r => setTimeout(r, 600 * (attempt + 1)));
         continue;
       }
       const code = error?.cause?.code || error?.cause?.message || error?.message || '';
       console.warn('DeepSeek request failed before receiving an HTTP response.', error instanceof TypeError ? 'TypeError' : 'FetchError', code);
-      throw new BuilderError('DeepSeek 暂时无法连接（' + (code || '网络中断') + '），请重试。', 502);
+      throw new BuilderError('DeepSeek 暂时无法连接（' + (code || '网络中断') + '），请重试。', 502, 'AI_NETWORK');
     }
   }
-  if (!response) throw new BuilderError('DeepSeek 暂时无法连接，请重试。', 502);
+  if (!response) throw new BuilderError('DeepSeek 暂时无法连接，请重试。', 502, 'AI_NETWORK');
   if (!response.ok) {
     if (response.status >= 300 && response.status < 400) {
-      throw new BuilderError('DeepSeek 接口返回了重定向，请稍后重试。', 502);
+      throw new BuilderError('DeepSeek 接口返回了重定向，请稍后重试。', 502, 'AI_UPSTREAM');
     }
     const byStatus = {
-      401: 'DeepSeek 密钥校验失败，请在 DeepSeek 设置中检查或更换密钥。',
-      402: 'DeepSeek 余额不足。',
-      429: 'DeepSeek 请求受限，请稍后再试。',
+      401: ['DeepSeek 密钥校验失败，请在 DeepSeek 设置中检查或更换密钥。', 401, 'AI_UNAUTHORIZED'],
+      402: ['DeepSeek 余额不足，请前往 DeepSeek 平台充值后再试。', 402, 'AI_INSUFFICIENT_BALANCE'],
+      429: ['DeepSeek 请求受限（频率或配额），请稍后再试。', 429, 'AI_RATE_LIMITED'],
     };
-    throw new BuilderError(byStatus[response.status] || 'DeepSeek 暂时未能返回结果（HTTP ' + response.status + '），请重试。', 502);
+    const mapped = byStatus[response.status];
+    if (mapped) throw new BuilderError(mapped[0], mapped[1], mapped[2]);
+    const upstream = response.status >= 500;
+    throw new BuilderError(
+      upstream ? 'DeepSeek 服务暂时异常（HTTP ' + response.status + '），请稍后重试。' : 'DeepSeek 暂时未能返回结果（HTTP ' + response.status + '），请重试。',
+      upstream ? 502 : 502, 'AI_UPSTREAM');
   }
   return response;
 }
@@ -660,7 +669,9 @@ export async function resumeBuilderEndpoint(env, request, url, findJob) {
     }
     return json({ error: '找不到该操作。' }, 404);
   } catch (error) {
-    if (error instanceof BuilderError || error instanceof TemplateError) return json({ error: error.message }, error.status || 400);
-    return json({ error: '简历生成器暂不可用，请稍后重试。' }, 503);
+    if (error instanceof BuilderError || error instanceof TemplateError) {
+      return json({ error: error.message, ...(error.code && { code: error.code }) }, error.status || 400);
+    }
+    return json({ error: '简历生成器暂不可用，请稍后重试。', code: 'INTERNAL' }, 503);
   }
 }

@@ -1155,10 +1155,6 @@
     const discoverKeywords = $('[data-discover-keywords]');
     const discoverCities = $('[data-discover-cities]');
     const discoverStatus = $('[data-discover-status]');
-    const discoverProgress = $('[data-discover-progress]');
-    const discoverProgressTrack = $('[data-discover-progress-track]');
-    const discoverProgressBar = $('[data-discover-progress-bar]');
-    const discoverProgressPct = $('[data-discover-progress-pct]');
     const discoverRunBtn = $('[data-action="run-discover"]');
     const savedPanel = $('[data-saved-panel]');
     const savedList = $('[data-saved-list]');
@@ -1677,36 +1673,94 @@
       else renderSearch();
     }
 
-    let discoverProgressTimer = 0;
-    function setDiscoverProgress(value) {
-      const pct = Math.max(0, Math.min(100, Math.round(value)));
-      if (discoverProgressBar) discoverProgressBar.style.width = pct + '%';
-      if (discoverProgressPct) discoverProgressPct.textContent = pct + '%';
-      if (discoverProgressTrack) discoverProgressTrack.setAttribute('aria-valuenow', String(pct));
-    }
-    function startDiscoverProgress() {
-      if (!discoverProgress) return;
-      clearInterval(discoverProgressTimer);
-      discoverProgress.hidden = false;
-      let value = 4;
-      setDiscoverProgress(value);
-      // 接口返回前按等待时间平滑推进并逐渐放慢（上限 94%），完成后补到 100%
-      discoverProgressTimer = setInterval(() => {
-        value += (94 - value) * 0.035;
-        setDiscoverProgress(value);
-      }, 400);
-    }
-    function stopDiscoverProgress(done) {
-      clearInterval(discoverProgressTimer);
-      discoverProgressTimer = 0;
-      if (!discoverProgress) return;
-      if (done) {
-        setDiscoverProgress(100);
-        setTimeout(() => { if (!discoverProgressTimer) discoverProgress.hidden = true; }, 900);
-      } else {
-        discoverProgress.hidden = true;
-        setDiscoverProgress(0);
-      }
+    let discoverPollTimer = 0;
+    let discoverPollFailures = 0;
+
+    /* F-02 异步搜岗：真实阶段文案（不展示虚假进度条） */
+    const DISCOVER_PHASE_TEXT = {
+      analyzing: '正在分析求职需求…',
+      searching: '正在检索招聘渠道…',
+      fetching: '正在获取岗位详情…',
+      matching: '正在进行AI匹配与评分…',
+    };
+    const discoverErrorText = task => {
+      if (!task?.error) return '搜索失败，请稍后重试。';
+      const byCode = {
+        NO_API_KEY: '请先在 DeepSeek 设置中保存 API Key。',
+        AI_UNAUTHORIZED: 'DeepSeek 密钥校验失败，请检查或更换密钥。',
+        AI_INSUFFICIENT_BALANCE: 'DeepSeek 余额不足，请充值后再试。',
+        AI_RATE_LIMITED: 'DeepSeek 请求受限，请稍后再试。',
+        AI_TIMEOUT: 'AI 分析超时，请稍后重试。',
+        NO_SEARCH_RESULTS: '检索渠道未返回岗位，请调整关键词或稍后重试。',
+        NO_VALID_JOBS: '已检索到网页但未提取出有效岗位，请重试或补充简历技能关键词。',
+        TASK_TIMEOUT: '搜索任务超时，请稍后重试。',
+        INTERRUPTED: '搜索任务中断，请重新发起。',
+        CONCURRENT_CONFLICT: '岗位目录刚被更新，请重试。',
+      };
+      return byCode[task.error.code] || task.error.message || '搜索失败，请稍后重试。';
+    };
+
+    async function pollDiscoverTask(taskId) {
+      api.setDiscoverTask(taskId);
+      clearInterval(discoverPollTimer);
+      const finish = () => {
+        clearInterval(discoverPollTimer);
+        discoverPollTimer = 0;
+        api.clearDiscoverTask();
+        state.busy = false;
+        if (discoverRunBtn) discoverRunBtn.disabled = false;
+      };
+      const tick = async () => {
+        let task = null;
+        try {
+          task = await api.discoverTaskStatus(taskId);
+          discoverPollFailures = 0;
+        } catch (err) {
+          if (err.status === 404) {
+            // 任务已在服务端过期/清理
+            if (discoverStatus) discoverStatus.textContent = '搜索任务已过期，请重新发起搜索。';
+            showToast('搜索任务已过期，请重新发起。');
+            finish();
+            return true;
+          }
+          discoverPollFailures++;
+          // 轮询网络异常：任务在服务端继续执行，短时重试；连续失败则保留任务供刷新恢复
+          if (discoverPollFailures >= 5) {
+            if (discoverStatus) discoverStatus.textContent = '连接中断，搜索仍在后台进行，稍后可刷新页面恢复进度。';
+            state.busy = false;
+            if (discoverRunBtn) discoverRunBtn.disabled = false;
+            return true; // 停止轮询，但不清理任务记录
+          }
+          return false;
+        }
+        if (task.status === 'completed' && task.result) {
+          state.hasCandidate = true;
+          if (task.result.feed) applyFeed(task.result.feed);
+          const found = task.result.discoveredCount || 0;
+          const engines = (task.result.enginesUsed || []).join(' / ') || '公开检索';
+          const channelNote = (task.channelErrors || []).length ? `（${task.channelErrors.length} 个渠道未返回结果）` : '';
+          if (discoverStatus) discoverStatus.textContent = found
+            ? `搜索完成：新增 ${found} 个相关岗位（来源：${engines}）。${channelNote}`
+            : `搜索完成：未新增相关岗位（来源：${engines}），可调整关键词后重试。`;
+          showToast(found ? `已发现 ${found} 个相关岗位` : '未发现新的相关岗位');
+          setMode('search');
+          finish();
+          return true;
+        }
+        if (task.status === 'failed') {
+          const message = discoverErrorText(task);
+          if (discoverStatus) discoverStatus.textContent = '搜索失败：' + message;
+          showToast(message);
+          finish();
+          return true;
+        }
+        if (discoverStatus) discoverStatus.textContent = DISCOVER_PHASE_TEXT[task.phase] || '正在搜索…';
+        return false;
+      };
+      if (await tick()) return;
+      discoverPollTimer = setInterval(async () => {
+        if (await tick()) clearInterval(discoverPollTimer);
+      }, 1500);
     }
 
     async function runDiscover() {
@@ -1714,29 +1768,40 @@
       state.busy = true;
       const keywords = discoverKeywords?.value.trim() || '';
       const cities = (discoverCities?.value || '').split(/[、,\s]+/).map(s => s.trim()).filter(Boolean).slice(0, 5);
-      if (discoverStatus) discoverStatus.textContent = '正在调用 DeepSeek 规划检索词并抓取全网招聘岗位，请稍候（约 15–40 秒）…';
+      if (discoverStatus) discoverStatus.textContent = '正在提交搜索…';
       if (discoverRunBtn) discoverRunBtn.disabled = true;
-      startDiscoverProgress();
-      showToast('正在全网检索岗位…');
+      const payload = { keywords, cities, replaceSeed: false, maxJobs: 8 };
       try {
-        const res = await api.discoverJobs({ keywords, cities, replaceSeed: false, maxJobs: 8 });
-        state.hasCandidate = true; // 检索成功说明后端已读取到简历内容
-        if (res.feed) applyFeed(res.feed);
-        stopDiscoverProgress(true);
-        const found = res.discoveredCount || 0;
-        const engines = (res.enginesUsed || []).join(' / ') || '公开检索';
-        if (discoverStatus) {
-          discoverStatus.textContent = found
-            ? `检索完成：新增 ${found} 个相关岗位（来源：${engines}）。`
-            : `检索完成：未新增相关岗位（来源：${engines}），可调整关键词或城市后重试。`;
-        }
-        showToast(found ? `已发现 ${found} 个相关岗位` : '未发现新的相关岗位');
-        setMode('search');
+        const created = await api.discoverJobsAsync(payload);
+        showToast('已开始全网搜索，结果就绪后自动展示。');
+        await pollDiscoverTask(created.taskId);
       } catch (err) {
-        stopDiscoverProgress(false);
-        if (discoverStatus) discoverStatus.textContent = '检索失败：' + (err.message || '请检查简历与网络连接。');
-        showToast(err.message || '全网搜岗失败。');
-      } finally {
+        if (err.status === 501) {
+          // 部署尚未开启异步搜岗：回退同步接口（保留原有行为）
+          if (discoverStatus) discoverStatus.textContent = '正在检索岗位，请稍候…';
+          try {
+            const res = await api.discoverJobs(payload);
+            state.hasCandidate = true;
+            if (res.feed) applyFeed(res.feed);
+            const found = res.discoveredCount || 0;
+            const engines = (res.enginesUsed || []).join(' / ') || '公开检索';
+            if (discoverStatus) discoverStatus.textContent = found
+              ? `检索完成：新增 ${found} 个相关岗位（来源：${engines}）。`
+              : `检索完成：未新增相关岗位（来源：${engines}），可调整关键词或城市后重试。`;
+            showToast(found ? `已发现 ${found} 个相关岗位` : '未发现新的相关岗位');
+            setMode('search');
+          } catch (syncErr) {
+            const message = syncErr.status === 502 || syncErr.status === 504
+              ? '搜索服务超时（网关限制），请稍后重试。'
+              : (syncErr.message || '请检查简历与网络连接。');
+            if (discoverStatus) discoverStatus.textContent = '检索失败：' + message;
+            showToast(message);
+          }
+        } else {
+          const message = err.message || '全网搜岗失败。';
+          if (discoverStatus) discoverStatus.textContent = '搜索失败：' + message;
+          showToast(message);
+        }
         state.busy = false;
         if (discoverRunBtn) discoverRunBtn.disabled = false;
       }
@@ -1917,6 +1982,12 @@
         const targetId = params.get('job');
         if (targetId && JOBS.some(j => j.id === targetId)) {
           openJob(targetId);
+        }
+        // 刷新后恢复未完成的搜岗任务轮询（F-02）
+        const pendingTask = api.getDiscoverTask();
+        if (pendingTask && discoverRunBtn) {
+          discoverRunBtn.disabled = true;
+          pollDiscoverTask(pendingTask);
         }
       } catch (err) {
         leadEl.innerHTML = `<div class="v2-empty"><strong>无法连接本地岗位目录</strong>${esc(err.message || '请通过 http://127.0.0.1:18777/app/ 访问。')}</div>`;
