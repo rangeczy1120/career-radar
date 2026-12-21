@@ -688,21 +688,23 @@ async function runWebSearch(plan, preferredCities, env, requestedChannels, deepS
   });
 
   const keywords = (plan.keywords?.length ? plan.keywords : plan.queries).slice(0, 5);
+  const typeHint = (plan.typeTerms || []).join(' ');
+  const withType = kw => (typeHint && !kw.includes(typeHint) ? kw + ' ' + typeHint : kw);
   const tasks = [];
 
   if (enabled.has('nowcoder')) {
     for (const kw of keywords) {
-      tasks.push(guarded('牛客网', searchWithNowcoder(kw, preferredCities)).then(items => addItems('牛客网', items, kw)));
+      tasks.push(guarded('牛客网', searchWithNowcoder(withType(kw), preferredCities)).then(items => addItems('牛客网', items, kw)));
     }
   }
   if (enabled.has('tencent')) {
     for (const kw of keywords.slice(0, 3)) {
-      tasks.push(guarded('腾讯官网', searchWithTencent(kw, preferredCities)).then(items => addItems('腾讯官网', items, kw)));
+      tasks.push(guarded('腾讯官网', searchWithTencent(withType(kw), preferredCities)).then(items => addItems('腾讯官网', items, kw)));
     }
   }
   if (enabled.has('meituan')) {
     for (const kw of keywords.slice(0, 3)) {
-      tasks.push(guarded('美团官网', searchWithMeituan(kw, preferredCities)).then(items => addItems('美团官网', items, kw)));
+      tasks.push(guarded('美团官网', searchWithMeituan(withType(kw), preferredCities)).then(items => addItems('美团官网', items, kw)));
     }
   }
   if (enabled.has('greenhouse')) {
@@ -719,12 +721,12 @@ async function runWebSearch(plan, preferredCities, env, requestedChannels, deepS
     const cityPart = preferredCities.length ? preferredCities[0] : '';
     const primaryKw = keywords[0] || '实习';
     const webQueries = [
-      'site:zhipin.com ' + primaryKw + (cityPart ? ' ' + cityPart : '') + ' 招聘',
-      'site:liepin.com ' + primaryKw + (cityPart ? ' ' + cityPart : '') + ' 招聘',
-      'site:shixiseng.com ' + primaryKw + (cityPart ? ' ' + cityPart : ''),
-      'site:jobs.feishu.cn OR site:mokahr.com ' + primaryKw + (cityPart ? ' ' + cityPart : ''),
-      'site:51job.com ' + primaryKw + (cityPart ? ' ' + cityPart : '') + ' 招聘',
-      'site:lagou.com ' + primaryKw + (cityPart ? ' ' + cityPart : ''),
+      'site:zhipin.com ' + primaryKw + (cityPart ? ' ' + cityPart : '') + (typeHint ? ' ' + typeHint : '') + ' 招聘',
+      'site:liepin.com ' + primaryKw + (cityPart ? ' ' + cityPart : '') + (typeHint ? ' ' + typeHint : '') + ' 招聘',
+      'site:shixiseng.com ' + primaryKw + (cityPart ? ' ' + cityPart : '') + (typeHint ? ' ' + typeHint : ''),
+      'site:jobs.feishu.cn OR site:mokahr.com ' + primaryKw + (cityPart ? ' ' + cityPart : '') + (typeHint ? ' ' + typeHint : ''),
+      'site:51job.com ' + primaryKw + (cityPart ? ' ' + cityPart : '') + (typeHint ? ' ' + typeHint : '') + ' 招聘',
+      'site:lagou.com ' + primaryKw + (cityPart ? ' ' + cityPart : '') + (typeHint ? ' ' + typeHint : ''),
     ];
 
     for (const query of webQueries) {
@@ -792,6 +794,23 @@ async function enrichTopResults(results) {
     return excerpt.length > item.snippet.length ? { ...item, excerpt } : item;
   }));
   return [...enriched, ...rest];
+}
+
+// 类型条件强制：与用户条件明确冲突（如搜实习却为全职/校招）的剔除；类型不明的标注「类型待核」
+function enforceTypeFilter(job, typeFilters) {
+  if (!typeFilters || !typeFilters.length) return job;
+  const label = job.type || '';
+  const title = job.title || '';
+  if (typeFilters.includes('实习')) {
+    if (/全职/.test(label) && !/实习/.test(label) && !/实习/.test(title)) return null;
+    if (/校招/.test(label) && !/实习/.test(label) && !/实习/.test(title)) return null;
+    if (!/实习/.test(label) && !/实习/.test(title)) job = { ...job, type: '类型待核岗位' };
+  }
+  if (typeFilters.includes('全职')) {
+    if (/实习/.test(label) || /校招/.test(label)) return null;
+    if (!/全职/.test(label) && !/全职/.test(title)) job = { ...job, type: '类型待核岗位' };
+  }
+  return job;
 }
 
 // F-03：未评分岗位（待评估）——只保留真实来源/链接/摘要/核验日期，不虚构评分与分析字段
@@ -1059,6 +1078,7 @@ export async function runSearchPipeline(env, key, candidate, body, deps, hooks =
 
   // F-03 岗位类型条件（实习/全职/校招）：组合检索，命中标题或摘要才保留
   const typeFilters = extractTypeTerms(keywords);
+  if (typeFilters.length) plan.typeTerms = typeFilters;
   let typedResults = rawResults;
   if (typeFilters.length) {
     typedResults = rawResults.filter(item => {
@@ -1103,7 +1123,9 @@ export async function runSearchPipeline(env, key, candidate, body, deps, hooks =
   const aiJobs = await phase('matching', () => analyzeAndScoreJobs(key, env, candidate, scoringPool, preferredCities, scoringPool.length));
   const scoredJobs = aiJobs
     .map(raw => normalizeDiscoveredJob(raw, allowedUrls, preferredCities, today))
-    .filter(job => job && deps.validateJob(job));
+    .filter(job => job && deps.validateJob(job))
+    .filter((job, index, list) => list.findIndex(other => other.url === job.url) === index) // 同一岗位页多标题只保留首个
+    .map(job => enforceTypeFilter(job, typeFilters));
 
   const extendedIds = new Set(extendedCandidates.map(item => item.url));
   const pendingJobs = [...relatedCandidates, ...extendedCandidates]
