@@ -1156,6 +1156,7 @@
     const discoverCities = $('[data-discover-cities]');
     const discoverStatus = $('[data-discover-status]');
     const discoverRunBtn = $('[data-action="run-discover"]');
+    const loadMoreBtn = $('[data-action="load-more-jobs"]');
     const savedPanel = $('[data-saved-panel]');
     const savedList = $('[data-saved-list]');
     if (!leadEl || !listEl || !detailEl) return;
@@ -1251,6 +1252,7 @@
     }
 
     function mapBackendJob(raw) {
+      const pendingScore = raw.scores === null;
       const scores = Array.isArray(raw.scores) && raw.scores.length === 3 ? raw.scores : [0, 0, 0];
       const totalScore = scores[0] + scores[1] + scores[2];
       const statusMap = {
@@ -1278,6 +1280,9 @@
       return {
         raw,
         id: raw.id,
+        batch: raw.batch || null,
+        pendingScore,
+        tier: raw.tier || 'match',
         title: raw.title,
         company: raw.company,
         cities: raw.cities || ['全国'],
@@ -1376,7 +1381,7 @@
             <p class="v2-saved-co">${esc(job.company)} · ${esc(job.city)}</p>
             <p class="v2-saved-title">${esc(job.title)}</p>
           </div>
-          <div class="v2-saved-meta"><span class="v2-status" data-kind="${job.statusKind}">${esc(job.status)}</span>${matchReady() ? `<span>匹配 ${job.score} 分</span>` : ''}</div>
+          <div class="v2-saved-meta"><span class="v2-status" data-kind="${job.statusKind}">${esc(job.status)}</span>${job.pendingScore ? (job.tier === 'extended' ? '<span>拓展推荐</span>' : '<span>待评估</span>') : matchReady() ? `<span>匹配 ${job.score} 分</span>` : ''}</div>
           <button class="v2-tile-link" type="button" data-open-job="${esc(job.id)}">查看详情 <span class="arrow" aria-hidden="true">↗</span></button>
           <button class="v2-bookmark is-saved" type="button" data-save="${esc(job.id)}" aria-pressed="true" aria-label="取消收藏">${icon('bookmark')}</button>
         </div>`;
@@ -1400,9 +1405,17 @@
         return [job.title, job.company, job.city, job.type, ...job.tracks, job.summary,
           ...job.work, ...job.requirements].join(' ').toLowerCase().includes(query);
       });
-      return matchReady()
-        ? matched.sort((a, b) => b.score - a.score || b.verified.localeCompare(a.verified))
-        : matched;
+      // F-03：本次搜索批次优先展示，其后按评分与核验日期；加载更多只扩展本次结果
+      const sorted = matched.sort((a, b) => {
+        const aNew = a.batch === state.lastBatch ? 0 : 1;
+        const bNew = b.batch === state.lastBatch ? 0 : 1;
+        if (aNew !== bNew) return aNew - bNew;
+        const tierWeight = job => (job.tier === 'extended' ? 2 : job.pendingScore ? 1 : 0);
+        const tierDiff = tierWeight(a) - tierWeight(b);
+        if (tierDiff) return tierDiff;
+        return b.score - a.score || b.verified.localeCompare(a.verified);
+      });
+      return sorted;
     }
 
     function featureHtml(job, photoOverride) {
@@ -1417,7 +1430,7 @@
             <div class="v2-job-meta">
               <span class="v2-status" data-kind="${job.statusKind}">${esc(job.status)}</span>
               <span>核验 ${esc(job.verified)}</span>
-              <span class="meta-score">匹配 ${job.score} 分</span>
+              <span class="meta-score">${job.pendingScore ? (job.tier === 'extended' ? '拓展推荐' : '待评估') : `匹配 ${job.score} 分`}</span>
             </div>
             <p class="v2-job-work">${esc(job.summary)}</p>
             <dl class="v2-qual">
@@ -1438,7 +1451,7 @@
           <button class="v2-recent-main" type="button" data-open-job="${esc(job.id)}">
             <span class="t">${esc(job.title)}</span>
             <span class="c">${esc(job.company)} · ${esc(job.city)}</span>
-            <span class="m"><span class="v2-status" data-kind="${job.statusKind}">${esc(job.status)}</span><span>核验 ${esc(job.verified)}</span><span class="meta-score">${job.score} 分</span></span>
+            <span class="m"><span class="v2-status" data-kind="${job.statusKind}">${esc(job.status)}</span><span>核验 ${esc(job.verified)}</span><span class="meta-score">${job.pendingScore ? (job.tier === 'extended' ? '拓展推荐' : '待评估') : `${job.score} 分`}</span></span>
           </button>
           ${bookmarkButton(job)}
         </div>`;
@@ -1490,7 +1503,7 @@
             <h2 class="v2-tile-title">${esc(job.title)}</h2>
             <p class="v2-tile-meta">
               <span class="v2-status" data-kind="${job.statusKind}">${esc(job.status)}</span>
-              ${matchReady() ? `<span>匹配 ${job.score} 分</span>` : '<span title="导入经历并重新匹配后可生成匹配分">待评估</span>'}
+              ${job.pendingScore ? (job.tier === 'extended' ? '<span>拓展推荐</span>' : '<span>待评估</span>') : matchReady() ? `<span>匹配 ${job.score} 分</span>` : '<span title="导入经历并重新匹配后可生成匹配分">待评估</span>'}
               <span>核验 ${esc(job.verified)}</span>
             </p>
             <p class="v2-tile-summary">${esc(job.summary || '')}</p>
@@ -1512,7 +1525,7 @@
           <button class="v2-job-main" type="button" data-select-job="${esc(job.id)}">
             <span class="title">${esc(job.title)}</span>
             <span class="company">${esc(job.company)}</span>
-            <span class="meta"><span>${esc(job.city)}</span><span class="v2-status" data-kind="${job.statusKind}">${esc(job.status)}</span><span>核验 ${esc(job.verified)}</span><span class="meta-score">${matchReady() ? `${job.score} 分` : '待评估'}</span></span>
+            <span class="meta"><span>${esc(job.city)}</span><span class="v2-status" data-kind="${job.statusKind}">${esc(job.status)}</span><span>核验 ${esc(job.verified)}</span><span class="meta-score">${job.pendingScore ? (job.tier === 'extended' ? '拓展推荐' : '待评估') : matchReady() ? `${job.score} 分` : '待评估'}</span></span>
           </button>
           ${bookmarkButton(job)}
         </div>`).join('');
@@ -1537,7 +1550,7 @@
       ].filter(Boolean);
 
       const matchHtml = matchReady() ? `
-        <p class="match-summary">综合匹配 <strong>${job.score} / 100</strong><span class="match-dims">技能 ${job.scores[0]}/40 · 证据 ${job.scores[1]}/35 · 迁移 ${job.scores[2]}/25</span></p>
+        <p class="match-summary">${job.pendingScore ? (job.tier === 'extended' ? '<strong>拓展推荐</strong><span class="match-dims">弱相关岗位，可在岗位列表选择「重新匹配」按需生成评分</span>' : '<strong>待评估</strong><span class="match-dims">可在岗位列表选择「重新匹配」按需生成评分</span>') : `综合匹配 <strong>${job.score} / 100</strong><span class="match-dims">技能 ${job.scores[0]}/40 · 证据 ${job.scores[1]}/35 · 迁移 ${job.scores[2]}/25</span>`}</p>
         <div class="match-list">
           ${matchRows.map(row => `
             <div class="match-row">
@@ -1595,20 +1608,32 @@
       syncSaved();
     }
 
+    let searchShown = 20; // F-03：搜索结果分批展示（不改视觉，仅列表截断与加载更多）
     function renderSearch() {
       const list = filteredJobs();
-      if (!list.some(job => job.id === state.selected)) state.selected = list[0]?.id || null;
+      const visible = list.slice(0, searchShown);
+      if (!visible.some(job => job.id === state.selected)) state.selected = visible[0]?.id || null;
       const verifiedCount = list.filter(job => job.sourceState === '已核验').length;
       if (countEl) {
-        countEl.textContent = list.length ? `${list.length} 个岗位${verifiedCount ? ` · ${verifiedCount} 个已核验` : ''}` : '0 个岗位';
+        const currentCount = state.lastBatch ? list.filter(job => job.batch === state.lastBatch).length : 0;
+        const historyCount = list.length - currentCount;
+        const historyNote = historyCount > 0 ? ` · 历史 ${historyCount} 个` : '';
+        countEl.textContent = list.length
+          ? `${list.length} 个岗位${currentCount ? ` · 本次 ${currentCount} 个` : ''}${historyNote}${verifiedCount ? ` · ${verifiedCount} 个已核验` : ''}`
+          : '0 个岗位';
       }
-      renderJobList(list);
+      renderJobList(visible);
+      if (loadMoreBtn) {
+        loadMoreBtn.hidden = list.length <= searchShown;
+        if (!loadMoreBtn.hidden) loadMoreBtn.textContent = `加载更多（还有 ${list.length - searchShown} 个）`;
+      }
       renderJobDetail();
     }
 
     function setMode(mode) {
       if (savedPanel && !savedPanel.hidden) setSavedPanel(false);
       state.mode = mode;
+      if (mode === 'search') searchShown = 20;
       tabs.forEach(tab => tab.setAttribute('aria-selected', String(tab.dataset.mode === mode)));
       discoveryEl.hidden = mode !== 'discover';
       searchEl.hidden = mode !== 'search';
@@ -1735,12 +1760,15 @@
         }
         if (task.status === 'completed' && task.result) {
           state.hasCandidate = true;
+          state.lastBatch = task.result.batchId || null;
           if (task.result.feed) applyFeed(task.result.feed);
           const found = task.result.discoveredCount || 0;
+          const scored = task.result.scoredCount ?? found;
+          const pending = task.result.pendingCount ?? 0;
           const engines = (task.result.enginesUsed || []).join(' / ') || '公开检索';
           const channelNote = (task.channelErrors || []).length ? `（${task.channelErrors.length} 个渠道未返回结果）` : '';
           if (discoverStatus) discoverStatus.textContent = found
-            ? `搜索完成：新增 ${found} 个相关岗位（来源：${engines}）。${channelNote}`
+            ? `搜索完成：新增 ${found} 个相关岗位（评分 ${scored} 个 · 待评估 ${pending} 个，来源：${engines}）。${channelNote}`
             : `搜索完成：未新增相关岗位（来源：${engines}），可调整关键词后重试。`;
           showToast(found ? `已发现 ${found} 个相关岗位` : '未发现新的相关岗位');
           setMode('search');
@@ -1770,7 +1798,9 @@
       const cities = (discoverCities?.value || '').split(/[、,\s]+/).map(s => s.trim()).filter(Boolean).slice(0, 5);
       if (discoverStatus) discoverStatus.textContent = '正在提交搜索…';
       if (discoverRunBtn) discoverRunBtn.disabled = true;
-      const payload = { keywords, cities, replaceSeed: false, maxJobs: 8 };
+      const payload = { keywords, cities, replaceSeed: false, maxJobs: 10 };
+      const typeTokens = ['实习', '全职', '校招', '日常实习'].filter(term => keywords.includes(term));
+      if (typeTokens.length) payload.types = typeTokens;
       try {
         const created = await api.discoverJobsAsync(payload);
         showToast('已开始全网搜索，结果就绪后自动展示。');
@@ -1885,6 +1915,11 @@
           if (open && discoverPanel) discoverPanel.hidden = true;
           setSavedPanel(open);
         }
+        return;
+      }
+      if (event.target.closest('[data-action="load-more-jobs"]')) {
+        searchShown += 20;
+        if (state.mode === 'search') renderSearch();
         return;
       }
       if (event.target.closest('[data-action="run-discover"]')) {

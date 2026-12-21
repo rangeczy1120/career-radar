@@ -77,8 +77,8 @@ function validateJob(job) {
     && Array.isArray(job.cities) && job.cities.length > 0 && job.cities.length <= cities.size && job.cities.every(city => cities.has(city))
     && Array.isArray(job.tracks) && job.tracks.length > 0 && job.tracks.length <= 6 && job.tracks.every(track => textValid(track, 35))
     && Array.isArray(job.jd) && job.jd.length > 0 && job.jd.length <= 8 && job.jd.every(item => textValid(item))
-    && Array.isArray(job.scores) && job.scores.length === 3
-    && job.scores.every((score, i) => Number.isInteger(score) && score >= 0 && score <= [40, 35, 25][i])
+    && (job.scores === null || (Array.isArray(job.scores) && job.scores.length === 3
+      && job.scores.every((score, i) => Number.isInteger(score) && score >= 0 && score <= [40, 35, 25][i])))
     && linkValid(job.url) && linkValid(job.apply, true)
     && eligibility.has(job.eligibility) && statuses.has(job.status)
     && dateValid(job.checked) && (job.deadline === null || dateValid(job.deadline))
