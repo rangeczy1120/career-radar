@@ -98,8 +98,8 @@ Header: oai-authenticated-user-id: <任务所属用户身份，由可信网关�
 
 ## 5. 身份认证与权限控制（已实现）
 
-- `/api/jobs/discover-run`：设置 `DISCOVERY_RUN_TOKEN` 后，**只有携带正确令牌的调用方能触发**（否则 403）；身份头必须来自可信网关注入（部署侧需确保客户端伪造的 `oai-authenticated-user-id` 被剔除——见 MIGRATION.md 既有要求）
-- 未设置令牌（仅限本地开发/测试）：仅允许触发本人任务
+- `/api/jobs/discover-run`：**fail-closed——必须携带与 `DISCOVERY_RUN_TOKEN` 一致的令牌头才能触发；环境变量未配置时一律 403 拒绝**（不依赖部署人员正确配置，缺失即默认拒绝）；身份头必须来自可信网关注入（部署侧需确保客户端伪造的 `oai-authenticated-user-id` 被剔除——见 MIGRATION.md 既有要求）
+- 本地开发/测试：预览与 smoke 环境内置各自的开发令牌，无需部署侧操作
 - 任务读写始终按账号前缀隔离；`GET /api/jobs/discover-status` 只能读自己的任务
 
 ## 6. 已实现 vs 待部署侧补充

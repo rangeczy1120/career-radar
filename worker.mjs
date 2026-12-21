@@ -251,16 +251,12 @@ export default {
     }
     if (url.pathname === '/api/jobs/discover-run') {
       // 异步搜岗任务执行体（POST）：本地进程内与部署后台函数共用；幂等，仅 queued 任务会被执行。
-      // 生产环境必须配置 DISCOVERY_RUN_TOKEN，只有持有内部令牌的后台执行器能触发；
-      // 未配置令牌时（本地预览/测试）仅允许触发本人任务。
+      // 内部执行接口 fail-closed：必须携带与 DISCOVERY_RUN_TOKEN 一致的令牌；环境变量未配置时
+      // 一律拒绝（不依赖部署人员正确配置，缺失即默认拒绝）。
       const owner = await resumeKey(request);
       if (!owner) return json({ error: '请先登录个人网站。' }, 401);
-      if (env.DISCOVERY_RUN_TOKEN) {
-        if (request.headers.get('x-discovery-run-token') !== env.DISCOVERY_RUN_TOKEN) {
-          return json({ error: '内部执行接口无权限。' }, 403);
-        }
-      } else if (request.headers.get('origin') && request.headers.get('origin') !== url.origin) {
-        return json({ error: '请求必须来自本站。' }, 403);
+      if (request.headers.get('x-discovery-run-token') !== env.DISCOVERY_RUN_TOKEN) {
+        return json({ error: '内部执行接口无权限。' }, 403);
       }
       const taskId = url.searchParams.get('task');
       const key = await feedKeyFor(request);

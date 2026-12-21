@@ -51,6 +51,7 @@ const env = {
   DEEPSEEK_MODEL: 'deepseek-flash',
   DISCOVERY_ASYNC_ENABLED: '1',
   DISCOVERY_TASK_DEADLINE_MS: '300000',
+  DISCOVERY_RUN_TOKEN: 'smoke-internal-token',
 };
 const origin = 'https://jobs.test.invalid';
 const ownerHeader = { 'oai-authenticated-user-id': 'smoke-task-owner' };
@@ -118,9 +119,10 @@ globalThis.fetch = async (url, options) => {
 };
 
 /* ---------- 请求助手 ---------- */
-const send = async (path, { ownerId = 'smoke-task-owner', data, method = data ? 'POST' : 'GET' } = {}) => {
+const send = async (path, { ownerId = 'smoke-task-owner', data, method = data ? 'POST' : 'GET', internalToken } = {}) => {
   const headers = { origin };
   if (ownerId) headers['oai-authenticated-user-id'] = ownerId;
+  if (internalToken) headers['x-discovery-run-token'] = internalToken;
   let body;
   if (data) { headers['content-type'] = 'application/json'; body = JSON.stringify(data); }
   const response = await worker.fetch(new Request(origin + path, { headers, method, body }), env);
@@ -339,8 +341,8 @@ AI.failStatus = null;
   const created = await discoverAsync(payload);
   // 立刻手动触发两次执行体（与进程内 kick 竞争）
   await Promise.all([
-    send('/api/jobs/discover-run?task=' + created.data.taskId, { data: {} }),
-    send('/api/jobs/discover-run?task=' + created.data.taskId, { data: {} }),
+    send('/api/jobs/discover-run?task=' + created.data.taskId, { data: {}, internalToken: 'smoke-internal-token' }),
+    send('/api/jobs/discover-run?task=' + created.data.taskId, { data: {}, internalToken: 'smoke-internal-token' }),
   ]);
   const done = await waitDone(created.data.taskId);
   assert.equal(done.data.status, 'completed');
@@ -384,6 +386,12 @@ AI.failStatus = null;
   assert.equal(await runWith(null), 403, '无令牌被拒');
   assert.equal(await runWith('wrong-token'), 403, '错误令牌被拒');
   assert.equal(await runWith('internal-secret-token'), 200, '正确令牌可执行');
+  // fail-closed：未配置令牌的环境必须默认拒绝
+  const noTokenEnv = { ...env };
+  delete noTokenEnv.DISCOVERY_RUN_TOKEN;
+  const headers = { origin, 'oai-authenticated-user-id': 'smoke-task-owner', 'x-discovery-run-token': 'anything' };
+  const denied = await worker.fetch(new Request(origin + '/api/jobs/discover-run?task=' + created.data.taskId, { headers, method: 'POST' }), noTokenEnv);
+  assert.equal(denied.status, 403, '未配置令牌时默认拒绝（fail-closed）');
   const done = await waitDone(created.data.taskId);
   assert.equal(done.data.status, 'completed');
   AI.delayMs = 0;

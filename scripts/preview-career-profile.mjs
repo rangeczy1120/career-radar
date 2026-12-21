@@ -61,6 +61,8 @@ const env = {
   // 本地预览默认启用异步搜岗（进程内执行体）；线上由部署负责人配置后开启
   DISCOVERY_ASYNC_ENABLED: process.env.DISCOVERY_ASYNC_ENABLED ?? '1',
   DISCOVERY_TASK_DEADLINE_MS: process.env.DISCOVERY_TASK_DEADLINE_MS || '300000',
+  // 内部执行接口令牌（fail-closed）：本地预览给固定开发值，生产由部署负责人配置
+  DISCOVERY_RUN_TOKEN: process.env.DISCOVERY_RUN_TOKEN || 'local-preview-internal-token',
 };
 
 function detectPlatform(url) {
