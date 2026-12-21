@@ -391,6 +391,11 @@
 .v2-job-main .meta{display:flex;flex-wrap:wrap;gap:3px 9px;align-items:center;margin-top:4px;font-size:11px;color:var(--v2-faint);font-variant-numeric:tabular-nums}
 .v2-job-row .v2-bookmark{width:28px;height:28px;border-color:transparent;background:transparent}
 .v2-job-row .v2-bookmark:hover{border-color:var(--v2-line)}
+.v2-jobs-pager{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 18px;border-bottom:1px solid var(--v2-line);font-family:var(--mono);font-size:10.5px;letter-spacing:.06em;color:var(--v2-muted)}
+.v2-jobs-pager .v2-textbtn{font-family:var(--body);font-size:12.5px;letter-spacing:0;text-decoration:none;border-bottom:1px solid var(--v2-line-strong);padding-bottom:2px;white-space:nowrap}
+.v2-jobs-pager .v2-textbtn:hover:not([disabled]){color:var(--v2-deep);border-bottom-color:var(--v2-deep)}
+.v2-jobs-pager .v2-textbtn[disabled]{opacity:.35;cursor:default}
+.v2-jobs-pager-info{font-variant-numeric:tabular-nums}
 .v2-jobs-detail-pane{min-width:0;background:var(--surface)}
 .v2-job-detail{max-width:840px;padding:26px 32px 42px}
 .v2-job-detail-back{display:none;align-items:center;gap:5px;margin:0 0 14px;padding:0;border:0;background:none;color:var(--moss);font-size:12.5px;cursor:pointer}

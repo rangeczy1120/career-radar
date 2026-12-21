@@ -475,7 +475,7 @@ button.cal-day:hover{background:#FFFDF7}
 .archive-list{border-bottom:1px solid var(--line)}
 .archive-row{border-bottom:1px solid var(--line)}
 .archive-row:last-child{border-bottom:0}
-.archive-toggle{display:grid;grid-template-columns:44px minmax(0,1.35fr) minmax(0,1.02fr) minmax(120px,.62fr) auto;gap:14px;align-items:center;width:100%;padding:13px 8px;border:0;background:none;text-align:left;font:inherit;color:inherit;cursor:pointer}
+.archive-toggle{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(120px,.62fr) auto;gap:14px;align-items:center;width:100%;padding:13px 8px;border:0;background:none;text-align:left;font:inherit;color:inherit;cursor:pointer}
 .archive-toggle:hover{background:rgb(255 255 255 / 52%)}
 .archive-role{min-width:0}
 .archive-role strong{display:block;font-size:13.5px;line-height:1.35}
@@ -497,7 +497,7 @@ button.cal-day:hover{background:#FFFDF7}
 .archive-caret{font-family:var(--mono);font-size:12px;color:var(--faint);transition:transform .2s var(--ease)}
 .archive-row.is-open .archive-caret{transform:rotate(90deg)}
 .archive-expand{display:none}
-.archive-row.is-open .archive-expand{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:20px;padding:2px 8px 18px 66px}
+.archive-row.is-open .archive-expand{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:20px;padding:2px 8px 18px}
 .archive-col h4{margin:0 0 8px;font-family:var(--mono);font-size:9px;letter-spacing:.12em;text-transform:uppercase;color:var(--moss)}
 .timeline{display:grid;gap:0;border-left:1px solid var(--line-strong);padding-left:14px;margin-left:3px}
 .timeline-item{position:relative;padding:0 0 10px;font-size:12px;line-height:1.5}
@@ -560,7 +560,7 @@ button.cal-day:hover{background:#FFFDF7}
   .studio-assist{order:3;grid-column:auto;grid-template-columns:1fr}
   .studio-workbench.hide-left .studio-source{display:none}
   .studio-workbench.hide-right .studio-assist{display:none}
-  .archive-toggle{grid-template-columns:44px minmax(0,1fr) auto}
+  .archive-toggle{grid-template-columns:minmax(0,1fr) auto}
   .archive-next{display:none}
   .archive-ver{display:none}
   .archive-row.is-open .archive-expand{grid-template-columns:1fr;padding-left:8px}
@@ -618,7 +618,7 @@ button.cal-day:hover{background:#FFFDF7}
   .cal-event{display:none}
   .cal-ping{right:5px;bottom:5px;width:5px;height:5px}
   .cal-foot{padding:9px 12px;font-size:9.5px}
-  .archive-toggle{grid-template-columns:38px minmax(0,1fr) auto;gap:10px;padding:11px 4px}
+  .archive-toggle{grid-template-columns:minmax(0,1fr) auto;gap:10px;padding:11px 4px}
   .stage-track{margin-top:4px}
   .stage-step{font-size:7px}
   .archive-row.is-open .archive-expand{padding:0 4px 16px}

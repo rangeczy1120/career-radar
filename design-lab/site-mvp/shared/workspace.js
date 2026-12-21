@@ -1573,7 +1573,6 @@
     const FORM_EVENT_TYPE = { interview: 'interview', test: 'written_test', screening_passed: 'screening_passed', offer: 'offer', rejected: 'rejected' };
     const STATUS_LABEL = { preparing: '待投递', applied: '已投递', screening: '筛选通过', written_test: '笔试', interview: '面试', offer: 'Offer', rejected: '被拒', withdrawn: '已结束' };
     const WEEKDAYS = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
-    const TONES = ['ink', 'leaf', 'sky', 'fruit'];
 
     const todayStr = api.todayIso();
     const todayDate = new Date(todayStr + 'T00:00:00');
@@ -1806,10 +1805,9 @@
         archiveListEl.innerHTML = legacyNote + '<div class="ws-empty" style="padding:24px">还没有申请记录。点击上方「新增申请」，或到 <a href="jobs.html" style="text-decoration:underline">岗位探索</a> 点击任意岗位的「记录申请」。</div>';
         return;
       }
-      archiveListEl.innerHTML = legacyNote + apps.map((app, i) => `
+      archiveListEl.innerHTML = legacyNote + apps.map(app => `
         <div class="archive-row" data-app-id="${esc(app.applicationId)}">
           <button class="archive-toggle" type="button" aria-expanded="false">
-            <span class="company-mark" data-tone="${TONES[i % TONES.length]}">${esc((appCompany(app) || '申').slice(0, 1))}</span>
             <span class="archive-role">
               <strong>${esc(appTitle(app))}</strong>
               <span>${esc(appCompany(app))} · ${esc(appCity(app) || '—')} · ${esc(appVersionTitle(app))}</span>

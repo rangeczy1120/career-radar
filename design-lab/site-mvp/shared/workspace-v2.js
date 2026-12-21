@@ -1213,6 +1213,9 @@
       busy: false,
       hasCandidate: false, // 是否已导入用户自己的经历/简历（未导入时不展示演示岗位自带的匹配分）
       feedIsDemo: true, // 岗位目录仍是演示数据（匹配分未按用户简历重新计算）
+      page: 1, // 岗位列表当前页（左列分页，与右侧详情大致等高）
+      pageSize: 8,
+      pageForSelected: false, // 下一次渲染时翻到当前选中岗位所在页
     };
     const matchReady = () => state.hasCandidate && !state.feedIsDemo;
     const tabs = $$('.v2-mode-tabs [data-mode]');
@@ -1544,13 +1547,40 @@
         </article>`;
     }
 
+    // 每页条数：按右侧详情高度算，让左列（列表 + 翻页条）与右列大致等高
+    function jobPageSize() {
+      if (isMobile()) return 8;
+      const detailInner = detailEl.querySelector('.v2-job-detail');
+      const detailH = detailInner ? detailInner.getBoundingClientRect().height : 0;
+      const rowEl = listEl.querySelector('.v2-job-row');
+      const rowH = rowEl ? rowEl.getBoundingClientRect().height : 91;
+      if (detailH < 200 || rowH < 40) return 8;
+      return Math.max(4, Math.min(12, Math.floor((detailH - 46) / rowH)));
+    }
+
     function renderJobList(list) {
       if (!list.length) {
         listEl.innerHTML = `<div class="v2-empty"><strong>没有匹配的岗位</strong><span>换个关键词，或在上方使用「开始检索」。</span></div>
           <div style="padding:12px 18px"><button class="v2-textbtn" type="button" data-reset-job-filters>清除筛选</button></div>`;
         return;
       }
-      listEl.innerHTML = list.map(job => `
+      const per = Math.max(1, state.pageSize || 8);
+      const pages = Math.max(1, Math.ceil(list.length / per));
+      let page = Math.min(Math.max(1, state.page || 1), pages);
+      if (state.pageForSelected && state.selected) {
+        const idx = list.findIndex(job => job.id === state.selected);
+        if (idx >= 0) page = Math.floor(idx / per) + 1;
+      }
+      state.pageForSelected = false;
+      state.page = page;
+      const items = list.slice((page - 1) * per, page * per);
+      const pager = pages > 1 ? `
+        <div class="v2-jobs-pager" role="navigation" aria-label="岗位列表翻页">
+          <button class="v2-textbtn" type="button" data-job-page="prev"${page <= 1 ? ' disabled' : ''}>← 上一页</button>
+          <span class="v2-jobs-pager-info" aria-live="polite">第 ${page} / ${pages} 页 · 共 ${list.length} 个</span>
+          <button class="v2-textbtn" type="button" data-job-page="next"${page >= pages ? ' disabled' : ''}>下一页 →</button>
+        </div>` : '';
+      listEl.innerHTML = items.map(job => `
         <div class="v2-job-row${job.id === state.selected ? ' is-selected' : ''}">
           <button class="v2-job-main" type="button" data-select-job="${esc(job.id)}">
             <span class="title">${esc(job.title)}</span>
@@ -1558,7 +1588,7 @@
             <span class="meta"><span>${esc(job.city)}</span><span class="v2-status" data-kind="${job.statusKind}">${esc(job.status)}</span>${matchReady() ? `<span class="meta-score">${job.score} 分</span>` : ''}</span>
           </button>
           ${bookmarkButton(job)}
-        </div>`).join('');
+        </div>`).join('') + pager;
       syncSaved();
     }
 
@@ -1645,8 +1675,9 @@
       if (countEl) {
         countEl.textContent = list.length ? `${list.length} 个岗位${verifiedCount ? ` · ${verifiedCount} 个已核验` : ''}` : '0 个岗位';
       }
-      renderJobList(list);
       renderJobDetail();
+      state.pageSize = jobPageSize();
+      renderJobList(list);
       syncUrl();
     }
 
@@ -1683,6 +1714,8 @@
       state.source = pick(sourceSelect, params.get('source') || 'all');
       const targetId = params.get('job') || '';
       state.selected = targetId && JOBS.some(j => j.id === targetId) ? targetId : null;
+      state.page = 1;
+      state.pageForSelected = Boolean(state.selected);
       state.mobileDetail = false;
       const wantsSearch = params.get('mode') === 'search' || Boolean(q) ||
         state.city !== 'all' || state.direction !== 'all' || state.source !== 'all' || Boolean(state.selected);
@@ -1721,6 +1754,7 @@
       if (directionSelect) directionSelect.value = 'all';
       if (sourceSelect) sourceSelect.value = 'all';
       state.selected = jobId;
+      state.pageForSelected = true;
       state.mobileDetail = isMobile();
       setMode('search');
       if (state.mobileDetail) browserEl.classList.add('is-detail-open');
@@ -1737,6 +1771,7 @@
       if (directionSelect) directionSelect.value = direction;
       if (sourceSelect) sourceSelect.value = 'all';
       state.selected = null;
+      state.page = 1;
       state.mobileDetail = false;
       setMode('search');
       window.scrollTo({ top: searchEl.getBoundingClientRect().top + window.scrollY - 78, behavior: reduceMotion.matches ? 'auto' : 'smooth' });
@@ -1752,6 +1787,7 @@
       if (directionSelect) directionSelect.value = 'all';
       if (sourceSelect) sourceSelect.value = 'all';
       state.selected = null;
+      state.page = 1;
       renderSearch();
       syncUrl();
     }
@@ -1935,6 +1971,23 @@
         openJob(openButton.dataset.openJob);
         return;
       }
+      const pageButton = event.target.closest('[data-job-page]');
+      if (pageButton) {
+        if (pageButton.disabled) return;
+        const list = filteredJobs();
+        const per = Math.max(1, state.pageSize || 8);
+        const pages = Math.max(1, Math.ceil(list.length / per));
+        const next = Math.min(pages, Math.max(1, (state.page || 1) + (pageButton.dataset.jobPage === 'next' ? 1 : -1)));
+        if (next === state.page) return;
+        state.page = next;
+        const first = list[(next - 1) * per];
+        if (first) state.selected = first.id; // 翻页后右侧切到新页第一条，左右保持对应
+        renderJobList(list);
+        renderJobDetail();
+        syncUrl();
+        window.scrollTo({ top: browserEl.getBoundingClientRect().top + window.scrollY - 78, behavior: reduceMotion.matches ? 'auto' : 'smooth' });
+        return;
+      }
       const selectButton = event.target.closest('[data-select-job]');
       if (selectButton) {
         state.selected = selectButton.dataset.selectJob;
@@ -1983,10 +2036,10 @@
       }
     });
 
-    searchInput?.addEventListener('input', () => { state.query = searchInput.value; renderSearch(); syncUrl(); });
-    citySelect?.addEventListener('change', () => { state.city = citySelect.value; renderSearch(); syncUrl(); });
-    directionSelect?.addEventListener('change', () => { state.direction = directionSelect.value; renderSearch(); syncUrl(); });
-    sourceSelect?.addEventListener('change', () => { state.source = sourceSelect.value; renderSearch(); syncUrl(); });
+    searchInput?.addEventListener('input', () => { state.query = searchInput.value; state.page = 1; renderSearch(); syncUrl(); });
+    citySelect?.addEventListener('change', () => { state.city = citySelect.value; state.page = 1; renderSearch(); syncUrl(); });
+    directionSelect?.addEventListener('change', () => { state.direction = directionSelect.value; state.page = 1; renderSearch(); syncUrl(); });
+    sourceSelect?.addEventListener('change', () => { state.source = sourceSelect.value; state.page = 1; renderSearch(); syncUrl(); });
 
     // 初始化：读取真实岗位目录与申请记录（用于「已记录申请」状态）
     (async () => {
