@@ -686,6 +686,18 @@
 .v2 .assist-evidence b{font-family:var(--body);font-weight:600;font-size:13px;color:var(--v2-ink)}
 .v2 .assist-evidence .chip{font-size:10px;padding:2px 7px}
 
+/* 依据栏 · 按项目分组的引用条目（同项目去重 + 正文追溯 + 完整原文） */
+.v2 .assist-evidence .cite-group{display:block;padding:0 0 12px;border-bottom:1px solid var(--v2-line)}
+.v2 .assist-evidence .cite-group:last-child{border-bottom:0;padding-bottom:0}
+.v2 .assist-evidence .cite-project{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin:0 0 6px;font-family:var(--mono);font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--v2-faint)}
+.v2 .assist-evidence .cite-row{display:grid;gap:4px;padding-bottom:8px;border-bottom:1px solid var(--v2-line)}
+.v2 .assist-evidence .cite-row:last-child{border-bottom:0;padding-bottom:0}
+.v2 .assist-evidence .cite-label{font-size:12px;font-weight:600;color:var(--v2-ink)}
+.v2 .assist-evidence .cite-trace{justify-self:start}
+.v2 .assist-evidence .cite-text{font-size:12.5px;line-height:1.65;color:var(--v2-muted);word-break:break-word}
+.v2 .assist-evidence .cite-text.is-clamped{display:-webkit-box;overflow:hidden;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.v2 .assist-evidence .cite-more{justify-self:start;font-size:11.5px}
+
 /* 建议分类：岗位重点 + 改写建议（内容补充 / 措辞优化 / 关键词匹配） */
 .suggest-group + .suggest-group{margin-top:14px;padding-top:12px;border-top:1px solid var(--v2-line)}
 .suggest-group-title{margin:0 0 8px;font-size:12.5px;font-weight:600;color:var(--v2-ink)}

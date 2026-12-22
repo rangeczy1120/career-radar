@@ -449,12 +449,23 @@ function acceptDraft(result, remaining, items, issues, rankings, jd) {
       (references ? [...references.values()].some(item => item.kind === kind && item.text.includes(value.trim())) : supported(value))
       ? value.trim() : '';
     const role = metadata(entry.role, 50, 'responsibility');
+    // 同一项目多条正文引用同一事实时，展示层只显示一次：按 事实ID + revision 去重，
+    // bullets 记录该事实被哪些正文要点引用（1 起），保留正文与事实的追溯关系。
+    const citationList = [...citations.reduce((map, group, index) => {
+      for (const ref of group) {
+        const key = ref.id + '@' + ref.revision;
+        const entry = map.get(key);
+        if (entry) entry.bullets.push(index + 1);
+        else map.set(key, { id: ref.id, revision: ref.revision, text: ref.text, ...(ref.label && { label: ref.label }), bullets: [index + 1] });
+      }
+      return map;
+    }, new Map()).values()];
     items.push({
       id: fact.id, title: references ? fact.title : metadata(entry.title, 120) || fact.title,
       role: /^(参与|成员|参与者|项目参与者)$/.test(role) ? '' : role,
       period: metadata(entry.period, 50, 'period'), bullets: references ? bullets : [...new Set(bullets)], category: fact.category,
       thin: experienceCategories.has(fact.category) && (references ? references.size < 2 : fact.description.length + fact.evidence.length < 75),
-      ...(references && { citations }),
+      ...(references && { citations, citationList }),
     });
     if (rankedCategories.has(fact.category)) rankings.set(fact.id, experiencePriority(card, entry.priority, jd));
     remaining.delete(entry.id);
@@ -588,6 +599,19 @@ export async function checkExportFacts(bucket, resumePath, data) {
     if (!Array.isArray(item?.citations) || !item.citations.length || item.citations.some(group =>
       !Array.isArray(group) || !group.length || group.some(ref => !allowsReference(ref)))) {
       throw new BuilderError('项目参考资料已变更，请重新生成草稿。', 409);
+    }
+    // citationList 为展示层去重列表（事实ID+revision 唯一），与 citations 一样必须全部指向当前资料。
+    if (item.citationList !== undefined) {
+      const keys = new Set();
+      if (!Array.isArray(item.citationList) || !item.citationList.length || item.citationList.some(ref => {
+        if (!allowsReference(ref)) return true;
+        const key = ref.id + '@' + ref.revision;
+        if (keys.has(key)) return true;
+        keys.add(key);
+        return false;
+      })) {
+        throw new BuilderError('项目参考资料已变更，请重新生成草稿。', 409);
+      }
     }
   }
 }
