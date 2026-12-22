@@ -3,7 +3,7 @@
 import { readResume, resumeHeaders, resumeKey } from './resume.mjs';
 import { profileForRecord } from './career-profile-core.mjs';
 import { resumeBasics } from './resume-sync.mjs';
-import { checkExportFacts, compose, editedSections, readTemplates, templateSource } from './resume-builder.mjs';
+import { checkExportFacts, composeParagraphs, editedSections, readTemplates, templateSource } from './resume-builder.mjs';
 import { builtinTemplates, fillTemplate, wordType } from './word-template.mjs';
 import { fillNativeResume } from './native-word.mjs';
 
@@ -194,7 +194,7 @@ async function saveVersion(env, resumePath, request, data, findJob) {
   const identity = { name: data.name.trim(), contact: data.contact.trim(), target: data.target.trim() };
   const sections = items;
   const body = fields.includes('简历内容')
-    ? fillTemplate(source, { 姓名: identity.name, 联系方式: identity.contact, 目标岗位: identity.target, 简历内容: compose(sections).replace(/\r\n?/g, '\n') })
+    ? fillTemplate(source, { 姓名: identity.name, 联系方式: identity.contact, 目标岗位: identity.target, 简历内容: composeParagraphs(sections) })
     : fillNativeResume(source, sections, identity);
   const checksum = await sha256Hex(body);
   const factsSnapshot = collectFactSnapshot(data.items);

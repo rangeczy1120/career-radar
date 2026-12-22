@@ -93,7 +93,11 @@ export function inspectTemplate(bytes) {
   return usesLegacyBody ? [...new Set(fields)] : [];
 }
 
-function replaceParagraph(source, data) {
+function replaceParagraph(source, data, bodyEntries) {
+  if (bodyEntries) {
+    const fullText = [...source.matchAll(textRun)].map(match => unescapeXml(match[1])).join('');
+    if (/^\s*\{\{简历内容\}\}\s*$/.test(fullText)) return structuredBodyParagraphs(source, bodyEntries);
+  }
   let offset = 0;
   const runs = [...source.matchAll(textRun)].map(match => {
     const text = unescapeXml(match[1]);
@@ -121,10 +125,37 @@ function replaceParagraph(source, data) {
   return source;
 }
 
+// 结构化正文（【章节】/条目行/要点行）：按占位符段落的字体字号克隆为多段，
+// 章节与条目行加粗、要点行悬挂缩进，还原网页预览的标题层级（不再整段同一样式）。
+function structuredBodyParagraphs(source, entries) {
+  const pPrMatch = source.match(/<w:pPr>[\s\S]*?<\/w:pPr>/);
+  let pPr = (pPrMatch ? pPrMatch[0] : '<w:pPr></w:pPr>').replace('<w:pPr/>', '<w:pPr></w:pPr>');
+  pPr = pPr.replace(/<w:numPr>[\s\S]*?<\/w:numPr>/, '');
+  const runMatch = source.match(/<w:r>[\s\S]*?<\/w:r>/);
+  const rPrMatch = runMatch?.[0].match(/<w:rPr>[\s\S]*?<\/w:rPr>/);
+  const rPr = (rPrMatch ? rPrMatch[0] : '<w:rPr/>').replace('<w:rPr/>', '<w:rPr></w:rPr>');
+  const boldRPr = /<w:b[^>]*\/>|<w:b[^>]*>[\s\S]*?<\/w:b>/.test(rPr)
+    ? rPr.replace(/<w:b[^>]*\/>|<w:b[^>]*>[\s\S]*?<\/w:b>/, '<w:b/>')
+    : rPr.replace('</w:rPr>', '<w:b/></w:rPr>');
+  const paragraphs = [];
+  for (const entry of entries) {
+    if (!entry || !['heading', 'title', 'bullet'].includes(entry.kind)) continue;
+    const text = String(entry.text ?? '').trim();
+    if (!text || text.length > 1800) continue;
+    const bold = entry.kind !== 'bullet';
+    const ind = entry.kind === 'bullet' ? '<w:ind w:left="240" w:hanging="180"/>' : '';
+    const paragraphPr = pPr.replace('</w:pPr>', ind + '</w:pPr>');
+    paragraphs.push('<w:p>' + paragraphPr + '<w:r>' +
+      (bold ? boldRPr : rPr) + '<w:t xml:space="preserve">' + escapeXml(text) + '</w:t></w:r></w:p>');
+  }
+  return paragraphs.join('');
+}
+
 export function fillTemplate(bytes, values) {
   const { files, parts } = readTemplate(bytes);
+  const bodyEntries = Array.isArray(values['简历内容']) ? values['简历内容'] : null;
   for (const part of parts) {
-    const xml = strFromU8(files[part]).replace(paragraph, p => replaceParagraph(p, values));
+    const xml = strFromU8(files[part]).replace(paragraph, p => replaceParagraph(p, values, bodyEntries));
     files[part] = strToU8(xml);
   }
   return zipSync(files, { level: 3 });
