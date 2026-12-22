@@ -351,21 +351,47 @@
       syncTipStatus();
     }
 
+    // 依据栏 · 引用整理状态（展开/收起长引用原文）
+    const expandedCitations = new Set();
+    const citeLongLimit = 140;
+
     function renderCitations() {
       if (!citationsBox) return;
       if (state.draft) {
-        const cites = [];
+        // 按项目分组：同一项目内按 事实ID+revision 去重（后端 citationList 优先，citations 兜底），
+        // 每个事实只展示一次，chip 标注其支撑的正文要点，保留追溯关系。
+        const projects = [];
         for (const item of state.items) {
-          for (const group of (item.citations || [])) {
-            for (const ref of group) {
-              cites.push({ itemTitle: item.title, label: ref.label || ref.id, text: ref.text });
-            }
-          }
+          const refs = CitationView.collectCitations(item);
+          if (!refs.length) continue;
+          projects.push({ item, refs });
         }
-        if (citationCountEl) citationCountEl.textContent = `${cites.length} 条引用`;
-        citationsBox.innerHTML = cites.length
-          ? cites.slice(0, 14).map(c => `<div><b>${esc(c.itemTitle)}</b> · ${esc(c.label)}<br><span class="muted">${esc((c.text || '').slice(0, 90))}</span></div>`).join('')
-          : '<p class="hint">本次草稿基于你的基础简历与已选素材生成。</p>';
+        const total = projects.reduce((sum, project) => sum + project.refs.length, 0);
+        if (citationCountEl) citationCountEl.textContent = `${total} 条引用`;
+        if (!projects.length) {
+          citationsBox.innerHTML = '<p class="hint">本次草稿基于你的基础简历与已选素材生成。</p>';
+          return;
+        }
+        citationsBox.innerHTML = projects.map(({ item, refs }) => {
+          const bulletCount = Array.isArray(item.bullets) ? item.bullets.length : 0;
+          const rows = refs.map(ref => {
+            const key = item.id + '::' + ref.id;
+            const bullets = (ref.bullets || []).filter(n => n >= 1 && n <= bulletCount);
+            const trace = bullets.length
+              ? `<span class="chip cite-trace" title="被该项目的第 ${bullets.join('、')} 条正文引用">正文 ${bullets.join('、')}</span>` : '';
+            const long = (ref.text || '').length > citeLongLimit;
+            const expanded = expandedCitations.has(key);
+            return `<div class="cite-row">
+              <span class="cite-label">${esc(ref.label || ref.id)}</span>${trace}
+              <span class="cite-text${long && !expanded ? ' is-clamped' : ''}" data-cite-text="${esc(key)}">${esc(ref.text || '')}</span>
+              ${long ? `<button type="button" class="v2-textbtn cite-more" data-cite-more="${esc(key)}">${expanded ? '收起' : '展开全文'}</button>` : ''}
+            </div>`;
+          }).join('');
+          return `<div class="cite-group">
+            <p class="cite-project">${esc(item.title)}<span>${refs.length} 条</span></p>
+            ${rows}
+          </div>`;
+        }).join('');
         return;
       }
       const selected = (state.resume?.materials || []).filter(m => state.selectedMaterials.has(m.id));
@@ -767,6 +793,14 @@
         if (state.expandedTipGroups.has(key)) state.expandedTipGroups.delete(key);
         else state.expandedTipGroups.add(key);
         renderSuggestions();
+        return;
+      }
+      const citeMore = event.target.closest('[data-cite-more]');
+      if (citeMore) {
+        const key = citeMore.dataset.citeMore;
+        if (expandedCitations.has(key)) expandedCitations.delete(key);
+        else expandedCitations.add(key);
+        renderCitations();
         return;
       }
       if (event.target.closest('[data-action="generate-draft"]')) { handleGenerateDraft(); return; }
