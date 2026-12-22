@@ -30,10 +30,27 @@ const origin = 'https://jobs.test.invalid';
 const IRRELEVANT = { title: '游戏营销运营实习生 - 虚构公司', url: 'https://www.nowcoder.com/jobs/detail/999999', summary: '负责游戏活动策划与社群运营', site_name: '牛客网' };
 const WEAK_ONLY = { title: '市场营销管培生（集团总部） - 虚构集团', url: 'https://www.shixiseng.com/intern/777777', summary: '轮岗培养综合管理方向', site_name: '实习僧' };
 let aiCalls = 0;
+let webScenario = '';
+const webQueries = [];
+const backupQueries = [];
 globalThis.fetch = async function (url, options) {
   const t = typeof url === 'string' ? url : url.url;
   if (t.includes('api.deepseek.com/v1/tools/search')) {
     const query = JSON.parse(options.body).query || '';
+    if (webScenario) webQueries.push(query);
+    if (webScenario === 'limited') return new Response('', { status: 429 });
+    if (webScenario === 'timeout') throw new DOMException('模拟检索超时', 'TimeoutError');
+    if (webScenario === 'body_timeout') {
+      return new Response(new ReadableStream({
+        start(controller) { controller.error(new DOMException('模拟响应体超时', 'TimeoutError')); },
+      }));
+    }
+    if (webScenario === 'empty') return Response.json({ results: [] });
+    if (webScenario === 'fallback') {
+      return Response.json({ results: [{
+        title: '一文读懂快消行业', url: 'https://www.zhipin.com/article/intro', summary: '行业介绍',
+      }] });
+    }
     const kw = query.replace(/^site:[^ ]+ /, '').split(' ')[0];
     const engines = ['BOSS直聘', '实习僧', '猎聘', '牛客网', '飞书招聘', 'Moka招聘', '智联招聘', '前程无忧'];
     const results = [];
@@ -43,6 +60,13 @@ globalThis.fetch = async function (url, options) {
       results.push({ title: `${kw} 相关${kind}岗位 ${i + 1}`, url: `https://www.${site === 'BOSS直聘' ? 'zhipin' : 'shixiseng'}.com/job/88${String(i).padStart(4, '0')}`, summary: `${kw} 方向${kind}招聘，负责${kw}相关工作`, site_name: site });
     }
     return Response.json({ results: [...results, IRRELEVANT, WEAK_ONLY] });
+  }
+  if (t.includes('api.bochaai.com/v1/web-search')) {
+    backupQueries.push(JSON.parse(options.body).query);
+    return Response.json({ data: { webPages: { value: [{
+      name: '快消品牌营销实习生', url: 'https://www.zhipin.com/job_detail/mock-backup.html',
+      summary: '公开招聘品牌营销实习生，负责快消行业调研',
+    }] } } });
   }
   if (t.includes('api.deepseek.com/chat/completions')) {
     aiCalls++;
@@ -171,4 +195,40 @@ const runDirection = async (name, keywords) => {
   assert(core.every(j => j.tier !== 'extended'), '拓展推荐不混入核心（评分）结果');
 }
 
-console.log('smoke-job-search-quality: 7 组用例全部通过');
+/* 8. 行业同义词、用户职能词和选中城市都进入网页查询；过滤后继续尝试备用渠道。 */
+{
+  webScenario = 'fallback';
+  env.BOCHA_API_KEY = 'synthetic-backup-key';
+  const result = await discoverSync({
+    keywords: '快消 品牌营销 实习', cities: ['北京', '北京', '上海'], channels: ['web'],
+  });
+  delete env.BOCHA_API_KEY;
+  assert.equal(result.status, 200, JSON.stringify(result.data));
+  assert.equal(result.data.discoveredCount, 1);
+  assert.deepEqual(result.data.enginesUsed, ['bocha']);
+  assert.equal(webQueries.length, 8);
+  assert.equal(backupQueries.length, webQueries.length);
+  assert(webQueries.every(query => query.includes('实习')));
+  for (const keyword of ['快消', '品牌营销', '快速消费品']) {
+    for (const city of ['北京', '上海']) {
+      assert(webQueries.some(query => query.split(' ').includes(keyword) && query.includes(city)), keyword + ' ' + city);
+    }
+  }
+  assert(webQueries.some(query => query.startsWith('site:jobs.feishu.cn OR site:mokahr.com ')));
+  webScenario = '';
+}
+
+/* 9. 同一个入口区分上游限流、传输超时和无匹配岗位。 */
+for (const [scenario, code, status] of [
+  ['limited', 'SEARCH_RATE_LIMITED', 429],
+  ['timeout', 'SEARCH_TIMEOUT', 504],
+  ['body_timeout', 'SEARCH_TIMEOUT', 504],
+  ['empty', 'NO_SEARCH_RESULTS', 502],
+]) {
+  webScenario = scenario;
+  const result = await discoverSync({ keywords: '互联网 产品经理', cities: ['上海'], channels: ['web'] });
+  assert.equal(result.data.code, code, JSON.stringify(result.data));
+  assert.equal(result.status, status);
+}
+
+console.log('smoke-job-search-quality: 9 组用例全部通过');

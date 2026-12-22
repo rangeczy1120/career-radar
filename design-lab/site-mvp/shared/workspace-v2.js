@@ -1846,22 +1846,26 @@
       fetching: '正在获取岗位详情…',
       matching: '正在进行AI匹配与评分…',
     };
-    const discoverErrorText = task => {
-      if (!task?.error) return '搜索失败，请稍后重试。';
+    function showDiscoverError(error) {
+      const noResults = ['NO_SEARCH_RESULTS', 'NO_VALID_JOBS'].includes(error?.code);
       const byCode = {
         NO_API_KEY: '请先在 DeepSeek 设置中保存 API Key。',
         AI_UNAUTHORIZED: 'DeepSeek 密钥校验失败，请检查或更换密钥。',
         AI_INSUFFICIENT_BALANCE: 'DeepSeek 余额不足，请充值后再试。',
         AI_RATE_LIMITED: 'DeepSeek 请求受限，请稍后再试。',
         AI_TIMEOUT: 'AI 分析超时，请稍后重试。',
-        NO_SEARCH_RESULTS: '检索渠道未返回岗位，请调整关键词或稍后重试。',
-        NO_VALID_JOBS: '已检索到网页但未提取出有效岗位，请重试或补充简历技能关键词。',
+        SEARCH_RATE_LIMITED: '招聘搜索渠道触发限流，请稍后再试。',
+        SEARCH_TIMEOUT: '招聘搜索渠道响应超时，请稍后再试。',
+        NO_SEARCH_RESULTS: '未找到符合条件的公开岗位，可尝试更具体的岗位词或调整城市。',
+        NO_VALID_JOBS: '搜到网页，但未提取出有效招聘岗位，可调整关键词后重试。',
         TASK_TIMEOUT: '搜索任务超时，请稍后重试。',
         INTERRUPTED: '搜索任务中断，请重新发起。',
         CONCURRENT_CONFLICT: '岗位目录刚被更新，请重试。',
       };
-      return byCode[task.error.code] || task.error.message || '搜索失败，请稍后重试。';
-    };
+      const message = byCode[error?.code] || error?.message || '请稍后重试。';
+      if (discoverStatus) discoverStatus.textContent = noResults ? message : '搜索失败：' + message;
+      showToast(message);
+    }
 
     async function pollDiscoverTask(taskId) {
       state.busy = true;
@@ -1905,7 +1909,8 @@
           const scored = task.result.scoredCount ?? found;
           const pending = task.result.pendingCount ?? 0;
           const engines = (task.result.enginesUsed || []).join(' / ') || '公开检索';
-          const channelNote = (task.channelErrors || []).length ? `（${task.channelErrors.length} 个渠道未返回结果）` : '';
+          const failedChannels = new Set((task.channelErrors || []).map(error => error.channel)).size;
+          const channelNote = failedChannels ? `（${failedChannels} 个渠道出现异常）` : '';
           if (discoverStatus) discoverStatus.textContent = found
             ? `搜索完成：新增 ${found} 个相关岗位（评分 ${scored} 个 · 待评估 ${pending} 个，来源：${engines}）。${channelNote}`
             : `搜索完成：未新增相关岗位（来源：${engines}），可调整关键词后重试。`;
@@ -1915,9 +1920,7 @@
           return true;
         }
         if (task.status === 'failed') {
-          const message = discoverErrorText(task);
-          if (discoverStatus) discoverStatus.textContent = '搜索失败：' + message;
-          showToast(message);
+          showDiscoverError(task.error);
           finish();
           return true;
         }
@@ -1967,16 +1970,14 @@
             showToast(found ? `已发现 ${found} 个相关岗位` : '未发现新的相关岗位');
             setMode('search');
           } catch (syncErr) {
-            const message = syncErr.status === 502 || syncErr.status === 504
-              ? '搜索服务超时（网关限制），请稍后重试。'
-              : (syncErr.message || '请检查简历与网络连接。');
-            if (discoverStatus) discoverStatus.textContent = '检索失败：' + message;
-            showToast(message);
+            showDiscoverError({
+              code: syncErr.data?.code,
+              message: syncErr.status === 504 && !syncErr.data?.code
+                ? '搜索服务超时，请稍后重试。' : syncErr.message,
+            });
           }
         } else {
-          const message = err.message || '全网搜岗失败。';
-          if (discoverStatus) discoverStatus.textContent = '搜索失败：' + message;
-          showToast(message);
+          showDiscoverError({ code: err.data?.code, message: err.message });
         }
         state.busy = false;
         if (discoverRunBtn) discoverRunBtn.disabled = false;
