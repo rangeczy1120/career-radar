@@ -264,13 +264,17 @@
 
     /* ---------- F-06/F-07 草稿持久化与岗位切换 ---------- */
     let draftSaveTimer;
-    // 保存当前岗位草稿（含纸面未保存编辑）；草稿与正式版本独立，只写本机作用域存储
+    // 保存当前岗位草稿（含纸面未保存编辑与个人信息/模板选择）；草稿与正式版本独立，只写本机作用域存储
     function saveDraftForCurrentJob() {
       const job = currentJob();
       if (!job || !state.draft || !state.items.length) return false;
       readInlineEditsFromPaper();
       const saved = api.saveResumeDraft(job.id, {
         jobId: job.id,
+        name: state.name,
+        contact: state.contact,
+        target: state.target,
+        templateId: state.templateId,
         sections: state.draft.sections,
         items: state.items,
         focus: state.draft.focus || [],
@@ -280,7 +284,7 @@
       });
       return saved;
     }
-    // 恢复岗位草稿；损坏则清除并提示
+    // 恢复岗位草稿；损坏则清除并提示。个人信息与模板为可选项：旧草稿缺失时保留当前值，向前兼容
     function restoreDraftForJob(jobId) {
       const saved = api.readResumeDraft(jobId);
       if (!saved) return false;
@@ -292,6 +296,15 @@
           basicsRevision: saved.basicsRevision,
         };
         state.items = saved.items;
+        if (typeof saved.name === 'string') state.name = saved.name;
+        if (typeof saved.contact === 'string') state.contact = saved.contact;
+        if (typeof saved.target === 'string' && saved.target) state.target = saved.target;
+        if (typeof saved.templateId === 'string' && templateSelect &&
+            [...templateSelect.options].some(option => option.value === saved.templateId)) {
+          state.templateId = saved.templateId;
+          templateSelect.value = saved.templateId;
+          if (sampleLink) sampleLink.href = sampleHref(saved.templateId);
+        }
         return true;
       } catch {
         api.clearResumeDraft(jobId);
