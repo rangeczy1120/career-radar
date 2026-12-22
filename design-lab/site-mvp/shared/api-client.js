@@ -10,6 +10,7 @@
   const VERSIONS_KEY = 'moowork-resume-versions-v1';
   const APPS_KEY = 'moowork-applications-v1';
   const TODOS_KEY = 'moowork-todos-v1';
+  const DRAFTS_KEY = 'moowork-resume-drafts-v1';
 
   /* ---------- localStorage 账号作用域隔离（docs/frontend/localstorage-account-scoping.md）
    * 已登录：scope = u<完整用户 ID>，绝不回退读旧无前缀键；
@@ -171,11 +172,31 @@
   }
   async function resetDevice() {
     await postJson('/api/reset-device', { confirm: true });
-    for (const k of [SAVED_KEY, VERSIONS_KEY, APPS_KEY, TODOS_KEY]) {
+    for (const k of [SAVED_KEY, VERSIONS_KEY, APPS_KEY, TODOS_KEY, DRAFTS_KEY]) {
       try { localStorage.removeItem(`${k}-${currentScope}`); } catch {}
       try { localStorage.removeItem(k); } catch {}
     }
     return { ok: true };
+  }
+
+  /* ---------- 简历草稿（按账号作用域 + 岗位隔离，独立于正式版本） ---------- */
+  function readDrafts() {
+    try { return JSON.parse(scopedGet(DRAFTS_KEY, DRAFTS_KEY) || '{}'); } catch { return {}; }
+  }
+  function saveResumeDraft(jobId, draft) {
+    try {
+      scopedSet(DRAFTS_KEY, DRAFTS_KEY, JSON.stringify(ResumeDrafts.saveDraft(readDrafts(), jobId, draft)));
+      return true;
+    } catch { return false; }
+  }
+  function readResumeDraft(jobId) {
+    try {
+      const draft = readDrafts()[jobId];
+      return ResumeDrafts.validDraft(draft) ? draft : null;
+    } catch { return null; }
+  }
+  function clearResumeDraft(jobId) {
+    return saveResumeDraft(jobId, null);
   }
 
   /* ---------- 经历事实库 API ---------- */
@@ -425,6 +446,7 @@
     getProjectSources, getProjectSourceDetail, projectSourceDownloadUrl, uploadProjectSource,
     getBuilder, saveDeepSeekKey, draftResume, exportResume, uploadWordTemplate,
     listResumeVersions, getResumeVersion, saveResumeVersion, deleteResumeVersion, exportResumeVersion,
+    readResumeDraft, saveResumeDraft, clearResumeDraft,
     listApplications, getApplication, createApplication, updateApplication, appendApplicationEvent,
     readSavedJobs, writeSavedJobs,
     readVersions, saveVersion, deleteVersion,

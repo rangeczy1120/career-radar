@@ -262,6 +262,59 @@
       if (!state.draft) renderPaper();
     }
 
+    /* ---------- F-06/F-07 草稿持久化与岗位切换 ---------- */
+    let draftSaveTimer;
+    // 保存当前岗位草稿（含纸面未保存编辑）；草稿与正式版本独立，只写本机作用域存储
+    function saveDraftForCurrentJob() {
+      const job = currentJob();
+      if (!job || !state.draft || !state.items.length) return false;
+      readInlineEditsFromPaper();
+      const saved = api.saveResumeDraft(job.id, {
+        jobId: job.id,
+        sections: state.draft.sections,
+        items: state.items,
+        focus: state.draft.focus || [],
+        profileRevision: state.draft.profileRevision,
+        basicsRevision: state.draft.basicsRevision,
+        updatedAt: new Date().toISOString(),
+      });
+      return saved;
+    }
+    // 恢复岗位草稿；损坏则清除并提示
+    function restoreDraftForJob(jobId) {
+      const saved = api.readResumeDraft(jobId);
+      if (!saved) return false;
+      try {
+        state.draft = {
+          sections: saved.sections,
+          focus: saved.focus || [],
+          profileRevision: saved.profileRevision,
+          basicsRevision: saved.basicsRevision,
+        };
+        state.items = saved.items;
+        return true;
+      } catch {
+        api.clearResumeDraft(jobId);
+        showToast('该岗位的草稿读取失败，已清除损坏的草稿。');
+        return false;
+      }
+    }
+    // 编辑后防抖自动保存：保存中 → 已保存 / 保存失败
+    function scheduleDraftAutosave() {
+      clearTimeout(draftSaveTimer);
+      updateStatus('正在保存草稿…', '保存中…', 'info');
+      draftSaveTimer = setTimeout(() => {
+        const saved = saveDraftForCurrentJob();
+        if (saved) updateStatus('草稿已自动保存', '已保存', 'ok');
+        else updateStatus('草稿保存失败，请检查浏览器存储', '保存失败', 'err');
+      }, 800);
+    }
+    // 离开页面前同步落盘，避免未保存内容丢失
+    window.addEventListener('pagehide', () => {
+      clearTimeout(draftSaveTimer);
+      saveDraftForCurrentJob();
+    });
+
     function renderMaterials() {
       if (!materialsBox) return;
       const list = state.resume?.materials || [];
@@ -297,7 +350,9 @@
       const el = $('[data-tip-status]', suggestionsBox);
       if (!el) return;
       const n = state.selectedTips.size;
-      el.textContent = n ? `已选 ${n} 条${state.draft ? ' · 重新生成后生效' : ' · 生成简历后生效'}` : '';
+      // F-08：实时数量 + 已有草稿时明确提示建议已更新、重新生成后生效
+      const suffix = state.draft ? '建议已更新，重新生成后生效' : '重新生成后生效';
+      el.textContent = n ? `已选 ${n} 条 · ${suffix}` : '';
       el.hidden = !n;
     }
     function renderSuggestions() {
@@ -525,7 +580,8 @@
         state.items = (result.sections || []).flatMap(sec => sec.items || []);
         renderPaper();
         renderSuggestions();
-        updateStatus('草稿已就绪 · 点击文字可直接编辑', '已生成', 'ok');
+        saveDraftForCurrentJob();
+        updateStatus('草稿已就绪并自动保存 · 点击文字可直接编辑', '岗位定制', 'ok');
         showToast('简历已生成，可直接编辑正文，然后导出 Word 或保存版本。');
       } catch (err) {
         updateStatus('', '生成失败', 'err');
@@ -660,12 +716,21 @@
 
     // Events
     jobSelect?.addEventListener('change', () => {
+      // F-07：切换前保留原岗位草稿（含未保存编辑）；只读写本机存储，不产生任何 AI 调用
+      if (state.selectedJobId && state.draft && state.items.length) saveDraftForCurrentJob();
       state.selectedJobId = jobSelect.value;
       state.draft = null;
       state.items = [];
       renderJobMeta();
-      updateStatus('岗位已切换，请重新生成', '待生成', 'warn');
-      showToast('已切换目标岗位，请点击「生成简历」重新生成。');
+      if (restoreDraftForJob(state.selectedJobId)) {
+        renderPaper();
+        renderSuggestions();
+        updateStatus('已恢复该岗位最近草稿', '已恢复', 'ok');
+        showToast('已恢复该岗位最近保存的草稿。');
+      } else {
+        updateStatus('当前为基础简历预览；该岗位暂无草稿，请点击「生成简历」', '待生成', 'warn');
+        showToast('已切换目标岗位，请点击「生成简历」重新生成。');
+      }
       syncResumeUrl();
     });
 
@@ -742,7 +807,7 @@
 
     paper?.addEventListener('input', () => {
       readInlineEditsFromPaper();
-      if (state.draft) updateStatus('', '已编辑', 'ok');
+      if (state.draft) scheduleDraftAutosave();
     });
 
     pdfInput?.addEventListener('change', async () => {
@@ -935,7 +1000,14 @@
         state.selectedJobId = (paramJob && state.jobs.some(j => j.id === paramJob)) ? paramJob : (state.jobs[0]?.id || '');
         if (jobSelect) jobSelect.value = state.selectedJobId;
         renderJobMeta();
-        updateStatus('', '', 'info');
+        // F-06：进入页面时恢复该岗位最近的自动保存草稿；无草稿则显示基础简历预览
+        if (restoreDraftForJob(state.selectedJobId)) {
+          renderPaper();
+          renderSuggestions();
+          updateStatus('已恢复最近草稿 · 点击文字可直接编辑', '已恢复', 'ok');
+        } else {
+          updateStatus('当前为基础简历预览；生成后成为岗位定制草稿', '基础预览', 'warn');
+        }
         if (paramJob) syncResumeUrl();
       } catch (err) {
         updateStatus('加载失败', '加载失败', 'err');
