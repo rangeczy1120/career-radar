@@ -77,7 +77,7 @@
   </section>
 
   <section class="v2-search-workspace" id="jobs-search" role="tabpanel" aria-label="搜索岗位" data-jobs-search hidden>
-    <section class="v2-discover-panel" data-discover-panel aria-label="全网搜岗">
+    <section class="v2-discover-panel" aria-label="全网搜岗">
       <div class="v2-discover-head">
         <span class="v2-discover-title">全网搜岗</span>
         <span class="v2-discover-sub">按关键词与城市检索全网岗位，关键词可留空按简历规划</span>
@@ -96,13 +96,7 @@
       </div>
       <div class="v2-discover-foot">
         <div class="v2-discover-status">
-          <p class="v2-note" data-discover-status></p>
-          <div class="v2-progress" data-discover-progress hidden>
-            <span class="v2-progress-track" role="progressbar" aria-label="全网检索进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" data-discover-progress-track>
-              <span class="v2-progress-bar" data-discover-progress-bar></span>
-            </span>
-            <b class="v2-progress-pct" data-discover-progress-pct>0%</b>
-          </div>
+          <p class="v2-note" data-discover-status role="status"></p>
         </div>
         <div class="v2-discover-actions">
           <button class="v2-act v2-act--primary" type="button" data-action="run-discover">开始检索 <span class="arrow" aria-hidden="true">↗</span></button>
@@ -143,6 +137,7 @@
     <div class="v2-jobs-browser" data-jobs-browser>
       <aside class="v2-jobs-list-pane" aria-label="岗位列表">
         <div data-jobs-list></div>
+        <button class="v2-act" type="button" data-action="load-more-jobs" hidden>加载更多</button>
       </aside>
       <section class="v2-jobs-detail-pane" data-jobs-detail aria-live="polite"></section>
     </div>
@@ -173,8 +168,8 @@
   <symbol id="i-file-text" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" x2="8" y1="13" y2="13"></line><line x1="16" x2="8" y1="17" y2="17"></line><line x1="10" x2="8" y1="9" y2="9"></line></symbol>
 </svg>
 
-<script src="shared/api-client.js?v=20261214a"></script>
-<script src="shared/workspace-v2.js?v=20261222c"></script>
+<script src="shared/api-client.js?v=20261222d"></script>
+<script src="shared/workspace-v2.js?v=20261222d"></script>
 <script src="shared/auth-nav.js?v=20261215c"></script>
 <script src="shared/fluid.js?v=20261213u"></script>
 </body>

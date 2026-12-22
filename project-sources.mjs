@@ -5,6 +5,11 @@ import { githubSource, readPublicGithub } from './github-project-source.mjs';
 import { digestPattern, projectPrefix, projectSummaryExcerpts, readProjectSource } from './project-context.mjs';
 
 const maxFileBytes = 8 * 1024 * 1024;
+// 分片上传（F-01）：线上托管层对 multipart 请求体有约 6 MB 的缓冲上限（二进制实测约 4.4 MiB），
+// 大于该体积的整包上传会被网关 413 或中途断开。前端把大文件切成 ≤3 MiB 的分片逐片上传，
+// 全部到齐后调用 upload-complete 组装。每片上限放宽到 4 MiB，为 multipart 头尾与未来调整留余量。
+const maxChunkBytes = 4 * 1024 * 1024;
+const maxUploadParts = 8;
 const maxSections = 300;
 const maxSectionText = 8000;
 const encoder = new TextEncoder();
@@ -58,19 +63,98 @@ async function saveSource(bucket, prefix, data, bytes) {
   return { source: saved ? source : await readSource(bucket, prefix, id), existing: !saved };
 }
 
+async function saveUploadedFile(bucket, prefix, { name, format, sections }, bytes) {
+  if (!bytes || !bytes.byteLength || bytes.byteLength > maxFileBytes) fail('请选择不超过 8 MiB 的单份资料。', 413);
+  if (!fileTypes.has(format)) fail('支持 DOCX、PPTX、PDF、Markdown、TXT 和 JSON。');
+  return saveSource(bucket, prefix, { name: safeName(name), format, sections }, bytes);
+}
+
 async function storeUploaded(bucket, prefix, request) {
+  // 部分网关/运行时用 chunked 传输转发 multipart（无 content-length），此时不预拒绝，
+  // 由 file.size 与保存前的字节级校验兜底；已知超限时快速失败省去整包读取。
   const size = Number(request.headers.get('content-length'));
-  if (!size || size > maxFileBytes + 2 * 1024 * 1024) fail('请选择不超过 8 MiB 的单份资料。', 413);
+  if (size && size > maxFileBytes + 2 * 1024 * 1024) fail('请选择不超过 8 MiB 的单份资料。', 413);
   let data;
   try { data = await request.formData(); } catch { fail('无法读取上传资料。'); }
   const file = data.get('file');
   if (!file || typeof file === 'string' || !file.size || file.size > maxFileBytes) fail('请选择不超过 8 MiB 的单份资料。', 413);
   const name = safeName(file.name);
   const format = name.split('.').at(-1).toLowerCase();
-  if (!fileTypes.has(format)) fail('支持 DOCX、PPTX、PDF、Markdown、TXT 和 JSON。');
   let sections;
   try { sections = JSON.parse(data.get('sections')); } catch { fail('无法读取提取出的资料文字。'); }
-  return saveSource(bucket, prefix, { name, format, sections }, await file.arrayBuffer());
+  return saveUploadedFile(bucket, prefix, { name, format, sections }, await file.arrayBuffer());
+}
+
+function partKey(prefix, uploadId, part) {
+  return prefix + uploadId + '.part-' + part;
+}
+
+// 清扫超过 24 小时未被组装的分片（上传中断/浏览器关闭遗留）。
+// 仅在每次新上传的 part 0 时执行一次，限定页数控制成本；不触碰新近分片（含其他标签页进行中的上传）。
+const stalePartMs = 24 * 60 * 60 * 1000;
+async function sweepStaleParts(bucket, prefix, currentUploadId) {
+  const cutoff = Date.now() - stalePartMs;
+  let cursor;
+  for (let page = 0; page < 3; page++) {
+    const result = await bucket.list({ prefix, limit: 100, cursor, include: ['customMetadata'] });
+    for (const item of result.objects) {
+      if (!item.key.endsWith('.part-') && !/\.part-\d+$/.test(item.key)) continue;
+      if (item.key === partKey(prefix, currentUploadId, item.key.split('.part-')[1])) continue;
+      const uploadedAt = Date.parse(item.customMetadata?.uploadedAt || '');
+      if (!uploadedAt || uploadedAt < cutoff) await bucket.delete(item.key);
+    }
+    if (!result.truncated) break;
+    cursor = result.cursor;
+  }
+}
+
+function checkUploadId(uploadId) {
+  if (!idPattern.test(uploadId ?? '')) fail('上传标识无效。', 400);
+  return uploadId;
+}
+
+async function storeUploadedChunk(bucket, prefix, uploadId, part, request) {
+  checkUploadId(uploadId);
+  if (!Number.isInteger(part) || part < 0 || part >= maxUploadParts) fail('分片序号无效。', 400);
+  if (part === 0) await sweepStaleParts(bucket, prefix, uploadId).catch(() => {});
+  const size = Number(request.headers.get('content-length'));
+  if (size && size > maxChunkBytes + 64 * 1024) fail('单个分片超过 4 MiB。', 413);
+  let data;
+  try { data = await request.formData(); } catch { fail('无法读取上传资料。'); }
+  const file = data.get('file');
+  if (!file || typeof file === 'string' || !file.size || file.size > maxChunkBytes) fail('单个分片超过 4 MiB。', 413);
+  await bucket.put(partKey(prefix, uploadId, part), await file.arrayBuffer(), { customMetadata: { uploadedAt: new Date().toISOString() } });
+  return { part, size: file.size };
+}
+
+async function completeUploaded(bucket, prefix, uploadId, data) {
+  checkUploadId(uploadId);
+  const parts = Array.isArray(data?.parts) ? [...new Set(data.parts)] : null;
+  if (!parts || !parts.length || parts.length > maxUploadParts || parts.some(part => !Number.isInteger(part) || part < 0 || part >= maxUploadParts)) {
+    fail('分片信息不完整。', 400);
+  }
+  try {
+    const name = safeName(String(data?.name || ''));
+    const format = name.split('.').at(-1).toLowerCase();
+    const chunks = [];
+    let total = 0;
+    for (const part of parts) {
+      const object = await bucket.get(partKey(prefix, uploadId, part));
+      if (!object) fail('上传不完整，请重新上传。', 409);
+      const bytes = await object.arrayBuffer();
+      total += bytes.byteLength;
+      if (total > maxFileBytes + 2 * 1024 * 1024) break;
+      chunks.push({ part, bytes });
+    }
+    if (total > maxFileBytes + 2 * 1024 * 1024 || parts.length !== chunks.length) fail('请选择不超过 8 MiB 的单份资料。', 413);
+    const merged = new Uint8Array(total);
+    let offset = 0;
+    for (const { bytes } of chunks) { merged.set(new Uint8Array(bytes), offset); offset += bytes.byteLength; }
+    return await saveUploadedFile(bucket, prefix, { name, format, sections: data?.sections }, merged);
+  } finally {
+    // 无论组装成功或失败都清掉分片，避免失败上传残留临时对象。
+    await Promise.allSettled(parts.map(part => bucket.delete(partKey(prefix, uploadId, part))));
+  }
 }
 
 async function sourcesFor(bucket, prefix, ids) {
@@ -219,6 +303,18 @@ export async function projectUpload(bucket, owner, record, params, request) {
   const project = projectFor(record, params.get('project'));
   if (project.state !== 'active') fail('请先恢复已归档的项目。', 409);
   return json(await storeUploaded(bucket, projectPrefix(owner, project.id), request));
+}
+
+export async function projectUploadChunk(bucket, owner, record, params, request) {
+  const project = projectFor(record, params.get('project'));
+  if (project.state !== 'active') fail('请先恢复已归档的项目。', 409);
+  return json(await storeUploadedChunk(bucket, projectPrefix(owner, project.id), params.get('upload'), Number(params.get('part')), request));
+}
+
+export async function projectUploadComplete(bucket, owner, record, params, data) {
+  const project = projectFor(record, params.get('project'));
+  if (project.state !== 'active') fail('请先恢复已归档的项目。', 409);
+  return json(await completeUploaded(bucket, projectPrefix(owner, project.id), params.get('upload'), data));
 }
 
 export async function projectSourcePost(env, owner, record, action, data) {

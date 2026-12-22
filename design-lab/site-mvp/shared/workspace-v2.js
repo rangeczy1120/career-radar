@@ -1152,34 +1152,39 @@
     const directionSelect = $('[data-direction]');
     const sourceSelect = $('[data-source]');
     const countEl = $('[data-job-count]');
-    const discoverPanel = $('[data-discover-panel]');
     const discoverKeywords = $('[data-discover-keywords]');
     const discoverCities = $('[data-discover-cities]');
     const recentBox = $('[data-discover-recent]');
     const recentList = $('[data-discover-recent-list]');
     const discoverStatus = $('[data-discover-status]');
-    const discoverProgress = $('[data-discover-progress]');
-    const discoverProgressTrack = $('[data-discover-progress-track]');
-    const discoverProgressBar = $('[data-discover-progress-bar]');
-    const discoverProgressPct = $('[data-discover-progress-pct]');
     const discoverRunBtn = $('[data-action="run-discover"]');
+    const loadMoreBtn = $('[data-action="load-more-jobs"]');
     const savedPanel = $('[data-saved-panel]');
     const savedList = $('[data-saved-list]');
     if (!leadEl || !listEl || !detailEl) return;
 
     // 全网搜岗：记住上次关键词/城市与最近搜索（仅本机浏览器）
-    const DISCOVER_MEMORY_KEY = 'moowork-discover-memory-v1';
+    let discoverMemoryKey;
     let discoverMemory = { keywords: '', cities: '', recent: [] };
-    try {
-      const stored = JSON.parse(localStorage.getItem(DISCOVER_MEMORY_KEY) || 'null');
-      if (stored && typeof stored === 'object') {
-        discoverMemory = {
-          keywords: typeof stored.keywords === 'string' ? stored.keywords.slice(0, 120) : '',
-          cities: typeof stored.cities === 'string' ? stored.cities.slice(0, 120) : '',
-          recent: Array.isArray(stored.recent) ? stored.recent.filter(v => typeof v === 'string' && v.trim()).slice(0, 5) : [],
-        };
+    function restoreDiscoverMemory() {
+      discoverMemoryKey = 'moowork-discover-memory-v1-' + api.getScope();
+      try {
+        const stored = JSON.parse(localStorage.getItem(discoverMemoryKey) || 'null');
+        if (stored && typeof stored === 'object') {
+          discoverMemory = {
+            keywords: typeof stored.keywords === 'string' ? stored.keywords.slice(0, 120) : '',
+            cities: typeof stored.cities === 'string' ? stored.cities.slice(0, 120) : '',
+            recent: Array.isArray(stored.recent) ? stored.recent.filter(v => typeof v === 'string' && v.trim()).slice(0, 5) : [],
+          };
+        }
+      } catch {}
+      if (discoverKeywords && !discoverKeywords.value) discoverKeywords.value = discoverMemory.keywords;
+      if (discoverCities && discoverMemory.cities && discoverCities.value === discoverCities.defaultValue) {
+        discoverCities.value = discoverMemory.cities;
       }
-    } catch {}
+      renderRecentSearches();
+    }
+
     function renderRecentSearches() {
       if (!recentBox || !recentList) return;
       if (!discoverMemory.recent.length) { recentBox.hidden = true; recentList.innerHTML = ''; return; }
@@ -1192,13 +1197,9 @@
       discoverMemory.keywords = kw;
       if (typeof cities === 'string') discoverMemory.cities = cities.trim();
       if (kw) discoverMemory.recent = [kw, ...discoverMemory.recent.filter(item => item !== kw)].slice(0, 5);
-      try { localStorage.setItem(DISCOVER_MEMORY_KEY, JSON.stringify(discoverMemory)); } catch {}
+      try { localStorage.setItem(discoverMemoryKey, JSON.stringify(discoverMemory)); } catch {}
       renderRecentSearches();
     }
-    if (discoverKeywords && discoverMemory.keywords) discoverKeywords.value = discoverMemory.keywords;
-    if (discoverCities && discoverMemory.cities) discoverCities.value = discoverMemory.cities;
-    renderRecentSearches();
-
     let JOBS = [];
     const saved = new Set(); // 账号作用域解析完成后填充（api.ready）
     const state = {
@@ -1214,7 +1215,7 @@
       hasCandidate: false, // 是否已导入用户自己的经历/简历（未导入时不展示演示岗位自带的匹配分）
       feedIsDemo: true, // 岗位目录仍是演示数据（匹配分未按用户简历重新计算）
       page: 1, // 岗位列表当前页（左列分页，与右侧详情大致等高）
-      pageSize: 8,
+      pageSize: 0,
       pageForSelected: false, // 下一次渲染时翻到当前选中岗位所在页
     };
     const matchReady = () => state.hasCandidate && !state.feedIsDemo;
@@ -1293,6 +1294,7 @@
     }
 
     function mapBackendJob(raw) {
+      const pendingScore = raw.scores === null;
       const scores = Array.isArray(raw.scores) && raw.scores.length === 3 ? raw.scores : [0, 0, 0];
       const totalScore = scores[0] + scores[1] + scores[2];
       const statusMap = {
@@ -1320,6 +1322,9 @@
       return {
         raw,
         id: raw.id,
+        batch: raw.batch || null,
+        pendingScore,
+        tier: raw.tier || 'match',
         title: raw.title,
         company: raw.company,
         cities: raw.cities || ['全国'],
@@ -1423,7 +1428,7 @@
             <p class="v2-saved-co">${esc(job.company)} · ${esc(job.city)}</p>
             <p class="v2-saved-title">${esc(job.title)}</p>
           </div>
-          <div class="v2-saved-meta"><span class="v2-status" data-kind="${job.statusKind}">${esc(job.status)}</span>${matchReady() ? `<span>匹配 ${job.score} 分</span>` : ''}</div>
+          <div class="v2-saved-meta"><span class="v2-status" data-kind="${job.statusKind}">${esc(job.status)}</span>${job.pendingScore ? (job.tier === 'extended' ? '<span>拓展推荐</span>' : '<span>待评估</span>') : matchReady() ? `<span>匹配 ${job.score} 分</span>` : ''}</div>
           <button class="v2-tile-link" type="button" data-open-job="${esc(job.id)}">查看详情 <span class="arrow" aria-hidden="true">↗</span></button>
           <button class="v2-bookmark is-saved" type="button" data-save="${esc(job.id)}" aria-pressed="true" aria-label="取消收藏">${icon('bookmark')}</button>
         </div>`;
@@ -1447,9 +1452,17 @@
         return [job.title, job.company, job.city, job.type, ...job.tracks, job.summary,
           ...job.work, ...job.requirements].join(' ').toLowerCase().includes(query);
       });
-      return matchReady()
-        ? matched.sort((a, b) => b.score - a.score || b.verified.localeCompare(a.verified))
-        : matched;
+      // F-03：本次搜索批次优先展示，其后按评分与核验日期；分页和加载更多使用同一排序
+      const sorted = matched.sort((a, b) => {
+        const aNew = a.batch === state.lastBatch ? 0 : 1;
+        const bNew = b.batch === state.lastBatch ? 0 : 1;
+        if (aNew !== bNew) return aNew - bNew;
+        const tierWeight = job => (job.tier === 'extended' ? 2 : job.pendingScore ? 1 : 0);
+        const tierDiff = tierWeight(a) - tierWeight(b);
+        if (tierDiff) return tierDiff;
+        return b.score - a.score || b.verified.localeCompare(a.verified);
+      });
+      return sorted;
     }
 
     function featureHtml(job, photoOverride) {
@@ -1464,7 +1477,7 @@
             <div class="v2-job-meta">
               <span class="v2-status" data-kind="${job.statusKind}">${esc(job.status)}</span>
               <span>核验 ${esc(job.verified)}</span>
-              <span class="meta-score">匹配 ${job.score} 分</span>
+              <span class="meta-score">${job.pendingScore ? (job.tier === 'extended' ? '拓展推荐' : '待评估') : `匹配 ${job.score} 分`}</span>
             </div>
             <p class="v2-job-work">${esc(job.summary)}</p>
             <dl class="v2-qual">
@@ -1485,7 +1498,7 @@
           <button class="v2-recent-main" type="button" data-open-job="${esc(job.id)}">
             <span class="t">${esc(job.title)}</span>
             <span class="c">${esc(job.company)} · ${esc(job.city)}</span>
-            <span class="m"><span class="v2-status" data-kind="${job.statusKind}">${esc(job.status)}</span><span>核验 ${esc(job.verified)}</span><span class="meta-score">${job.score} 分</span></span>
+            <span class="m"><span class="v2-status" data-kind="${job.statusKind}">${esc(job.status)}</span><span>核验 ${esc(job.verified)}</span><span class="meta-score">${job.pendingScore ? (job.tier === 'extended' ? '拓展推荐' : '待评估') : `${job.score} 分`}</span></span>
           </button>
           ${bookmarkButton(job)}
         </div>`;
@@ -1537,7 +1550,8 @@
             <h2 class="v2-tile-title">${esc(job.title)}</h2>
             <p class="v2-tile-meta">
               <span class="v2-status" data-kind="${job.statusKind}">${esc(job.status)}</span>
-              ${matchReady() ? `<span>匹配 ${job.score} 分</span>` : ''}
+              ${job.pendingScore ? (job.tier === 'extended' ? '<span>拓展推荐</span>' : '<span>待评估</span>') : matchReady() ? `<span>匹配 ${job.score} 分</span>` : '<span title="导入经历并重新匹配后可生成匹配分">待评估</span>'}
+              <span>核验 ${esc(job.verified)}</span>
             </p>
             <p class="v2-tile-summary">${esc(job.summary || '')}</p>
             <div class="v2-tile-actions">
@@ -1566,13 +1580,7 @@
       }
       const per = Math.max(1, state.pageSize || 8);
       const pages = Math.max(1, Math.ceil(list.length / per));
-      let page = Math.min(Math.max(1, state.page || 1), pages);
-      if (state.pageForSelected && state.selected) {
-        const idx = list.findIndex(job => job.id === state.selected);
-        if (idx >= 0) page = Math.floor(idx / per) + 1;
-      }
-      state.pageForSelected = false;
-      state.page = page;
+      const page = state.page;
       const items = list.slice((page - 1) * per, page * per);
       const pager = pages > 1 ? `
         <div class="v2-jobs-pager" role="navigation" aria-label="岗位列表翻页">
@@ -1585,7 +1593,7 @@
           <button class="v2-job-main" type="button" data-select-job="${esc(job.id)}">
             <span class="title">${esc(job.title)}</span>
             <span class="company">${esc(job.company)}</span>
-            <span class="meta"><span>${esc(job.city)}</span><span class="v2-status" data-kind="${job.statusKind}">${esc(job.status)}</span>${matchReady() ? `<span class="meta-score">${job.score} 分</span>` : ''}</span>
+            <span class="meta"><span>${esc(job.city)}</span><span class="v2-status" data-kind="${job.statusKind}">${esc(job.status)}</span><span>核验 ${esc(job.verified)}</span><span class="meta-score">${job.pendingScore ? (job.tier === 'extended' ? '拓展推荐' : '待评估') : matchReady() ? `${job.score} 分` : '待评估'}</span></span>
           </button>
           ${bookmarkButton(job)}
         </div>`).join('') + pager;
@@ -1610,7 +1618,7 @@
       ].filter(Boolean);
 
       const matchHtml = matchReady() ? `
-        <p class="match-summary">综合匹配 <strong>${job.score} / 100</strong><span class="match-dims">技能 ${job.scores[0]}/40 · 证据 ${job.scores[1]}/35 · 迁移 ${job.scores[2]}/25</span></p>
+        <p class="match-summary">${job.pendingScore ? (job.tier === 'extended' ? '<strong>拓展推荐</strong><span class="match-dims">弱相关岗位，可在岗位列表选择「重新匹配」按需生成评分</span>' : '<strong>待评估</strong><span class="match-dims">可在岗位列表选择「重新匹配」按需生成评分</span>') : `综合匹配 <strong>${job.score} / 100</strong><span class="match-dims">技能 ${job.scores[0]}/40 · 证据 ${job.scores[1]}/35 · 迁移 ${job.scores[2]}/25</span>`}</p>
         <div class="match-list">
           ${matchRows.map(row => `
             <div class="match-row">
@@ -1668,16 +1676,44 @@
       syncSaved();
     }
 
+    const SEARCH_BATCH_SIZE = 20;
+    let searchShown = SEARCH_BATCH_SIZE;
+
     function renderSearch() {
       const list = filteredJobs();
-      if (!list.some(job => job.id === state.selected)) state.selected = list[0]?.id || null;
+      const selectedIndex = list.findIndex(job => job.id === state.selected);
+      if (state.pageForSelected && selectedIndex >= searchShown) {
+        searchShown = (Math.floor(selectedIndex / SEARCH_BATCH_SIZE) + 1) * SEARCH_BATCH_SIZE;
+      }
+      const visible = list.slice(0, searchShown);
+      if (!state.pageSize) {
+        state.selected = visible[selectedIndex]?.id || visible[0]?.id || null;
+        renderJobDetail();
+        state.pageSize = jobPageSize();
+      }
+      const per = state.pageSize;
+      if (state.pageForSelected && selectedIndex >= 0) state.page = Math.floor(selectedIndex / per) + 1;
+      state.pageForSelected = false;
+      state.page = Math.min(state.page, Math.max(1, Math.ceil(visible.length / per)));
+      const firstIndex = (state.page - 1) * per;
+      if (selectedIndex < firstIndex || selectedIndex >= Math.min(firstIndex + per, visible.length)) {
+        state.selected = visible[firstIndex]?.id || null;
+      }
       const verifiedCount = list.filter(job => job.sourceState === '已核验').length;
       if (countEl) {
-        countEl.textContent = list.length ? `${list.length} 个岗位${verifiedCount ? ` · ${verifiedCount} 个已核验` : ''}` : '0 个岗位';
+        const currentCount = state.lastBatch ? list.filter(job => job.batch === state.lastBatch).length : 0;
+        const historyCount = list.length - currentCount;
+        const historyNote = historyCount > 0 ? ` · 历史 ${historyCount} 个` : '';
+        countEl.textContent = list.length
+          ? `${list.length} 个岗位${currentCount ? ` · 本次 ${currentCount} 个` : ''}${historyNote}${verifiedCount ? ` · ${verifiedCount} 个已核验` : ''}`
+          : '0 个岗位';
+      }
+      renderJobList(visible);
+      if (loadMoreBtn) {
+        loadMoreBtn.hidden = list.length <= searchShown;
+        if (!loadMoreBtn.hidden) loadMoreBtn.textContent = `加载更多（还有 ${list.length - searchShown} 个）`;
       }
       renderJobDetail();
-      state.pageSize = jobPageSize();
-      renderJobList(list);
       syncUrl();
     }
 
@@ -1720,11 +1756,8 @@
       const wantsSearch = params.get('mode') === 'search' || Boolean(q) ||
         state.city !== 'all' || state.direction !== 'all' || state.source !== 'all' || Boolean(state.selected);
       setMode(wantsSearch ? 'search' : 'discover');
-      if (state.mode === 'search' && state.selected) {
-        renderSearch();
-        if (targetId) {
-          window.scrollTo({ top: searchEl.getBoundingClientRect().top + window.scrollY - 78, behavior: reduceMotion.matches ? 'auto' : 'smooth' });
-        }
+      if (state.mode === 'search' && targetId && state.selected === targetId) {
+        window.scrollTo({ top: searchEl.getBoundingClientRect().top + window.scrollY - 78, behavior: reduceMotion.matches ? 'auto' : 'smooth' });
       }
     }
 
@@ -1753,6 +1786,7 @@
       if (citySelect) citySelect.value = 'all';
       if (directionSelect) directionSelect.value = 'all';
       if (sourceSelect) sourceSelect.value = 'all';
+      resetSearchWindow();
       state.selected = jobId;
       state.pageForSelected = true;
       state.mobileDetail = isMobile();
@@ -1770,8 +1804,7 @@
       if (citySelect) citySelect.value = 'all';
       if (directionSelect) directionSelect.value = direction;
       if (sourceSelect) sourceSelect.value = 'all';
-      state.selected = null;
-      state.page = 1;
+      resetSearchWindow();
       state.mobileDetail = false;
       setMode('search');
       window.scrollTo({ top: searchEl.getBoundingClientRect().top + window.scrollY - 78, behavior: reduceMotion.matches ? 'auto' : 'smooth' });
@@ -1786,10 +1819,16 @@
       if (citySelect) citySelect.value = 'all';
       if (directionSelect) directionSelect.value = 'all';
       if (sourceSelect) sourceSelect.value = 'all';
+      resetSearchWindow();
+      renderSearch();
+    }
+
+    function resetSearchWindow() {
+      searchShown = SEARCH_BATCH_SIZE;
       state.selected = null;
       state.page = 1;
-      renderSearch();
-      syncUrl();
+      state.pageSize = 0;
+      state.pageForSelected = false;
     }
 
     function applyFeed(feed) {
@@ -1800,36 +1839,95 @@
       else renderSearch();
     }
 
-    let discoverProgressTimer = 0;
-    function setDiscoverProgress(value) {
-      const pct = Math.max(0, Math.min(100, Math.round(value)));
-      if (discoverProgressBar) discoverProgressBar.style.width = pct + '%';
-      if (discoverProgressPct) discoverProgressPct.textContent = pct + '%';
-      if (discoverProgressTrack) discoverProgressTrack.setAttribute('aria-valuenow', String(pct));
-    }
-    function startDiscoverProgress() {
-      if (!discoverProgress) return;
-      clearInterval(discoverProgressTimer);
-      discoverProgress.hidden = false;
-      let value = 4;
-      setDiscoverProgress(value);
-      // 接口返回前按等待时间平滑推进并逐渐放慢（上限 94%），完成后补到 100%
-      discoverProgressTimer = setInterval(() => {
-        value += (94 - value) * 0.035;
-        setDiscoverProgress(value);
-      }, 400);
-    }
-    function stopDiscoverProgress(done) {
-      clearInterval(discoverProgressTimer);
-      discoverProgressTimer = 0;
-      if (!discoverProgress) return;
-      if (done) {
-        setDiscoverProgress(100);
-        setTimeout(() => { if (!discoverProgressTimer) discoverProgress.hidden = true; }, 900);
-      } else {
-        discoverProgress.hidden = true;
-        setDiscoverProgress(0);
-      }
+    /* F-02 异步搜岗：真实阶段文案（不展示虚假进度条） */
+    const DISCOVER_PHASE_TEXT = {
+      analyzing: '正在分析求职需求…',
+      searching: '正在检索招聘渠道…',
+      fetching: '正在获取岗位详情…',
+      matching: '正在进行AI匹配与评分…',
+    };
+    const discoverErrorText = task => {
+      if (!task?.error) return '搜索失败，请稍后重试。';
+      const byCode = {
+        NO_API_KEY: '请先在 DeepSeek 设置中保存 API Key。',
+        AI_UNAUTHORIZED: 'DeepSeek 密钥校验失败，请检查或更换密钥。',
+        AI_INSUFFICIENT_BALANCE: 'DeepSeek 余额不足，请充值后再试。',
+        AI_RATE_LIMITED: 'DeepSeek 请求受限，请稍后再试。',
+        AI_TIMEOUT: 'AI 分析超时，请稍后重试。',
+        NO_SEARCH_RESULTS: '检索渠道未返回岗位，请调整关键词或稍后重试。',
+        NO_VALID_JOBS: '已检索到网页但未提取出有效岗位，请重试或补充简历技能关键词。',
+        TASK_TIMEOUT: '搜索任务超时，请稍后重试。',
+        INTERRUPTED: '搜索任务中断，请重新发起。',
+        CONCURRENT_CONFLICT: '岗位目录刚被更新，请重试。',
+      };
+      return byCode[task.error.code] || task.error.message || '搜索失败，请稍后重试。';
+    };
+
+    async function pollDiscoverTask(taskId) {
+      state.busy = true;
+      if (discoverRunBtn) discoverRunBtn.disabled = true;
+      api.setDiscoverTask(taskId);
+      let discoverPollFailures = 0;
+      const finish = () => {
+        api.clearDiscoverTask();
+        state.busy = false;
+        if (discoverRunBtn) discoverRunBtn.disabled = false;
+      };
+      const tick = async () => {
+        let task = null;
+        try {
+          task = await api.discoverTaskStatus(taskId);
+          discoverPollFailures = 0;
+        } catch (err) {
+          if (err.status === 404) {
+            // 任务已在服务端过期/清理
+            if (discoverStatus) discoverStatus.textContent = '搜索任务已过期，请重新发起搜索。';
+            showToast('搜索任务已过期，请重新发起。');
+            finish();
+            return true;
+          }
+          discoverPollFailures++;
+          // 轮询网络异常：任务在服务端继续执行，短时重试；连续失败则保留任务供刷新恢复
+          if (discoverPollFailures >= 5) {
+            if (discoverStatus) discoverStatus.textContent = '连接中断，搜索仍在后台进行，稍后可刷新页面恢复进度。';
+            state.busy = false;
+            if (discoverRunBtn) discoverRunBtn.disabled = false;
+            return true; // 停止轮询，但不清理任务记录
+          }
+          return false;
+        }
+        if (task.status === 'completed' && task.result) {
+          state.hasCandidate = true;
+          state.lastBatch = task.result.batchId || null;
+          resetSearchWindow();
+          if (task.result.feed) applyFeed(task.result.feed);
+          const found = task.result.discoveredCount || 0;
+          const scored = task.result.scoredCount ?? found;
+          const pending = task.result.pendingCount ?? 0;
+          const engines = (task.result.enginesUsed || []).join(' / ') || '公开检索';
+          const channelNote = (task.channelErrors || []).length ? `（${task.channelErrors.length} 个渠道未返回结果）` : '';
+          if (discoverStatus) discoverStatus.textContent = found
+            ? `搜索完成：新增 ${found} 个相关岗位（评分 ${scored} 个 · 待评估 ${pending} 个，来源：${engines}）。${channelNote}`
+            : `搜索完成：未新增相关岗位（来源：${engines}），可调整关键词后重试。`;
+          showToast(found ? `已发现 ${found} 个相关岗位` : '未发现新的相关岗位');
+          setMode('search');
+          finish();
+          return true;
+        }
+        if (task.status === 'failed') {
+          const message = discoverErrorText(task);
+          if (discoverStatus) discoverStatus.textContent = '搜索失败：' + message;
+          showToast(message);
+          finish();
+          return true;
+        }
+        if (discoverStatus) discoverStatus.textContent = DISCOVER_PHASE_TEXT[task.phase] || '正在搜索…';
+        return false;
+      };
+      const poll = async () => {
+        if (!(await tick())) setTimeout(poll, 1500);
+      };
+      await poll();
     }
 
     async function runDiscover() {
@@ -1840,32 +1938,46 @@
       const cities = citiesRaw.split(/[、,\s]+/).map(s => s.trim()).filter(Boolean).slice(0, 5);
       saveDiscoverMemory(keywords, citiesRaw);
       if (discoverStatus) {
-        discoverStatus.textContent = '正在检索全网岗位，请稍候…';
+        discoverStatus.textContent = '正在提交搜索…';
         discoverStatus.removeAttribute('title');
       }
       if (discoverRunBtn) discoverRunBtn.disabled = true;
-      startDiscoverProgress();
-      showToast('正在全网检索岗位…');
+      const payload = { keywords, cities, replaceSeed: false, maxJobs: 10 };
+      const typeTokens = ['实习', '全职', '校招', '日常实习'].filter(term => keywords.includes(term));
+      if (typeTokens.length) payload.types = typeTokens;
       try {
-        const res = await api.discoverJobs({ keywords, cities, replaceSeed: false, maxJobs: 8 });
-        state.hasCandidate = true; // 检索成功说明后端已读取到简历内容
-        if (res.feed) applyFeed(res.feed);
-        stopDiscoverProgress(true);
-        const found = res.discoveredCount || 0;
-        const engines = (res.enginesUsed || []).join(' / ') || '公开检索';
-        if (discoverStatus) {
-          discoverStatus.textContent = found
-            ? `新增 ${found} 个相关岗位`
-            : '未新增相关岗位，可调整关键词或城市后重试';
-          discoverStatus.title = `来源：${engines}`;
-        }
-        showToast(found ? `已发现 ${found} 个相关岗位` : '未发现新的相关岗位');
-        setMode('search');
+        const created = await api.discoverJobsAsync(payload);
+        showToast('已开始全网搜索，结果就绪后自动展示。');
+        await pollDiscoverTask(created.taskId);
       } catch (err) {
-        stopDiscoverProgress(false);
-        if (discoverStatus) discoverStatus.textContent = '检索失败：' + (err.message || '请稍后重试。');
-        showToast(err.message || '全网搜岗失败。');
-      } finally {
+        if (err.status === 501) {
+          // 部署尚未开启异步搜岗：回退同步接口（保留原有行为）
+          if (discoverStatus) discoverStatus.textContent = '正在检索岗位，请稍候…';
+          try {
+            const res = await api.discoverJobs(payload);
+            state.hasCandidate = true;
+            state.lastBatch = res.batchId || null;
+            resetSearchWindow();
+            if (res.feed) applyFeed(res.feed);
+            const found = res.discoveredCount || 0;
+            const engines = (res.enginesUsed || []).join(' / ') || '公开检索';
+            if (discoverStatus) discoverStatus.textContent = found
+              ? `检索完成：新增 ${found} 个相关岗位（来源：${engines}）。`
+              : `检索完成：未新增相关岗位（来源：${engines}），可调整关键词或城市后重试。`;
+            showToast(found ? `已发现 ${found} 个相关岗位` : '未发现新的相关岗位');
+            setMode('search');
+          } catch (syncErr) {
+            const message = syncErr.status === 502 || syncErr.status === 504
+              ? '搜索服务超时（网关限制），请稍后重试。'
+              : (syncErr.message || '请检查简历与网络连接。');
+            if (discoverStatus) discoverStatus.textContent = '检索失败：' + message;
+            showToast(message);
+          }
+        } else {
+          const message = err.message || '全网搜岗失败。';
+          if (discoverStatus) discoverStatus.textContent = '搜索失败：' + message;
+          showToast(message);
+        }
         state.busy = false;
         if (discoverRunBtn) discoverRunBtn.disabled = false;
       }
@@ -1939,6 +2051,15 @@
         if (savedPanel) setSavedPanel(savedPanel.hidden);
         return;
       }
+      if (event.target.closest('[data-action="load-more-jobs"]')) {
+        const nextJob = filteredJobs()[searchShown];
+        if (!nextJob) return;
+        searchShown += SEARCH_BATCH_SIZE;
+        state.selected = nextJob.id;
+        state.pageForSelected = true;
+        renderSearch();
+        return;
+      }
       if (event.target.closest('[data-action="run-discover"]')) {
         runDiscover();
         return;
@@ -1974,26 +2095,15 @@
       const pageButton = event.target.closest('[data-job-page]');
       if (pageButton) {
         if (pageButton.disabled) return;
-        const list = filteredJobs();
-        const per = Math.max(1, state.pageSize || 8);
-        const pages = Math.max(1, Math.ceil(list.length / per));
-        const next = Math.min(pages, Math.max(1, (state.page || 1) + (pageButton.dataset.jobPage === 'next' ? 1 : -1)));
-        if (next === state.page) return;
-        state.page = next;
-        const first = list[(next - 1) * per];
-        if (first) state.selected = first.id; // 翻页后右侧切到新页第一条，左右保持对应
-        renderJobList(list);
-        renderJobDetail();
-        syncUrl();
+        state.page += pageButton.dataset.jobPage === 'next' ? 1 : -1;
+        renderSearch();
         window.scrollTo({ top: browserEl.getBoundingClientRect().top + window.scrollY - 78, behavior: reduceMotion.matches ? 'auto' : 'smooth' });
         return;
       }
       const selectButton = event.target.closest('[data-select-job]');
       if (selectButton) {
         state.selected = selectButton.dataset.selectJob;
-        renderJobList(filteredJobs());
-        renderJobDetail();
-        syncUrl();
+        renderSearch();
         if (isMobile()) {
           state.mobileDetail = true;
           browserEl.classList.add('is-detail-open');
@@ -2036,18 +2146,36 @@
       }
     });
 
-    searchInput?.addEventListener('input', () => { state.query = searchInput.value; state.page = 1; renderSearch(); syncUrl(); });
-    citySelect?.addEventListener('change', () => { state.city = citySelect.value; state.page = 1; renderSearch(); syncUrl(); });
-    directionSelect?.addEventListener('change', () => { state.direction = directionSelect.value; state.page = 1; renderSearch(); syncUrl(); });
-    sourceSelect?.addEventListener('change', () => { state.source = sourceSelect.value; state.page = 1; renderSearch(); syncUrl(); });
+    searchInput?.addEventListener('input', () => {
+      state.query = searchInput.value;
+      resetSearchWindow();
+      renderSearch();
+    });
+    citySelect?.addEventListener('change', () => {
+      state.city = citySelect.value;
+      resetSearchWindow();
+      renderSearch();
+    });
+    directionSelect?.addEventListener('change', () => {
+      state.direction = directionSelect.value;
+      resetSearchWindow();
+      renderSearch();
+    });
+    sourceSelect?.addEventListener('change', () => {
+      state.source = sourceSelect.value;
+      resetSearchWindow();
+      renderSearch();
+    });
 
     // 初始化：读取真实岗位目录与申请记录（用于「已记录申请」状态）
     (async () => {
       leadEl.innerHTML = `<div class="v2-skel-grid" role="status" aria-label="正在加载岗位">
         ${Array.from({ length: 4 }).map(() => '<div class="v2-skel-card"><i class="sk-photo"></i><div class="sk-body"><i></i><i></i><i></i><i class="short"></i></div></div>').join('')}
       </div>`;
+      if (discoverRunBtn) discoverRunBtn.disabled = true;
       try {
         await api.ready;
+        restoreDiscoverMemory();
         for (const id of api.readSavedJobs()) saved.add(id);
         const [feed, appsData, profileData, resumeData] = await Promise.all([
           api.getJobs(),
@@ -2059,8 +2187,15 @@
         state.hasCandidate = hasCandidateData(profileData, resumeData);
         applyFeed(feed);
         restoreFromUrl();
+        const pendingTask = api.getDiscoverTask();
+        if (pendingTask) {
+          if (state.mode !== 'search') setMode('search');
+          await pollDiscoverTask(pendingTask);
+        }
       } catch (err) {
         leadEl.innerHTML = `<div class="v2-empty"><strong>岗位加载失败</strong>${esc(err.message || '请刷新重试。')}</div>`;
+      } finally {
+        if (discoverRunBtn && !state.busy) discoverRunBtn.disabled = false;
       }
     })();
   }
