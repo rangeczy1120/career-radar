@@ -49,4 +49,15 @@ assert.equal(validDraft('garbage'), false);
 store = saveDraft({}, 'job-a', draft('job-a', '2026-12-22T00:00:00Z'));
 assert(store['job-a'].sections && Array.isArray(store['job-a'].items), '草稿结构自包含，与版本库字段解耦');
 
+// 7. 个人信息与模板字段随草稿透传（F-06 补充修复），且为可选字段：旧草稿缺失时仍有效
+const withIdentity = saveDraft({}, 'job-a', {
+  ...draft('job-a', '2026-12-22T03:00:00Z'),
+  name: '林研', contact: '电话：138-0000-0000', target: '腾讯 / 产品运营实习生', templateId: 'f05-tech',
+});
+assert.equal(withIdentity['job-a'].name, '林研', '姓名随草稿保存');
+assert.equal(withIdentity['job-a'].contact, '电话：138-0000-0000', '联系方式随草稿保存');
+assert.equal(withIdentity['job-a'].target, '腾讯 / 产品运营实习生', '求职目标随草稿保存');
+assert.equal(withIdentity['job-a'].templateId, 'f05-tech', '模板选择随草稿保存');
+assert(validDraft(draft('job-old', '2026-12-22T00:00:00Z')), '旧草稿（无个人信息字段）仍有效');
+
 console.log('PASS F-06/F-07 草稿存储规则：岗位隔离、容量淘汰、损坏剔除、删除与自包含结构。');
