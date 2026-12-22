@@ -65,10 +65,9 @@ export function extractTypeTerms(raw) {
 
 export function expandUserKeywords(raw) {
   const words = splitUserKeywords(raw);
-  const expanded = [];
+  const expanded = [...new Set(words)];
   const pushAll = list => { for (const term of list) if (!expanded.includes(term)) expanded.push(term); };
   for (const word of words) {
-    expanded.push(word);
     for (const [industry, synonyms] of Object.entries(industrySynonyms)) {
       if (industry === word || synonyms.includes(word) || word.includes(industry)) pushAll(synonyms);
     }
@@ -236,6 +235,29 @@ function parseDuckDuckGoHtml(htmlText) {
   return items;
 }
 
+function checkSearchResponse(response) {
+  if (response.ok) return;
+  throw new DiscoveryError('招聘渠道返回 HTTP ' + response.status, response.status);
+}
+
+async function readSearchJson(response) {
+  checkSearchResponse(response);
+  try {
+    return await response.json();
+  } catch (error) {
+    if (error instanceof SyntaxError) return null;
+    throw error;
+  }
+}
+
+function searchFailureCode(error) {
+  if (error.status === 429) return 'SEARCH_RATE_LIMITED';
+  if ([408, 504].includes(error.status) || ['TimeoutError', 'AbortError'].includes(error.name)) {
+    return 'SEARCH_TIMEOUT';
+  }
+  return 'SEARCH_CHANNEL_ERROR';
+}
+
 async function searchWithDeepSeek(query, apiKey) {
   if (!apiKey) return [];
   const response = await fetch('https://api.deepseek.com/v1/tools/search', {
@@ -247,8 +269,7 @@ async function searchWithDeepSeek(query, apiKey) {
     },
     body: JSON.stringify({ query: String(query || '').slice(0, 128), count: 8, need_content: true }),
   });
-  if (!response.ok) return [];
-  const data = await response.json().catch(() => null);
+  const data = await readSearchJson(response);
   const items = Array.isArray(data?.results) ? data.results : [];
   return items
     .filter(item => item?.title && isSafePublicUrl(item?.url))
@@ -268,8 +289,7 @@ async function searchWithBocha(query, apiKey) {
     headers: { 'content-type': 'application/json', authorization: 'Bearer ' + apiKey },
     body: JSON.stringify({ query, count: 8, summary: true }),
   });
-  if (!response.ok) return [];
-  const data = await response.json().catch(() => null);
+  const data = await readSearchJson(response);
   const pages = data?.data?.webPages?.value || data?.webPages?.value || [];
   return pages
     .filter(item => item?.name && isSafePublicUrl(item?.url))
@@ -288,8 +308,7 @@ async function searchWithTavily(query, apiKey) {
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ api_key: apiKey, query, max_results: 8, search_depth: 'basic' }),
   });
-  if (!response.ok) return [];
-  const data = await response.json().catch(() => null);
+  const data = await readSearchJson(response);
   return (data?.results || [])
     .filter(item => item?.title && isSafePublicUrl(item?.url))
     .map(item => ({
@@ -307,8 +326,7 @@ async function searchWithSerper(query, apiKey) {
     headers: { 'content-type': 'application/json', 'x-api-key': apiKey },
     body: JSON.stringify({ q: query, gl: 'cn', hl: 'zh-cn', num: 8 }),
   });
-  if (!response.ok) return [];
-  const data = await response.json().catch(() => null);
+  const data = await readSearchJson(response);
   return (data?.organic || [])
     .filter(item => item?.title && isSafePublicUrl(item?.link))
     .map(item => ({
@@ -354,8 +372,7 @@ async function searchWithNowcoder(keyword, preferredCities = []) {
     },
     body: JSON.stringify(body),
   });
-  if (!response.ok) return [];
-  const data = await response.json().catch(() => null);
+  const data = await readSearchJson(response);
   const rows = data?.data?.datas;
   if (!Array.isArray(rows)) return [];
 
@@ -410,18 +427,14 @@ async function searchWithNowcoder(keyword, preferredCities = []) {
 }
 
 async function searchWithDuckDuckGo(query) {
-  try {
-    const response = await fetch('https://html.duckduckgo.com/html/?q=' + encodeURIComponent(query), {
-      signal: AbortSignal.timeout(9000),
-      headers: {
-        'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
-      },
-    });
-    if (!response.ok) return [];
-    return parseDuckDuckGoHtml(await response.text());
-  } catch {
-    return [];
-  }
+  const response = await fetch('https://html.duckduckgo.com/html/?q=' + encodeURIComponent(query), {
+    signal: AbortSignal.timeout(9000),
+    headers: {
+      'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+    },
+  });
+  checkSearchResponse(response);
+  return parseDuckDuckGoHtml(await response.text());
 }
 
 const knownJobHostPatterns = [
@@ -533,8 +546,7 @@ async function searchWithTencent(keyword, preferredCities = []) {
     signal: AbortSignal.timeout(8000),
     headers: { 'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36' },
   });
-  if (!response.ok) return [];
-  const data = await response.json().catch(() => null);
+  const data = await readSearchJson(response);
   const posts = data?.Data?.Posts;
   if (!Array.isArray(posts)) return [];
 
@@ -570,8 +582,7 @@ async function searchWithMeituan(keyword, preferredCities = []) {
     },
     body: JSON.stringify({ page: { pageNo: 1, pageSize: 8 }, keywords: cleanKw, jobShareType: '1' }),
   });
-  if (!response.ok) return [];
-  const data = await response.json().catch(() => null);
+  const data = await readSearchJson(response);
   const rows = data?.data?.list;
   if (!Array.isArray(rows)) return [];
 
@@ -671,19 +682,24 @@ async function runWebSearch(plan, preferredCities, env, requestedChannels, deepS
 
   const seenUrls = new Set();
   const buckets = new Map();
-  const addItems = (channelName, items, queryLabel, requireJobFilter = false) => {
+  const addItems = (channelName, items, queryLabel) => {
     if (!buckets.has(channelName)) buckets.set(channelName, []);
     const list = buckets.get(channelName);
     for (const item of items) {
       if (!item?.url || seenUrls.has(item.url)) continue;
-      if (requireJobFilter && !isLikelyJobResult(item)) continue;
       seenUrls.add(item.url);
       list.push({ ...item, query: queryLabel });
     }
   };
-  // 单个渠道失败不拖垮整体：记录失败原因并保留其他渠道的有效结果
-  const guarded = (channelName, task) => task.then(result => result).catch(error => {
-    channelErrors.push({ channel: channelName, message: String(error?.message || error || '渠道请求失败') });
+  // 同一渠道的重复请求只记录一次同类错误，其余渠道仍可提供有效岗位。
+  const recordFailure = (channel, error) => {
+    const code = searchFailureCode(error);
+    if (!channelErrors.some(item => item.channel === channel && item.code === code)) {
+      channelErrors.push({ channel, code, message: error.message || '渠道请求失败' });
+    }
+  };
+  const guarded = (channel, task) => task.catch(error => {
+    recordFailure(channel, error);
     return [];
   });
 
@@ -712,37 +728,37 @@ async function runWebSearch(plan, preferredCities, env, requestedChannels, deepS
   }
   if (enabled.has('web')) {
     const webProviders = [];
-    if (deepSeekKey) webProviders.push(q => searchWithDeepSeek(q, deepSeekKey));
-    if (env.BOCHA_API_KEY) webProviders.push(q => searchWithBocha(q, env.BOCHA_API_KEY));
-    if (env.TAVILY_API_KEY) webProviders.push(q => searchWithTavily(q, env.TAVILY_API_KEY));
-    if (env.SERPER_API_KEY) webProviders.push(q => searchWithSerper(q, env.SERPER_API_KEY));
-    webProviders.push(searchWithDuckDuckGo);
+    if (deepSeekKey) webProviders.push(['DeepSeek 网页搜索', q => searchWithDeepSeek(q, deepSeekKey)]);
+    if (env.BOCHA_API_KEY) webProviders.push(['博查', q => searchWithBocha(q, env.BOCHA_API_KEY)]);
+    if (env.TAVILY_API_KEY) webProviders.push(['Tavily', q => searchWithTavily(q, env.TAVILY_API_KEY)]);
+    if (env.SERPER_API_KEY) webProviders.push(['Serper', q => searchWithSerper(q, env.SERPER_API_KEY)]);
+    webProviders.push(['DuckDuckGo', searchWithDuckDuckGo]);
 
-    const cityPart = preferredCities.length ? preferredCities[0] : '';
-    const primaryKw = keywords[0] || '实习';
-    const webQueries = [
-      'site:zhipin.com ' + primaryKw + (cityPart ? ' ' + cityPart : '') + (typeHint ? ' ' + typeHint : '') + ' 招聘',
-      'site:liepin.com ' + primaryKw + (cityPart ? ' ' + cityPart : '') + (typeHint ? ' ' + typeHint : '') + ' 招聘',
-      'site:shixiseng.com ' + primaryKw + (cityPart ? ' ' + cityPart : '') + (typeHint ? ' ' + typeHint : ''),
-      'site:jobs.feishu.cn OR site:mokahr.com ' + primaryKw + (cityPart ? ' ' + cityPart : '') + (typeHint ? ' ' + typeHint : ''),
-      'site:51job.com ' + primaryKw + (cityPart ? ' ' + cityPart : '') + (typeHint ? ' ' + typeHint : '') + ' 招聘',
-      'site:lagou.com ' + primaryKw + (cityPart ? ' ' + cityPart : '') + (typeHint ? ' ' + typeHint : ''),
+    const siteGroups = [
+      'site:zhipin.com', 'site:liepin.com', 'site:shixiseng.com',
+      'site:jobs.feishu.cn OR site:mokahr.com', 'site:51job.com', 'site:lagou.com',
     ];
-
-    for (const query of webQueries) {
-      tasks.push(guarded('网页搜索', (async () => {
-        for (const provider of webProviders) {
-          try {
-            const items = await provider(query);
-            if (!items.length) continue;
-            for (const item of items) {
-              addItems(item.engine || 'DeepSeek联网搜索', [item], query, true);
-            }
-            break;
-          } catch {}
+    const cities = preferredCities.length ? preferredCities.map(city => city === '全国' ? '' : city) : [''];
+    const searchTerms = keywords.filter(kw => !typeTerms.includes(kw));
+    const terms = (searchTerms.length ? searchTerms : ['']).flatMap(keyword =>
+      cities.map(city => [withType(keyword).trim(), city, '招聘'].filter(Boolean).join(' ')));
+    // 每个词和城市组合都发出查询，轮换站点范围，避免再乘以六个站点组。
+    const webQueries = Array.from({ length: Math.max(siteGroups.length, terms.length) }, (_, index) =>
+      siteGroups[index % siteGroups.length] + ' ' + terms[index % terms.length]);
+    let nextQuery = 0;
+    const searchQueries = async () => {
+      while (nextQuery < webQueries.length) {
+        const query = webQueries[nextQuery++];
+        for (const [provider, search] of webProviders) {
+          const items = await guarded(provider, search(query));
+          const jobs = items.filter(item => isLikelyJobResult(item) && matchesRequestedType(item, plan.typeTerms));
+          if (!jobs.length) continue;
+          for (const item of jobs) addItems(item.engine || provider, [item], query);
+          break;
         }
-      })()));
-    }
+      }
+    };
+    tasks.push(...Array.from({ length: siteGroups.length }, searchQueries));
   }
 
   await Promise.allSettled(tasks);
@@ -794,6 +810,11 @@ async function enrichTopResults(results) {
     return excerpt.length > item.snippet.length ? { ...item, excerpt } : item;
   }));
   return [...enriched, ...rest];
+}
+
+function matchesRequestedType(item, requestedTypes = []) {
+  const text = (item.title || '') + ' ' + (item.snippet || '');
+  return !requestedTypes.length || requestedTypes.some(term => text.includes(term));
 }
 
 // 类型条件强制：与用户条件明确冲突（如搜实习却为全职/校招）的剔除；类型不明的标注「类型待核」
@@ -1049,7 +1070,7 @@ export async function runSearchPipeline(env, key, candidate, body, deps, hooks =
   };
 
   const preferredCities = Array.isArray(body.cities)
-    ? body.cities.filter(c => supportedCities.has(c)).slice(0, 5)
+    ? [...new Set(body.cities.filter(c => supportedCities.has(c)))].slice(0, 5)
     : [];
   const channels = Array.isArray(body.channels) ? body.channels : undefined;
   const keywords = cleanStr(body.keywords, 160);
@@ -1061,6 +1082,8 @@ export async function runSearchPipeline(env, key, candidate, body, deps, hooks =
   const userWords = splitUserKeywords(keywords);
 
   const plan = await phase('analyzing', () => planSearchQueries(key, env, candidate, preferredCities, keywords));
+  const typeFilters = extractTypeTerms(keywords);
+  plan.typeTerms = typeFilters;
   // F-03：用户关键词与行业同义词优先于简历推断（用户词在前，合并 AI 词，最多 5 个）
   if (userWords.length) {
     const mergedKeywords = [...expandUserKeywords(keywords), ...(plan.keywords || [])];
@@ -1073,19 +1096,17 @@ export async function runSearchPipeline(env, key, candidate, body, deps, hooks =
     for (const failure of channelErrors) await hooks.onChannelError(failure.channel, failure.message);
   }
   if (!rawResults.length) {
-    throw new DiscoveryError('全网检索暂未获取到公开招聘结果，请检查网络连接或调整搜索关键词后重试。', 502, 'NO_SEARCH_RESULTS');
+    if (channelErrors.some(error => error.code === 'SEARCH_RATE_LIMITED')) {
+      throw new DiscoveryError('招聘搜索渠道触发限流，请稍后再试。', 429, 'SEARCH_RATE_LIMITED');
+    }
+    if (channelErrors.some(error => error.code === 'SEARCH_TIMEOUT')) {
+      throw new DiscoveryError('招聘搜索渠道响应超时，请稍后再试。', 504, 'SEARCH_TIMEOUT');
+    }
+    throw new DiscoveryError('未找到符合条件的公开岗位，可尝试更具体的岗位词或调整城市。', 502, 'NO_SEARCH_RESULTS');
   }
 
   // F-03 岗位类型条件（实习/全职/校招）：组合检索，命中标题或摘要才保留
-  const typeFilters = extractTypeTerms(keywords);
-  if (typeFilters.length) plan.typeTerms = typeFilters;
-  let typedResults = rawResults;
-  if (typeFilters.length) {
-    typedResults = rawResults.filter(item => {
-      const text = (item.title || '') + ' ' + (item.snippet || '');
-      return typeFilters.some(term => text.includes(term));
-    });
-  }
+  const typedResults = rawResults.filter(item => matchesRequestedType(item, typeFilters));
 
   // F-03：用户有关键词时按相关性过滤明显无关岗位；供给充足（≥12 条）才丢弃 0 相关条目，避免空结果
   let candidates = typedResults;
@@ -1125,7 +1146,8 @@ export async function runSearchPipeline(env, key, candidate, body, deps, hooks =
     .map(raw => normalizeDiscoveredJob(raw, allowedUrls, preferredCities, today))
     .filter(job => job && deps.validateJob(job))
     .filter((job, index, list) => list.findIndex(other => other.url === job.url) === index) // 同一岗位页多标题只保留首个
-    .map(job => enforceTypeFilter(job, typeFilters));
+    .map(job => enforceTypeFilter(job, typeFilters))
+    .filter(Boolean);
 
   const extendedIds = new Set(extendedCandidates.map(item => item.url));
   const pendingJobs = [...relatedCandidates, ...extendedCandidates]
