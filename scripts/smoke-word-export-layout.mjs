@@ -6,9 +6,9 @@ import { readFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { resolve, dirname } from 'node:path';
 import worker from '../dist/server/index.js';
-import { f05Templates } from './f05-templates.mjs';
+import { f05Templates, f05StressTemplates } from './f05-templates.mjs';
 import { outlineNativeWord, fillNativeResume } from '../dist/server/native-word.mjs';
-import { fillTemplate, standardWord } from '../dist/server/word-template.mjs';
+import { fillTemplate, standardWord, TemplateError } from '../dist/server/word-template.mjs';
 import { composeParagraphs } from '../dist/server/resume-builder.mjs';
 import { strFromU8, unzipSync } from '../dist/server/fflate.mjs';
 
@@ -38,7 +38,6 @@ const previewOrder = sectionsFixture.map(section => section.title);
 
 const identity = { name: '演示用户', contact: '电话：138-0000-0000 | 邮箱：demo@example.invalid', target: '测试岗位' };
 const byId = id => f05Templates.find(template => template.id === id);
-const templateBytes = id => readFileSync(resolve(fixtureDir, id + '.docx'));
 
 // *.docx 被 .gitignore 排除：缺失时按生成器现场重建（fixtures 不入库）
 for (const template of f05Templates) {
@@ -135,6 +134,54 @@ for (const template of f05Templates) {
   assert(title && /<w:b\/>/.test(title), '条目行加粗');
   const bullet = bodyLines.find(p => pText(p).startsWith('学习成绩：'));
   assert(bullet && /<w:ind w:left="240" w:hanging="180"\/>/.test(bullet), '要点行悬挂缩进');
+}
+
+// ---- 复杂结构压力测试：中英文混排+照片+多字体多页（受支持） / 表格·双栏·多分节（明确拒绝） ----
+{
+  const stress = f05StressTemplates.find(t => t.id === 'f05-stress-mixed');
+  const mixed = stress.bytes();
+  // 照片部件随导出保留
+  const out = fillNativeResume(mixed, sectionsFixture, identity);
+  assert(unzipSync(out)['word/media/photo.png'], '导出应保留模板照片部件');
+  const outXml = xml(out);
+  assert(outXml.includes('<w:pict>') || outXml.includes('<v:imagedata'), '导出应保留照片占位');
+  assert.deepEqual(headingLines(outXml), previewOrder, '混排模板导出顺序与预览一致');
+  // 不同字号字体保留（模板含 36/24/21/20/19/18 等多档）
+  for (const size of ['36', '24', '20', '18']) assert(outXml.includes('w:sz w:val="' + size + '"'), '模板字号 ' + size + ' 保留');
+
+  for (const unsupported of f05StressTemplates.filter(t => !t.supported)) {
+    assert.throws(() => outlineNativeWord(unsupported.bytes()), TemplateError,
+      unsupported.id + ' 应在上传解析时明确拒绝');
+    assert.throws(() => fillNativeResume(unsupported.bytes(), sectionsFixture, identity), TemplateError,
+      unsupported.id + ' 应在导出时明确拒绝，禁止静默导出');
+  }
+}
+
+// ---- 长/短经历与增删项目：不得删除内容或缩小字体压页 ----
+{
+  const bytes = byId('f05-tech').bytes();
+  const short = fillNativeResume(bytes, [{ title: '教育背景', items: [{ id: 'edu-1', category: '教育与课程', title: 'xx大学', role: '', period: '2023.09-至今', bullets: ['学习成绩：GPA 3.8/4.0。'] }] }], identity);
+  assert.equal(xml(short).match(/w:sz w:val="20"/g).length >= 1, true, '短经历保留模板字号');
+  // 长经历：12 个项目条目 + 每项多条要点，全部保留且顺序不变
+  const longSections = [
+    { title: '项目经历', items: Array.from({ length: 6 }, (_, i) => ({
+      id: 'p' + i, category: '项目经历', title: '虚构项目名称第' + (i + 1) + '号', role: '成员', period: '2026.0' + (i % 9 + 1) + '-至今',
+      bullets: ['要点甲：完成第' + (i + 1) + '项数据核对。', '要点乙：输出过程记录并同步团队。', '要点丙：复核口径与来源。'] })) },
+  ];
+  const longOut = xml(fillNativeResume(bytes, longSections, identity));
+  for (let i = 1; i <= 6; i++) {
+    assert(longOut.includes('虚构项目名称第' + i + '号'), '长经历条目 ' + i + ' 不得丢失');
+    assert(longOut.includes('要点丙：') && longOut.includes('复核口径与来源。'), '要点内容不得被删除');
+  }
+  const firstIdx = longOut.indexOf('虚构项目名称第1号');
+  const lastIdx = longOut.indexOf('虚构项目名称第6号');
+  assert(firstIdx > 0 && lastIdx > firstIdx, '经历顺序保持不变');
+  assert(!/<w:sz w:val="(?:[1-9]|1[0-5])"/.test(longOut), '不得通过缩小字体压缩页面');
+  // 增删项目：移除中间一条后其余顺序稳定
+  const reduced = JSON.parse(JSON.stringify(longSections));
+  reduced[0].items.splice(2, 1);
+  const reducedOut = xml(fillNativeResume(bytes, reduced, identity));
+  assert(!reducedOut.includes('虚构项目名称第3号') && reducedOut.includes('虚构项目名称第4号'), '删除条目只影响该条目本身');
 }
 
 // ---- Worker 全流程：上传模板 → 直接导出 Word ----

@@ -3,6 +3,7 @@
 // 跨页长内容、尾部空段与分页符段、中文 Word 数字 styleId 标题、长标题防重叠。
 // 用法：node build.mjs && node scripts/f05-templates.mjs  → 写出 scripts/fixtures/f05/*.docx
 import { strToU8, zipSync } from '../dist/server/fflate.mjs';
+import { deflateSync } from 'node:zlib';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { resolve, dirname } from 'node:path';
@@ -40,11 +41,12 @@ const plainPara = (text) => para(run(text, { size: 20, color: '333333' }), { spa
 
 const sectPr = '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="850" w:right="1000" w:bottom="850" w:left="1000" w:header="450" w:footer="450" w:gutter="0"/></w:sectPr>';
 
-function packDocx(body, { styles = '', numbering = '' } = {}) {
+function packDocx(body, { styles = '', numbering = '', media = [] } = {}) {
   const entries = {
     '[Content_Types].xml': xmlHeader + '<Types xmlns="' + CT + '">' +
       '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
       '<Default Extension="xml" ContentType="application/xml"/>' +
+      (media.length ? '<Default Extension="png" ContentType="image/png"/>' : '') +
       '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>' +
       (styles ? '<Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>' : '') +
       (numbering ? '<Override PartName="/word/numbering.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"/>' : '') +
@@ -55,11 +57,15 @@ function packDocx(body, { styles = '', numbering = '' } = {}) {
     'word/_rels/document.xml.rels': xmlHeader + '<Relationships xmlns="' + RELS + '">' +
       (styles ? '<Relationship Id="rId2" Type="' + R + '/styles" Target="styles.xml"/>' : '') +
       (numbering ? '<Relationship Id="rId3" Type="' + R + '/numbering" Target="numbering.xml"/>' : '') +
+      (media.length ? '<Relationship Id="rId4" Type="' + R + '/image" Target="media/photo.png"/>' : '') +
       '</Relationships>',
-    'word/document.xml': xmlHeader + '<w:document xmlns:w="' + W + '"><w:body>' + body + '</w:body></w:document>',
+    'word/document.xml': xmlHeader + '<w:document xmlns:w="' + W + '"' +
+      (media.length ? ' xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:v="urn:schemas-microsoft-com:vml"' : '') +
+      '><w:body>' + body + '</w:body></w:document>',
   };
   if (styles) entries['word/styles.xml'] = styles;
   if (numbering) entries['word/numbering.xml'] = numbering;
+  if (media.length) entries['word/media/photo.png'] = media[0];
   return zipSync(Object.fromEntries(Object.entries(entries).map(([key, xml]) => [key, strToU8(xml)])), { level: 3 });
 }
 
@@ -161,11 +167,133 @@ export const f05Templates = [
   { id: 'f05-tech', name: '互联网技术测试模板', bytes: techWord },
 ];
 
+/* ---------- 复杂结构压力测试模板 ---------- */
+
+// 照片：最小合法 PNG 编码（node:zlib 手写 chunk），8x8 纯色方块
+const photoPng = () => {
+  const size = 8;
+  const crcTable = Array.from({ length: 256 }, (_, n) => {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    return c >>> 0;
+  });
+  const crc32 = bytes => {
+    let c = 0xffffffff;
+    for (const byte of bytes) c = crcTable[(c ^ byte) & 0xff] ^ (c >>> 8);
+    return (c ^ 0xffffffff) >>> 0;
+  };
+  const chunk = (type, data) => {
+    const head = new Uint8Array(4 + 4 + data.length + 4);
+    const view = new DataView(head.buffer);
+    view.setUint32(0, data.length);
+    head.set([...type].map(ch => ch.charCodeAt(0)), 4);
+    head.set(data, 8);
+    view.setUint32(8 + data.length, crc32(head.subarray(4, 8 + data.length)));
+    return head;
+  };
+  const ihdr = new Uint8Array(13);
+  const ihdrView = new DataView(ihdr.buffer);
+  ihdrView.setUint32(0, size); ihdrView.setUint32(4, size);
+  ihdrView.setUint8(8, 8); ihdrView.setUint8(9, 6); // 8bit RGBA
+  const raw = new Uint8Array(size * (size * 4 + 1));
+  for (let y = 0; y < size; y++) {
+    raw[y * (size * 4 + 1)] = 0;
+    for (let x = 0; x < size; x++) {
+      const o = y * (size * 4 + 1) + 1 + x * 4;
+      raw[o] = 180; raw[o + 1] = 160; raw[o + 2] = 90; raw[o + 3] = 255;
+    }
+  }
+  const signature = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  return Uint8Array.from([...signature, ...chunk('IHDR', ihdr), ...chunk('IDAT', deflateSync(raw)), ...chunk('IEND', new Uint8Array(0))]);
+};
+const photoPara = () => '<w:p><w:pPr><w:spacing w:after="80" w:line="260" w:lineRule="auto"/></w:pPr>' +
+  '<w:r><w:pict><v:shape id="photo" type="#_x0000_t75" style="width:48pt;height:48pt">' +
+  '<v:imagedata r:id="rId4"/></v:shape></w:pict></w:r></w:p>';
+
+// 4. 中英文混排 + 多字体字号 + 照片 + 多页长内容（受支持，应正确导出）
+export function stressMixedWord() {
+  const mixedBullet = (zh, en, size, font) => para(
+    run(zh + ' ', { size, font, east: 'SimSun' }) + run(en, { size: size - 2, font: 'Arial', east: 'Arial' }),
+    { ind: '<w:ind w:left="420" w:hanging="220"/>', spacing: '<w:spacing w:after="30" w:line="260" w:lineRule="auto"/>' });
+  const body = [
+    para(run('双语简历模板 · Bilingual Resume', { size: 36, bold: true, font: 'Arial', east: 'SimHei', color: '1A2E42' }), { spacing: '<w:spacing w:after="40" w:line="260" w:lineRule="auto"/>' }),
+    para(run('电话 Phone：138-0000-0000 | 邮箱 Email：demo@example.invalid', { size: 19, color: '4C6077' }), { spacing: '<w:spacing w:after="60" w:line="260" w:lineRule="auto"/>' }),
+    photoPara(),
+    headingPara(run('教育背景 Education', { size: 24, bold: true, font: 'Arial', east: 'SimHei' })),
+    para(run('xx大学 Fudan University', { size: 21, bold: true }) + run('  金融学 Finance · 本科 Bachelor', { size: 19 }) + run('  2023.09-2027.06', { size: 18, color: '444444' }), { spacing: '<w:spacing w:after="30" w:line="260" w:lineRule="auto"/>' }),
+    mixedBullet('主修课程：投资学、公司金融。', 'Courses: Investments, Corporate Finance.', 20, 'Times New Roman'),
+    headingPara(run('实习经历 Internship', { size: 24, bold: true, font: 'Arial', east: 'SimHei' })),
+    para(run('xx证券 Securities Co.', { size: 21, bold: true }) + run('  行研助理 Research Assistant', { size: 19 }) + run('  2026.07-2026.09', { size: 18, color: '444444' }), { spacing: '<w:spacing w:after="30" w:line="260" w:lineRule="300"/>' }),
+    mixedBullet('行业研究：完成周度市场概览与数据复盘。', 'Sector research & data review.', 20, 'Times New Roman'),
+    mixedBullet('纪要整理：跟进会议并同步结论。', 'Meeting notes and sync.', 20, 'Times New Roman'),
+    headingPara(run('项目经历 Projects', { size: 24, bold: true, font: 'Arial', east: 'SimHei' })),
+    para(run('双语行业数据库项目 Bilingual DB Project', { size: 21, bold: true }) + run('  数据负责人 Data Lead', { size: 19 }) + run('  2026.03-2026.06', { size: 18, color: '444444' }), { spacing: '<w:spacing w:after="30" w:line="260" w:lineRule="300"/>' }),
+    ...Array.from({ length: 14 }, (_, i) => mixedBullet(
+      '数据核对第 ' + (i + 1) + ' 项：完成虚构口径的数据抽取与核对，输出可复核的过程记录。',
+      'Item ' + (i + 1) + ': extraction & verification with audit trail.', 20, 'Times New Roman')),
+    headingPara(run('技能与证书 Skills', { size: 24, bold: true, font: 'Arial', east: 'SimHei' })),
+    mixedBullet('英语 CET-6 607，可流畅阅读英文报告。', 'Fluent English reading.', 20, 'Times New Roman'),
+    '<w:p><w:pPr>' + sectPr + '</w:pPr></w:p>',
+  ].join('');
+  return packDocx(body, { media: [photoPng()] });
+}
+
+// 5. 表格布局正文（不受支持：应在上传/导出时明确拒绝，禁止静默导出）
+export function stressTableWord() {
+  const cell = (text, bold = false) => '<w:tc><w:p>' + para(run(text, { size: 20, bold })) + '</w:p></w:tc>';
+  const body = [
+    para(run('表格简历', { size: 32, bold: true })),
+    '<w:tbl><w:tblPr><w:tblW w:w="9000" w:type="dxa"/></w:tblPr><w:tblGrid>' +
+    '<w:gridCol w:w="3000"/><w:gridCol w:w="6000"/></w:tblGrid><w:tr>' +
+    cell('教育背景', true) + cell('xx大学 · 金融学 · 本科') + '</w:tr><w:tr>' +
+    cell('实习经历', true) + cell('xx证券 · 行研助理') + '</w:tr></w:tbl>',
+    '<w:p><w:pPr>' + sectPr + '</w:pPr></w:p>',
+  ].join('');
+  return packDocx(body);
+}
+
+// 6. 双栏排版（不受支持：应明确拒绝）
+export function stressColumnsWord() {
+  const doubleSectPr = '<w:sectPr><w:cols w:space="480" w:num="2"/><w:pgSz w:w="11906" w:h="16838"/>' +
+    '<w:pgMar w:top="850" w:right="1000" w:bottom="850" w:left="1000" w:header="450" w:footer="450" w:gutter="0"/></w:sectPr>';
+  const body = [
+    para(run('双栏简历', { size: 32, bold: true })),
+    headingPara(run('教育背景', { size: 22, bold: true })),
+    plainPara('xx大学 · 金融学 · 本科（2023.09-至今）'),
+    headingPara(run('实习经历', { size: 22, bold: true })),
+    plainPara('xx证券 · 行研助理（2026.07-2026.09）'),
+    '<w:p><w:pPr>' + doubleSectPr + '</w:pPr></w:p>',
+  ].join('');
+  return packDocx(body);
+}
+
+// 7. 多分节模板（不受支持：应明确拒绝）
+export function stressMultisectionWord() {
+  const body = [
+    para(run('多分节简历', { size: 32, bold: true })),
+    headingPara(run('教育背景', { size: 22, bold: true })),
+    plainPara('xx大学 · 金融学 · 本科'),
+    // 中间分节（分页型分节符：sectPr 位于段落属性内）
+    '<w:p><w:pPr>' + sectPr + '</w:pPr></w:p>',
+    headingPara(run('实习经历', { size: 22, bold: true })),
+    plainPara('xx证券 · 行研助理'),
+    '<w:p><w:pPr>' + sectPr + '</w:pPr></w:p>',
+  ].join('');
+  return packDocx(body);
+}
+
+export const f05StressTemplates = [
+  { id: 'f05-stress-mixed', name: '中英文混排+照片+多字体多页模板', bytes: stressMixedWord, supported: true },
+  { id: 'f05-stress-table', name: '表格布局模板（应拒绝）', bytes: stressTableWord, supported: false },
+  { id: 'f05-stress-columns', name: '双栏模板（应拒绝）', bytes: stressColumnsWord, supported: false },
+  { id: 'f05-stress-multisection', name: '多分节模板（应拒绝）', bytes: stressMultisectionWord, supported: false },
+];
+
 // 直接运行：写出 fixtures
 if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
   const dir = resolve(dirname(fileURLToPath(import.meta.url)), 'fixtures', 'f05');
   mkdirSync(dir, { recursive: true });
-  for (const template of f05Templates) {
+  for (const template of [...f05Templates, ...f05StressTemplates]) {
     const path = resolve(dir, template.id + '.docx');
     writeFileSync(path, template.bytes());
     console.log('written', path);

@@ -6,11 +6,15 @@ import { splitResumePoint } from './resume-point.mjs';
 const ns = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
 const xmlNs = 'http://www.w3.org/XML/1998/namespace';
 const mainPart = 'word/document.xml';
-const sections = /^(?:个人简历|求职简历|教育(?:背景|经历|情况|与课程)?|工作(?:经历|经验)|实习(?:经历|经验)|学工[／/与及]校园活动|学生工作|(?:科研|项目|培训|社会实践|实践|志愿服务|志愿者|校园|比赛|竞赛|活动|课外活动|研究|社团|任职)(?:经历|经验)?|(?:专业|个人|相关|技术|语言|职业|其他|核心)?技能(?:(?:与|及)证书)?|(?:荣誉|所获荣誉|荣誉奖项|奖项|获奖情况|证书|技能证书|资质|自我评价|个人总结|个人简介|职业概述|个人优势|其他(?:信息)?)|education|(?:internship|work|project|research|competition) (?:experience|projects)|experience|projects|activities|skills|awards|certifications|summary|profile)[:：]?$/i;
+const sections = /^(?:个人简历|求职简历|教育(?:背景|经历|情况|与课程)?|工作(?:经历|经验)|实习(?:经历|经验)|学工[／/与及]校园活动|学生工作|(?:科研|项目|培训|社会实践|实践|志愿服务|志愿者|校园|比赛|竞赛|活动|课外活动|研究|社团|任职)(?:经历|经验)?|(?:专业|个人|相关|技术|语言|职业|其他|核心)?技能(?:(?:与|及)证书)?|(?:荣誉|所获荣誉|荣誉奖项|奖项|获奖情况|证书|技能证书|资质|自我评价|个人总结|个人简介|职业概述|个人优势|其他(?:信息)?)|education|(?:internship|work|project|research|competition) (?:experience|projects)|experience|projects|activities|skills|awards|certifications|summary|profile)(?:\s+[A-Za-z][A-Za-z&/· ]{0,24})?[:：.。]?$/i;
 // 章节标题识别归一化：剥离「一、」「（二）」等编号前缀与空格/冒号/句点，
+// 并去掉中英双语标题的英文尾巴（如「教育背景 Education」→「教育背景」），
 // 兼容中文 Word 内置标题样式（styleId 为数字 1-9）与多 run 拆分标题。
 const headingPrefix = /^(?:[一二三四五六七八九十百\d]{1,3}[、.．]\s*|[（(][一二三四五六七八九十百\d]{1,3}[)）]\s*)/u;
-const headingClean = text => text.replace(headingPrefix, '').replace(/[\s:：.。]/g, '');
+const headingClean = text => text.replace(headingPrefix, '')
+  .replace(/[\s:：.。]/g, '')
+  .replace(/^([一-鿿].*?)[A-Za-z][A-Za-z&/·]*$/u, '$1')
+  .trim();
 const headingStyle = style => /^heading[1-9]$|^标题[1-9]$|^[1-9]$/i.test(style);
 const checkedContent = text => String(text ?? '')
   .normalize('NFKC')
@@ -41,6 +45,17 @@ function parseWord(archive) {
       .parseFromString(strFromU8(archive.files[part]), 'application/xml');
     if (doc.documentElement?.namespaceURI !== ns) throw new Error('invalid Word namespace');
     docs.set(part, doc);
+    // 无法可靠还原的模板结构提前明确拒绝，禁止静默导出错误版式
+    if (part === mainPart) {
+      const sectPrs = list(doc, 'sectPr');
+      if (sectPrs.length > 1) {
+        throw new TemplateError('这份模板包含多个分节，目前无法可靠还原。请在 Word 中合并为单节模板后重试。');
+      }
+      const cols = sectPrs[0] && list(sectPrs[0], 'cols')[0];
+      if (cols && Number(cols.getAttributeNS(ns, 'num') || 1) > 1) {
+        throw new TemplateError('这份模板是多栏排版，目前无法可靠还原。请改用单栏简历模板。');
+      }
+    }
     for (const p of list(doc, 'p')) {
       const flow = list(p, '*').filter(node => owned(node, p) && (
         node.localName === 't' || (node.localName === 'tab' && node.parentNode.localName === 'r')));
@@ -88,6 +103,18 @@ function parseWord(archive) {
         });
       }
     }
+  }
+  // 正文段落落在表格单元格内的模板无法可靠重建，明确拒绝；表头/联系方式行在表格中不受影响
+  const insideTable = element => {
+    let current = element.parentNode;
+    while (current && current.localName !== 'body') {
+      if (current.localName === 'tc') return true;
+      current = current.parentNode;
+    }
+    return false;
+  };
+  if (rows.some(row => row.kind === 'content' && insideTable(row.p))) {
+    throw new TemplateError('这份模板的正文使用了表格布局，目前无法可靠还原。请改用段落排版的单栏模板（顶部表头或照片不受影响）。');
   }
   if (!reports.length) throw new TemplateError('这份模板没有可填入正文的文字段落。');
   if (reports.length > 220) throw new TemplateError('模板段落过多，请使用一份简历模板。');
@@ -393,7 +420,7 @@ export function fillNativeResume(bytes, sections, identity) {
     if (matched) available.delete(matched);
     return matched;
   };
-  const fallback = chapters.find(chapter => sectionAliases.get('项目经历').test(chapter.heading.cleanText)) || chapters[0];
+  const fallback = chapters.find(chapter => sectionAliases.get('项目经历').test(chapter.heading.cleanText)) || chapters[0] || null;
 
   // 兜底样式从整份模板取：标题样式绝不用项目符号行（修复教育背景等章节误变项目符号）
   const globalTitle = content.find(row => row.columns.length > 1 && !isBullet(row)) ||
@@ -408,9 +435,9 @@ export function fillNativeResume(bytes, sections, identity) {
   for (const section of sections) {
     const chapter = matchChapter(section.title);
     const layout = chapter || fallback;
-    const styles = layout.lines;
+    const styles = layout?.lines || content;
     const headingRow = chapter ? cloneBeforeAnchor(chapter.heading) :
-      layout.heading ? cloneBeforeAnchor(layout.heading) : null;
+      layout?.heading ? cloneBeforeAnchor(layout.heading) : null;
     if (headingRow) replaceHeadingText(headingRow, section.title);
     else {
       // 模板没有可用章节标题：用正文标题样式加粗合成，保证仍按模板字体字号
