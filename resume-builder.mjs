@@ -524,6 +524,17 @@ export function compose(sections) {
   ].join('\n')).join('\n\n');
 }
 
+// 占位符模板的结构化正文：章节/条目/要点分级，fillTemplate 据此还原标题层级与缩进
+export function composeParagraphs(sections) {
+  return sections.flatMap(({ title, items }) => [
+    { kind: 'heading', text: '【' + title + '】' },
+    ...items.flatMap(item => [
+      { kind: 'title', text: [item.title, item.role, item.period].filter(Boolean).join(' · ') },
+      ...item.bullets.map(bullet => ({ kind: 'bullet', text: bullet })),
+    ]),
+  ]);
+}
+
 async function draft(env, resumePath, storageKey, data, findJob) {
   if (!idValid(data.job) || !Array.isArray(data.materials) || data.materials.length < 1 ||
       data.materials.length > maxMaterials || !data.materials.every(idValid) ||
@@ -675,7 +686,8 @@ export async function resumeBuilderEndpoint(env, request, url, findJob) {
         const body = sections ? compose(sections) : data.body;
         if (!validText(body, 48_000) || !body.trim()) throw new BuilderError('请先核对简历正文。');
         bytes = fillTemplate(source, {
-          姓名: identity.name, 联系方式: identity.contact, 目标岗位: identity.target, 简历内容: body.trim().replace(/\r\n?/g, '\n'),
+          姓名: identity.name, 联系方式: identity.contact, 目标岗位: identity.target,
+          简历内容: sections ? composeParagraphs(sections) : body.trim().replace(/\r\n?/g, '\n'),
         });
       } else if (sections) {
         bytes = fillNativeResume(source, sections, identity);
