@@ -10,16 +10,21 @@
   const tabLinks = $$('[data-auth-tab-link]');
   const noteEl = $('[data-auth-note]');
   const emailField = $('[data-auth-email]');
+  const confirmField = $('[data-auth-confirm]');
   const errorEl = $('[data-auth-error]');
   const submitBtn = $('[data-auth-submit]');
   const hintLogin = $('[data-auth-hint-login]');
   const hintRegister = $('[data-auth-hint-register]');
+  const titleEl = $('.login-title');
+  const subEl = $('.login-sub');
   let mode = 'login';
   let busy = false;
 
   const usernameInput = form?.elements.username;
   const passwordInput = form?.elements.password;
+  const confirmInput = form?.elements.confirm;
   const emailInput = form?.elements.email;
+  const eyeButtons = $$('[data-password-toggle]');
 
   function redirectTarget() {
     const param = new URLSearchParams(location.search).get('redirect') || '';
@@ -32,7 +37,7 @@
     if (!errorEl) return;
     errorEl.hidden = true;
     errorEl.textContent = '';
-    for (const input of [usernameInput, passwordInput, emailInput]) input?.removeAttribute('aria-invalid');
+    for (const input of [usernameInput, passwordInput, confirmInput, emailInput]) input?.removeAttribute('aria-invalid');
   }
 
   function showError(message, field) {
@@ -41,7 +46,8 @@
       errorEl.hidden = false;
     }
     if (field) {
-      const target = field === 'username' ? usernameInput : field === 'password' ? passwordInput : emailInput;
+      const targets = { username: usernameInput, password: passwordInput, confirm: confirmInput, email: emailInput };
+      const target = targets[field];
       target?.setAttribute('aria-invalid', 'true');
       target?.focus();
     }
@@ -53,6 +59,16 @@
     form?.setAttribute('aria-labelledby', mode === 'register' ? 'tab-register' : 'tab-login');
     if (emailField) emailField.hidden = mode !== 'register';
     if (emailInput) emailInput.required = false;
+    if (confirmField) confirmField.hidden = mode !== 'register';
+    if (confirmInput) { confirmInput.required = mode === 'register'; confirmInput.value = ''; }
+    // 切换登录/注册时，密码框恢复为隐藏状态
+    eyeButtons.forEach(btn => {
+      const input = form?.elements[btn.dataset.passwordToggle];
+      if (input && input.type !== 'password') input.type = 'password';
+      btn.setAttribute('aria-pressed', 'false');
+      btn.setAttribute('aria-label', '显示密码');
+      btn.title = '显示密码';
+    });
     if (noteEl) noteEl.textContent = mode === 'register'
       ? '注册成功后会自动登录；用户名不区分大小写，之后可在「我的账号」里修改。'
       : '用已注册的用户名登录。';
@@ -60,6 +76,9 @@
     if (passwordInput) passwordInput.setAttribute('autocomplete', mode === 'register' ? 'new-password' : 'current-password');
     if (hintLogin) hintLogin.hidden = mode !== 'login';
     if (hintRegister) hintRegister.hidden = mode !== 'register';
+    if (titleEl) titleEl.textContent = mode === 'register' ? '注册哞工' : '登录哞工';
+    if (subEl) subEl.textContent = (mode === 'register' ? '注册' : '登录') + '后即可开始整理经历、生成简历、管理版本与追踪申请。';
+    document.title = (mode === 'register' ? '注册' : '登录') + ' · MOOWORK';
     clearError();
   }
 
@@ -70,6 +89,10 @@
     }
     if (values.password.length < 6 || values.password.length > 128) {
       return { field: 'password', message: '密码长度需为 6–128 位。' };
+    }
+    if (mode === 'register') {
+      if (!values.confirm) return { field: 'confirm', message: '请再次输入密码。' };
+      if (values.confirm !== values.password) return { field: 'confirm', message: '两次输入的密码不一致。' };
     }
     if (mode === 'register' && values.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email)) {
       return { field: 'email', message: '邮箱格式看起来不对，可以留空。' };
@@ -110,6 +133,7 @@
     const values = {
       username: usernameInput?.value || '',
       password: passwordInput?.value || '',
+      confirm: confirmInput?.value || '',
       email: emailInput?.value.trim() || '',
     };
     const invalid = validate(values);
@@ -119,12 +143,23 @@
       const payload = { username: values.username.trim(), password: values.password };
       if (mode === 'register' && values.email) payload.email = values.email;
       await postAuth(mode === 'register' ? 'register' : 'login', payload);
+      try { sessionStorage.setItem('moowork:authed', '1'); } catch {}
       location.href = redirectTarget();
     } catch (err) {
       showError(err.message || '操作失败，请稍后重试。', err.status === 409 ? 'username' : null);
       setBusy(false);
     }
   });
+
+  eyeButtons.forEach(btn => btn.addEventListener('click', () => {
+    const input = form?.elements[btn.dataset.passwordToggle];
+    if (!input) return;
+    const show = input.type === 'password';
+    input.type = show ? 'text' : 'password';
+    btn.setAttribute('aria-pressed', String(show));
+    btn.setAttribute('aria-label', show ? '隐藏密码' : '显示密码');
+    btn.title = show ? '隐藏密码' : '显示密码';
+  }));
 
   tabs.forEach(tab => tab.addEventListener('click', () => setMode(tab.dataset.authTab)));
   tabLinks.forEach(link => link.addEventListener('click', () => {
@@ -137,7 +172,11 @@
     try {
       const res = await fetch('/api/auth/session', { headers: { accept: 'application/json' }, cache: 'no-store' });
       const data = await res.json();
-      if (data?.authenticated === true && data.user) { location.replace(redirectTarget()); return; }
+      if (data?.authenticated === true && data.user) {
+        try { sessionStorage.setItem('moowork:authed', '1'); } catch {}
+        location.replace(redirectTarget());
+        return;
+      }
     } catch {}
     setMode('login');
   }

@@ -5,9 +5,20 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <title>登录 · MOOWORK</title>
-<link rel="icon" href="data:,">
-<link rel="stylesheet" href="shared/site.css?v=20261210f">
-<link rel="stylesheet" href="shared/workspace-v2.css?v=20261215s">
+<link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<meta name="theme-color" content="#F2EFE6">
+<meta name="description" content="登录哞工，开始整理经历、生成简历、管理版本与追踪申请。">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="MOOWORK 哞工">
+<meta property="og:title" content="登录 · MOOWORK">
+<meta property="og:description" content="登录哞工，开始整理经历、生成简历、管理版本与追踪申请。">
+<meta property="og:image" content="assets/og-cover.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="shared/site.css?v=20261222a">
+<link rel="stylesheet" href="shared/workspace-v2.css?v=20261222c">
 <link rel="stylesheet" href="shared/layout-guard.css?v=20261210f">
 </head>
 <body class="v2 v2-login" data-fluid="ink">
@@ -30,7 +41,7 @@
 <main id="main" class="v2-main">
   <section class="login-split" aria-label="登录或注册">
     <figure class="login-visual">
-      <img src="assets/home/library.jpg" alt="" loading="eager">
+      <img width="1200" height="1800" src="assets/home/library.webp" alt="" loading="eager">
       <div class="login-visual-shade" aria-hidden="true"></div>
       <p class="login-visual-index" aria-hidden="true">Archive / Library</p>
       <div class="login-visual-copy">
@@ -63,7 +74,22 @@
               <input name="email" type="email" autocomplete="email" placeholder="name@example.com">
             </label>
             <label class="v2-field">密码
-              <input name="password" type="password" autocomplete="current-password" placeholder="6–128 位" required>
+              <span class="login-password">
+                <input name="password" type="password" autocomplete="current-password" placeholder="6–128 位" required>
+                <button class="login-eye" type="button" data-password-toggle="password" aria-label="显示密码" aria-pressed="false" title="显示密码">
+                  <svg class="eye" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+                  <svg class="eye-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" x2="22" y1="2" y2="22"/></svg>
+                </button>
+              </span>
+            </label>
+            <label class="v2-field" data-auth-confirm hidden>确认密码
+              <span class="login-password">
+                <input name="confirm" type="password" autocomplete="new-password" placeholder="再次输入密码" required>
+                <button class="login-eye" type="button" data-password-toggle="confirm" aria-label="显示密码" aria-pressed="false" title="显示密码">
+                  <svg class="eye" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+                  <svg class="eye-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" x2="22" y1="2" y2="22"/></svg>
+                </button>
+              </span>
             </label>
             <p class="login-error" role="alert" data-auth-error hidden></p>
             <button class="v2-btn v2-btn--primary login-submit" type="submit" data-auth-submit>登录</button>
@@ -81,11 +107,11 @@
 <footer class="v2-footer">
   <div class="shell foot">
     <p><strong>MOOWORK</strong> · 登录</p>
-    <nav aria-label="页脚导航"><a href="index.html">首页</a><a href="experience.html">经历库</a><a href="jobs.html">岗位探索</a><a href="resume.html">AI 简历</a><a href="versions.html">简历管理</a><a href="applications.html">申请记录</a><a href="/">旧版工作台</a></nav>
+    <nav aria-label="页脚导航"><a href="index.html">首页</a><a href="experience.html">经历库</a><a href="jobs.html">岗位探索</a><a href="resume.html">AI 简历</a><a href="versions.html">简历管理</a><a href="applications.html">申请记录</a></nav>
   </div>
 </footer>
 
-<script src="shared/login.js?v=20261215a"></script>
+<script src="shared/login.js?v=20261222a"></script>
 <script src="shared/fluid.js?v=20261213u"></script>
 </body>
 </html>

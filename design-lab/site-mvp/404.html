@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<base id="nf-base" href="/">
+<script>(function(){var m=location.pathname.match(/^(.*\/app\/)/);document.getElementById('nf-base').href=m?m[1]:'/';})();</script>
+<title>页面未找到 · MOOWORK</title>
+<link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<meta name="theme-color" content="#F2EFE6">
+<link rel="stylesheet" href="shared/site.css?v=20261222a">
+<link rel="stylesheet" href="shared/workspace-v2.css?v=20261222c">
+<link rel="stylesheet" href="shared/layout-guard.css?v=20261210f">
+<style>
+.nf-main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.86fr);gap:24px 56px;align-items:end;padding:72px 0 88px}
+.nf-num{margin:0;font-family:var(--v2-serif);font-weight:600;font-size:clamp(140px,24vw,300px);line-height:.82;letter-spacing:-.06em;color:var(--v2-deep)}
+.nf-body{display:grid;gap:14px;justify-items:start;max-width:460px;padding-bottom:8px}
+.nf-body .v2-page-kicker{margin-bottom:0}
+.nf-body h1{margin:0;font-family:var(--v2-serif);font-weight:600;font-size:clamp(28px,3vw,40px);line-height:1.12;letter-spacing:-.02em;color:var(--v2-deep)}
+.nf-body p{margin:0;color:var(--v2-muted);font-size:15px;line-height:1.75}
+.nf-actions{display:flex;flex-wrap:wrap;align-items:center;gap:14px 22px;margin-top:8px}
+.nf-actions button.v2-act{font:inherit;background:none;border:0;cursor:pointer}
+@media (max-width:860px){
+  .nf-main{grid-template-columns:1fr;gap:18px;padding:40px 0 56px}
+  .nf-num{font-size:clamp(120px,36vw,200px)}
+}
+</style>
+</head>
+<body class="v2 v2-notfound" data-fluid="ink">
+<a class="skip" href="#main">跳到主要内容</a>
+<header class="site-header">
+  <div class="shell header-inner">
+    <a class="site-brand" href="index.html" aria-label="MOOWORK 首页"><span class="brand-word">MOOWORK</span><span class="brand-cn">哞工</span></a>
+    <nav class="site-nav" aria-label="主导航">
+      <a href="index.html">首页</a>
+      <a href="experience.html">经历库</a>
+      <a href="jobs.html">岗位探索</a>
+      <a href="resume.html">AI 简历</a>
+      <a href="versions.html">简历管理</a>
+      <a href="applications.html">申请记录</a>
+      <a href="login.html">登录</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main" class="shell v2-main">
+  <section class="nf-main" aria-labelledby="nf-title">
+    <p class="nf-num" aria-hidden="true">404</p>
+    <div class="nf-body">
+      <p class="v2-page-kicker">Page not found</p>
+      <h1 id="nf-title">这一页没有找到</h1>
+      <p>链接可能已经失效，或者地址输入有误。可以回到首页，或直接去岗位探索看看。</p>
+      <div class="nf-actions">
+        <a class="v2-act v2-act--primary" href="index.html">回到首页 <span class="arrow" aria-hidden="true">↗</span></a>
+        <a class="v2-act" href="jobs.html">浏览岗位探索</a>
+        <a class="v2-act" href="experience.html">整理经历库</a>
+        <button class="v2-act" type="button" data-nf-back>返回上一页</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="v2-footer">
+  <div class="shell foot">
+    <p><strong>MOOWORK</strong> · 页面未找到</p>
+    <nav aria-label="页脚导航"><a href="index.html">首页</a><a href="experience.html">经历库</a><a href="jobs.html">岗位探索</a><a href="resume.html">AI 简历</a><a href="versions.html">简历管理</a><a href="applications.html">申请记录</a></nav>
+  </div>
+</footer>
+
+<script>
+document.querySelector('[data-nf-back]')?.addEventListener('click', function () {
+  if (history.length > 1) history.back();
+  else location.href = 'index.html';
+});
+</script>
+<script src="shared/fluid.js?v=20261213u"></script>
+</body>
+</html>

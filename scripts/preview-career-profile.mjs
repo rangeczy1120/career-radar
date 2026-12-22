@@ -300,6 +300,21 @@ async function serveMooworkApp(pathname, method, outgoing, extraHeaders = {}) {
     if (method === 'HEAD') outgoing.end();
     else outgoing.end(data);
   } catch {
+    const ext = extname(decoded).toLowerCase();
+    if (ext === '' || ext === '.html') {
+      try {
+        const page = await readFile(join(mooworkRoot, '404.html'));
+        outgoing.writeHead(404, {
+          'content-type': 'text/html; charset=utf-8',
+          'cache-control': 'no-store, no-cache, must-revalidate, max-age=0',
+          'x-content-type-options': 'nosniff',
+          ...extraHeaders,
+        });
+        if (method === 'HEAD') outgoing.end();
+        else outgoing.end(page);
+        return;
+      } catch {}
+    }
     outgoing.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' }).end('Not Found');
   }
 }

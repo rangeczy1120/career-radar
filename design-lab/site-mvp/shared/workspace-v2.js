@@ -410,7 +410,7 @@
             <span class="v2-empty-mark" aria-hidden="true"></span>
             <p class="v2-empty-kicker">${hasAny ? 'EXPERIENCE · NO MATCH' : 'EXPERIENCE · 00 RECORDS'}</p>
             <strong>${hasAny ? '没有匹配的经历' : '经历库暂时为空'}</strong>
-            <p>${hasAny ? '换一个关键词或类型，或者清除筛选。' : '经历库是你的「事实地基」：之后生成的每一份简历，都从这里引用内容。'}</p>
+            <p>${hasAny ? '换一个关键词或类型，或者清除筛选。' : '从这里整理经历，后续简历都从这些内容里取材。'}</p>
             ${hasAny ? '' : `<ol class="v2-guide">
               <li><span class="n">STEP 01</span><div><b>从简历导入</b><span>上传 PDF/DOCX，自动读取姓名、教育、实习与项目经历（也可「新建经历」手动录入）</span></div></li>
               <li><span class="n">STEP 02</span><div><b>核对事实</b><span>打开经历逐条核对，点「本人确认」；有原件可「上传项目原件」作为证据</span></div></li>
@@ -573,16 +573,15 @@
             <label class="v2-field">职责与贡献（每行一条事实）<textarea name="contributions" rows="5">${esc(defaultContrib)}</textarea></label>
             <label class="v2-field">成果摘要（每行一条成果）<textarea name="outcomes" rows="5">${esc(defaultOutcomes)}</textarea></label>
           </div>
-          <label class="v2-field">技术栈 / 方法（项目/比赛推荐填写）<input name="methods" type="text" value="${esc(defaultMethods)}" placeholder="如：Python、DeepSeek API、SQL"></label>
+          <label class="v2-field">技术栈 / 方法（项目/比赛推荐填写）<input name="methods" type="text" value="${esc(defaultMethods)}" placeholder="如：Python、SQL、数据分析"></label>
           <label style="display:flex;align-items:center;gap:8px;font-size:13px;margin:4px 0 8px">
             <input type="checkbox" name="autoConfirm" checked>
             保存后将本次填写的事实标记为「本人确认」（可直接用于 AI 简历生成）
           </label>
-          ${!isNew && record.otherFactCount ? `<p class="v2-form-note">本经历还有 ${record.otherFactCount} 条事实（技能 / 方法 / 职责等）不在上方表单中显示，本次保存会原样保留，证据与核验状态不受影响。</p>` : ''}
           <div class="v2-form-actions">
-            <button class="v2-btn v2-btn--primary" type="button" data-save-exp>保存到事实库</button>
+            <button class="v2-btn v2-btn--primary" type="button" data-save-exp>保存</button>
             <button class="v2-btn" type="button" data-cancel>取消</button>
-            <span class="v2-form-note">将真实写入本地存储（/api/career-profile/edit），刷新不丢失。</span>
+            <span class="v2-form-note">刷新后不会丢失。</span>
           </div>
         </form>`;
     }
@@ -796,7 +795,7 @@
       }
 
       state.busy = true;
-      showToast('正在保存到经历事实库…');
+      showToast('保存中…');
       try {
         let updated = await api.postCareerProfile('/edit', {
           revision: state.revision,
@@ -828,7 +827,7 @@
         renderToolbar();
         renderList();
         renderDetail();
-        showToast(isNew ? '已新增经历并写入本地事实库。' : '已保存修改到本地事实库。');
+        showToast('已保存。');
       } catch (err) {
         showToast(err.message || '保存失败，请重试。');
       } finally {
@@ -1010,14 +1009,14 @@
 
     document.addEventListener('click', async event => {
       if (event.target.closest('[data-action="reset-device"]')) {
-        if (!confirm('确定要初始化网站并清空本设备上的全部数据吗？\n\n将彻底删除已上传简历、经历库、简历版本快照、申请记录与收藏，恢复为全新空白状态。')) return;
-        showToast('正在清空本设备全部数据…');
+        if (!confirm('确定要清空全部数据吗？\n\n将删除已上传简历、经历库、简历版本、申请记录与收藏，操作不可恢复。')) return;
+        showToast('正在清空数据…');
         try {
           await api.resetDevice();
-          showToast('网站已初始化完成，即将刷新…');
+          showToast('已清空，即将刷新…');
           setTimeout(() => location.reload(), 400);
         } catch (err) {
-          showToast(err.message || '初始化失败。');
+          showToast(err.message || '清空失败。');
         }
         return;
       }
@@ -1120,7 +1119,9 @@
 
     // 初始化：读取真实经历事实库
     (async () => {
-      listEl.innerHTML = '<div class="v2-empty"><strong>正在加载真实经历事实库…</strong></div>';
+      listEl.innerHTML = `<div class="v2-skel-list" role="status" aria-label="正在加载经历">
+        ${Array.from({ length: 5 }).map(() => '<div class="v2-skel-row"><i class="a"></i><i class="b"></i><i class="c"></i></div>').join('')}
+      </div>`;
       try {
         const data = await api.ensureCareerProfile(false);
         syncFromProfile(data);
@@ -1129,7 +1130,7 @@
         renderList();
         renderDetail();
       } catch (err) {
-        listEl.innerHTML = `<div class="v2-empty"><strong>无法连接本地经历库</strong>${esc(err.message || '请通过本地服务 http://127.0.0.1:18777/app/ 访问。')}</div>`;
+        listEl.innerHTML = `<div class="v2-empty"><strong>加载失败</strong>${esc(err.message || '请刷新重试。')}</div>`;
         detailEl.innerHTML = '';
       }
     })();
@@ -1151,9 +1152,10 @@
     const directionSelect = $('[data-direction]');
     const sourceSelect = $('[data-source]');
     const countEl = $('[data-job-count]');
-    const discoverPanel = $('[data-discover-panel]');
     const discoverKeywords = $('[data-discover-keywords]');
     const discoverCities = $('[data-discover-cities]');
+    const recentBox = $('[data-discover-recent]');
+    const recentList = $('[data-discover-recent-list]');
     const discoverStatus = $('[data-discover-status]');
     const discoverRunBtn = $('[data-action="run-discover"]');
     const loadMoreBtn = $('[data-action="load-more-jobs"]');
@@ -1161,6 +1163,43 @@
     const savedList = $('[data-saved-list]');
     if (!leadEl || !listEl || !detailEl) return;
 
+    // 全网搜岗：记住上次关键词/城市与最近搜索（仅本机浏览器）
+    let discoverMemoryKey;
+    let discoverMemory = { keywords: '', cities: '', recent: [] };
+    function restoreDiscoverMemory() {
+      discoverMemoryKey = 'moowork-discover-memory-v1-' + api.getScope();
+      try {
+        const stored = JSON.parse(localStorage.getItem(discoverMemoryKey) || 'null');
+        if (stored && typeof stored === 'object') {
+          discoverMemory = {
+            keywords: typeof stored.keywords === 'string' ? stored.keywords.slice(0, 120) : '',
+            cities: typeof stored.cities === 'string' ? stored.cities.slice(0, 120) : '',
+            recent: Array.isArray(stored.recent) ? stored.recent.filter(v => typeof v === 'string' && v.trim()).slice(0, 5) : [],
+          };
+        }
+      } catch {}
+      if (discoverKeywords && !discoverKeywords.value) discoverKeywords.value = discoverMemory.keywords;
+      if (discoverCities && discoverMemory.cities && discoverCities.value === discoverCities.defaultValue) {
+        discoverCities.value = discoverMemory.cities;
+      }
+      renderRecentSearches();
+    }
+
+    function renderRecentSearches() {
+      if (!recentBox || !recentList) return;
+      if (!discoverMemory.recent.length) { recentBox.hidden = true; recentList.innerHTML = ''; return; }
+      recentBox.hidden = false;
+      recentList.innerHTML = discoverMemory.recent.map(item =>
+        `<button class="v2-textbtn" type="button" data-recent-keyword="${esc(item)}">${esc(item)}</button>`).join('');
+    }
+    function saveDiscoverMemory(keywords, cities) {
+      const kw = String(keywords || '').trim();
+      discoverMemory.keywords = kw;
+      if (typeof cities === 'string') discoverMemory.cities = cities.trim();
+      if (kw) discoverMemory.recent = [kw, ...discoverMemory.recent.filter(item => item !== kw)].slice(0, 5);
+      try { localStorage.setItem(discoverMemoryKey, JSON.stringify(discoverMemory)); } catch {}
+      renderRecentSearches();
+    }
     let JOBS = [];
     const saved = new Set(); // 账号作用域解析完成后填充（api.ready）
     const state = {
@@ -1175,9 +1214,12 @@
       busy: false,
       hasCandidate: false, // 是否已导入用户自己的经历/简历（未导入时不展示演示岗位自带的匹配分）
       feedIsDemo: true, // 岗位目录仍是演示数据（匹配分未按用户简历重新计算）
+      page: 1, // 岗位列表当前页（左列分页，与右侧详情大致等高）
+      pageSize: 0,
+      pageForSelected: false, // 下一次渲染时翻到当前选中岗位所在页
     };
     const matchReady = () => state.hasCandidate && !state.feedIsDemo;
-    const tabs = $$('[data-mode]');
+    const tabs = $$('.v2-mode-tabs [data-mode]');
 
     // 通用职业场景摄影：岗位未命中具体行业时，按标题稳定取图
     const GENERAL_PHOTOS = [
@@ -1187,7 +1229,7 @@
     const PHOTO_POOL = [
       'assets/industry/technology.webp', 'assets/industry/finance.webp', 'assets/industry/consulting.webp',
       'assets/industry/consumer.webp', 'assets/industry/internet.webp', 'assets/industry/office.webp',
-      'assets/industry/exploration.jpg', 'assets/industry/general-industry.webp', 'assets/industry/general-study.webp',
+      'assets/industry/exploration.webp', 'assets/industry/general-industry.webp', 'assets/industry/general-study.webp',
       'assets/industry/general-medical.webp', 'assets/industry/general-code.webp', ...GENERAL_PHOTOS,
     ];
     // 公司 → 职业场景摄影（演示数据阶段按公司业务语境配图：游戏 / 短视频 / 电商 / 本地生活）
@@ -1330,11 +1372,16 @@
         state.city = citySelect.value;
       }
       if (directionSelect) {
-        const dirs = [...new Set(JOBS.flatMap(j => j.tracks))];
+        const counts = new Map();
+        JOBS.forEach(j => j.tracks.forEach(t => counts.set(t, (counts.get(t) || 0) + 1)));
+        const top = [...counts.entries()]
+          .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'zh'))
+          .slice(0, 8).map(([d]) => d);
         const cur = state.direction;
-        directionSelect.innerHTML = `<option value="all">全部方向（${dirs.length}）</option>` +
-          dirs.map(d => `<option value="${esc(d)}">${esc(d)}</option>`).join('');
-        directionSelect.value = dirs.includes(cur) ? cur : 'all';
+        if (cur !== 'all' && !top.includes(cur) && counts.has(cur)) top.unshift(cur);
+        directionSelect.innerHTML = '<option value="all">全部方向</option>' +
+          top.map(d => `<option value="${esc(d)}">${esc(d)}</option>`).join('');
+        directionSelect.value = top.includes(cur) ? cur : 'all';
         state.direction = directionSelect.value;
       }
     }
@@ -1365,7 +1412,7 @@
     function renderSavedPanel() {
       if (!savedList) return;
       if (!saved.size) {
-        savedList.innerHTML = `<p class="v2-saved-empty">还没有收藏的岗位。在岗位卡片右上角点书签即可收藏。</p>`;
+        savedList.innerHTML = `<p class="v2-saved-empty">暂无收藏</p>`;
         return;
       }
       savedList.innerHTML = [...saved].map(id => {
@@ -1405,7 +1452,7 @@
         return [job.title, job.company, job.city, job.type, ...job.tracks, job.summary,
           ...job.work, ...job.requirements].join(' ').toLowerCase().includes(query);
       });
-      // F-03：本次搜索批次优先展示，其后按评分与核验日期；加载更多只扩展本次结果
+      // F-03：本次搜索批次优先展示，其后按评分与核验日期；分页和加载更多使用同一排序
       const sorted = matched.sort((a, b) => {
         const aNew = a.batch === state.lastBatch ? 0 : 1;
         const bNew = b.batch === state.lastBatch ? 0 : 1;
@@ -1459,7 +1506,7 @@
 
     function renderDiscovery() {
       if (!JOBS.length) {
-        leadEl.innerHTML = `<div class="v2-empty"><strong>当前岗位目录为空</strong>点击右上角「全网搜岗」立即根据你的简历实时检索岗位。</div>`;
+        leadEl.innerHTML = `<div class="v2-empty"><strong>暂无岗位</strong><span>在上方输入关键词与城市，点击「开始检索」。</span></div>`;
         directionsEl.innerHTML = '';
         return;
       }
@@ -1479,8 +1526,8 @@
       };
       const notice = matchReady() ? ''
         : !state.hasCandidate
-          ? `<p class="v2-discovery-note"><span>尚未导入你的经历与简历，以下岗位暂不显示匹配分。</span><a class="v2-link" href="experience.html">去经历库导入 <svg class="icon" aria-hidden="true"><use href="#i-arrow-up-right"></use></svg></a></p>`
-          : `<p class="v2-discovery-note"><span>尚未按你的简历生成匹配分。</span><button class="v2-link" type="button" data-action="rematch-jobs">重新匹配 <svg class="icon" aria-hidden="true"><use href="#i-arrow-up-right"></use></svg></button></p>`;
+          ? `<p class="v2-discovery-note"><span>导入经历后可显示匹配分。</span><a class="v2-link" href="experience.html">去经历库导入 <svg class="icon" aria-hidden="true"><use href="#i-arrow-up-right"></use></svg></a></p>`
+          : `<p class="v2-discovery-note"><span>重新匹配后可显示匹配分。</span><button class="v2-link" type="button" data-action="rematch-jobs">重新匹配 <svg class="icon" aria-hidden="true"><use href="#i-arrow-up-right"></use></svg></button></p>`;
       leadEl.innerHTML = `${notice}<div class="v2-feature-grid">${tiles.map(job => jobCardHtml(job, photoFor(job))).join('')}</div>`;
       const trackCounts = new Map();
       JOBS.forEach(job => job.tracks.forEach(t => trackCounts.set(t, (trackCounts.get(t) || 0) + 1)));
@@ -1514,13 +1561,34 @@
         </article>`;
     }
 
+    // 每页条数：按右侧详情高度算，让左列（列表 + 翻页条）与右列大致等高
+    function jobPageSize() {
+      if (isMobile()) return 8;
+      const detailInner = detailEl.querySelector('.v2-job-detail');
+      const detailH = detailInner ? detailInner.getBoundingClientRect().height : 0;
+      const rowEl = listEl.querySelector('.v2-job-row');
+      const rowH = rowEl ? rowEl.getBoundingClientRect().height : 91;
+      if (detailH < 200 || rowH < 40) return 8;
+      return Math.max(4, Math.min(12, Math.floor((detailH - 46) / rowH)));
+    }
+
     function renderJobList(list) {
       if (!list.length) {
-        listEl.innerHTML = `<div class="v2-empty"><strong>没有匹配的岗位</strong>换一个关键词或来源条件，或清除筛选。</div>
+        listEl.innerHTML = `<div class="v2-empty"><strong>没有匹配的岗位</strong><span>换个关键词，或在上方使用「开始检索」。</span></div>
           <div style="padding:12px 18px"><button class="v2-textbtn" type="button" data-reset-job-filters>清除筛选</button></div>`;
         return;
       }
-      listEl.innerHTML = list.map(job => `
+      const per = Math.max(1, state.pageSize || 8);
+      const pages = Math.max(1, Math.ceil(list.length / per));
+      const page = state.page;
+      const items = list.slice((page - 1) * per, page * per);
+      const pager = pages > 1 ? `
+        <div class="v2-jobs-pager" role="navigation" aria-label="岗位列表翻页">
+          <button class="v2-textbtn" type="button" data-job-page="prev"${page <= 1 ? ' disabled' : ''}>← 上一页</button>
+          <span class="v2-jobs-pager-info" aria-live="polite">第 ${page} / ${pages} 页 · 共 ${list.length} 个</span>
+          <button class="v2-textbtn" type="button" data-job-page="next"${page >= pages ? ' disabled' : ''}>下一页 →</button>
+        </div>` : '';
+      listEl.innerHTML = items.map(job => `
         <div class="v2-job-row${job.id === state.selected ? ' is-selected' : ''}">
           <button class="v2-job-main" type="button" data-select-job="${esc(job.id)}">
             <span class="title">${esc(job.title)}</span>
@@ -1528,14 +1596,14 @@
             <span class="meta"><span>${esc(job.city)}</span><span class="v2-status" data-kind="${job.statusKind}">${esc(job.status)}</span><span>核验 ${esc(job.verified)}</span><span class="meta-score">${job.pendingScore ? (job.tier === 'extended' ? '拓展推荐' : '待评估') : matchReady() ? `${job.score} 分` : '待评估'}</span></span>
           </button>
           ${bookmarkButton(job)}
-        </div>`).join('');
+        </div>`).join('') + pager;
       syncSaved();
     }
 
     function renderJobDetail() {
       const job = JOBS.find(item => item.id === state.selected);
       if (!job) {
-        detailEl.innerHTML = `<div class="v2-job-detail"><div class="v2-empty"><strong>没有匹配的岗位</strong>调整关键词或来源条件后重新浏览，或点击右上角「全网搜岗」。</div></div>`;
+        detailEl.innerHTML = `<div class="v2-job-detail"><div class="v2-empty"><strong>没有匹配的岗位</strong><span>调整筛选条件后重新浏览。</span></div></div>`;
         return;
       }
       const existingApps = state.applications || [];
@@ -1559,13 +1627,13 @@
               <span class="match-evidence">${esc(row.text)}</span>
             </div>`).join('')}
         </div>
-        <p class="match-note">基于你的简历与事实库计算；更新资料后可重新匹配。</p>` : !state.hasCandidate ? `
+        <p class="match-note">基于你的简历计算；更新资料后可重新匹配。</p>` : !state.hasCandidate ? `
         <div class="v2-match-empty">
-          <p>还没有可匹配的经历。到经历库导入简历或补全经历后，点击右上角「重新匹配」，这里会给出基于你真实经历的匹配分与依据。</p>
+          <p>暂无匹配分析</p>
           <a class="v2-tile-link" href="experience.html">去经历库导入 <span class="arrow" aria-hidden="true">↗</span></a>
         </div>` : `
         <div class="v2-match-empty">
-          <p>还没有按你的简历生成匹配分。重新匹配后，这里会给出这个岗位与你的匹配依据。</p>
+          <p>暂无匹配分析</p>
           <button class="v2-tile-link" type="button" data-action="rematch-jobs">重新匹配 <span class="arrow" aria-hidden="true">↗</span></button>
         </div>`;
 
@@ -1608,11 +1676,29 @@
       syncSaved();
     }
 
-    let searchShown = 20; // F-03：搜索结果分批展示（不改视觉，仅列表截断与加载更多）
+    const SEARCH_BATCH_SIZE = 20;
+    let searchShown = SEARCH_BATCH_SIZE;
+
     function renderSearch() {
       const list = filteredJobs();
+      const selectedIndex = list.findIndex(job => job.id === state.selected);
+      if (state.pageForSelected && selectedIndex >= searchShown) {
+        searchShown = (Math.floor(selectedIndex / SEARCH_BATCH_SIZE) + 1) * SEARCH_BATCH_SIZE;
+      }
       const visible = list.slice(0, searchShown);
-      if (!visible.some(job => job.id === state.selected)) state.selected = visible[0]?.id || null;
+      if (!state.pageSize) {
+        state.selected = visible[selectedIndex]?.id || visible[0]?.id || null;
+        renderJobDetail();
+        state.pageSize = jobPageSize();
+      }
+      const per = state.pageSize;
+      if (state.pageForSelected && selectedIndex >= 0) state.page = Math.floor(selectedIndex / per) + 1;
+      state.pageForSelected = false;
+      state.page = Math.min(state.page, Math.max(1, Math.ceil(visible.length / per)));
+      const firstIndex = (state.page - 1) * per;
+      if (selectedIndex < firstIndex || selectedIndex >= Math.min(firstIndex + per, visible.length)) {
+        state.selected = visible[firstIndex]?.id || null;
+      }
       const verifiedCount = list.filter(job => job.sourceState === '已核验').length;
       if (countEl) {
         const currentCount = state.lastBatch ? list.filter(job => job.batch === state.lastBatch).length : 0;
@@ -1628,12 +1714,56 @@
         if (!loadMoreBtn.hidden) loadMoreBtn.textContent = `加载更多（还有 ${list.length - searchShown} 个）`;
       }
       renderJobDetail();
+      syncUrl();
+    }
+
+    function syncUrl() {
+      const params = new URLSearchParams(location.search);
+      ['mode', 'q', 'city', 'direction', 'source', 'job'].forEach(key => params.delete(key));
+      const inSearch = state.mode === 'search';
+      if (inSearch) {
+        params.set('mode', 'search');
+        if (state.query.trim()) params.set('q', state.query.trim());
+        if (state.city !== 'all') params.set('city', state.city);
+        if (state.direction !== 'all') params.set('direction', state.direction);
+        if (state.source !== 'all') params.set('source', state.source);
+        if (state.selected && JOBS.some(j => j.id === state.selected)) params.set('job', state.selected);
+      }
+      const qs = params.toString();
+      const next = location.pathname + (qs ? '?' + qs : '');
+      if (next !== location.pathname + location.search) history.replaceState(null, '', next);
+    }
+
+    function restoreFromUrl() {
+      const params = new URLSearchParams(location.search);
+      const q = (params.get('q') || '').trim();
+      const pick = (select, value) => {
+        const allowed = select ? [...select.options].map(o => o.value) : [];
+        const next = allowed.includes(value) ? value : 'all';
+        if (select) select.value = next;
+        return next;
+      };
+      state.query = q;
+      if (searchInput) searchInput.value = q;
+      state.city = pick(citySelect, params.get('city') || 'all');
+      state.direction = pick(directionSelect, params.get('direction') || 'all');
+      state.source = pick(sourceSelect, params.get('source') || 'all');
+      const targetId = params.get('job') || '';
+      state.selected = targetId && JOBS.some(j => j.id === targetId) ? targetId : null;
+      state.page = 1;
+      state.pageForSelected = Boolean(state.selected);
+      state.mobileDetail = false;
+      const wantsSearch = params.get('mode') === 'search' || Boolean(q) ||
+        state.city !== 'all' || state.direction !== 'all' || state.source !== 'all' || Boolean(state.selected);
+      setMode(wantsSearch ? 'search' : 'discover');
+      if (state.mode === 'search' && targetId && state.selected === targetId) {
+        window.scrollTo({ top: searchEl.getBoundingClientRect().top + window.scrollY - 78, behavior: reduceMotion.matches ? 'auto' : 'smooth' });
+      }
     }
 
     function setMode(mode) {
       if (savedPanel && !savedPanel.hidden) setSavedPanel(false);
       state.mode = mode;
-      if (mode === 'search') searchShown = 20;
       tabs.forEach(tab => tab.setAttribute('aria-selected', String(tab.dataset.mode === mode)));
       discoveryEl.hidden = mode !== 'discover';
       searchEl.hidden = mode !== 'search';
@@ -1644,6 +1774,7 @@
       } else {
         renderSearch();
       }
+      syncUrl();
     }
 
     function openJob(jobId) {
@@ -1655,7 +1786,9 @@
       if (citySelect) citySelect.value = 'all';
       if (directionSelect) directionSelect.value = 'all';
       if (sourceSelect) sourceSelect.value = 'all';
+      resetSearchWindow();
       state.selected = jobId;
+      state.pageForSelected = true;
       state.mobileDetail = isMobile();
       setMode('search');
       if (state.mobileDetail) browserEl.classList.add('is-detail-open');
@@ -1671,7 +1804,7 @@
       if (citySelect) citySelect.value = 'all';
       if (directionSelect) directionSelect.value = direction;
       if (sourceSelect) sourceSelect.value = 'all';
-      state.selected = null;
+      resetSearchWindow();
       state.mobileDetail = false;
       setMode('search');
       window.scrollTo({ top: searchEl.getBoundingClientRect().top + window.scrollY - 78, behavior: reduceMotion.matches ? 'auto' : 'smooth' });
@@ -1686,8 +1819,16 @@
       if (citySelect) citySelect.value = 'all';
       if (directionSelect) directionSelect.value = 'all';
       if (sourceSelect) sourceSelect.value = 'all';
-      state.selected = null;
+      resetSearchWindow();
       renderSearch();
+    }
+
+    function resetSearchWindow() {
+      searchShown = SEARCH_BATCH_SIZE;
+      state.selected = null;
+      state.page = 1;
+      state.pageSize = 0;
+      state.pageForSelected = false;
     }
 
     function applyFeed(feed) {
@@ -1697,9 +1838,6 @@
       if (state.mode === 'discover') renderDiscovery();
       else renderSearch();
     }
-
-    let discoverPollTimer = 0;
-    let discoverPollFailures = 0;
 
     /* F-02 异步搜岗：真实阶段文案（不展示虚假进度条） */
     const DISCOVER_PHASE_TEXT = {
@@ -1726,11 +1864,11 @@
     };
 
     async function pollDiscoverTask(taskId) {
+      state.busy = true;
+      if (discoverRunBtn) discoverRunBtn.disabled = true;
       api.setDiscoverTask(taskId);
-      clearInterval(discoverPollTimer);
+      let discoverPollFailures = 0;
       const finish = () => {
-        clearInterval(discoverPollTimer);
-        discoverPollTimer = 0;
         api.clearDiscoverTask();
         state.busy = false;
         if (discoverRunBtn) discoverRunBtn.disabled = false;
@@ -1761,6 +1899,7 @@
         if (task.status === 'completed' && task.result) {
           state.hasCandidate = true;
           state.lastBatch = task.result.batchId || null;
+          resetSearchWindow();
           if (task.result.feed) applyFeed(task.result.feed);
           const found = task.result.discoveredCount || 0;
           const scored = task.result.scoredCount ?? found;
@@ -1785,18 +1924,23 @@
         if (discoverStatus) discoverStatus.textContent = DISCOVER_PHASE_TEXT[task.phase] || '正在搜索…';
         return false;
       };
-      if (await tick()) return;
-      discoverPollTimer = setInterval(async () => {
-        if (await tick()) clearInterval(discoverPollTimer);
-      }, 1500);
+      const poll = async () => {
+        if (!(await tick())) setTimeout(poll, 1500);
+      };
+      await poll();
     }
 
     async function runDiscover() {
       if (state.busy) return;
       state.busy = true;
       const keywords = discoverKeywords?.value.trim() || '';
-      const cities = (discoverCities?.value || '').split(/[、,\s]+/).map(s => s.trim()).filter(Boolean).slice(0, 5);
-      if (discoverStatus) discoverStatus.textContent = '正在提交搜索…';
+      const citiesRaw = (discoverCities?.value || '').trim();
+      const cities = citiesRaw.split(/[、,\s]+/).map(s => s.trim()).filter(Boolean).slice(0, 5);
+      saveDiscoverMemory(keywords, citiesRaw);
+      if (discoverStatus) {
+        discoverStatus.textContent = '正在提交搜索…';
+        discoverStatus.removeAttribute('title');
+      }
       if (discoverRunBtn) discoverRunBtn.disabled = true;
       const payload = { keywords, cities, replaceSeed: false, maxJobs: 10 };
       const typeTokens = ['实习', '全职', '校招', '日常实习'].filter(term => keywords.includes(term));
@@ -1812,6 +1956,8 @@
           try {
             const res = await api.discoverJobs(payload);
             state.hasCandidate = true;
+            state.lastBatch = res.batchId || null;
+            resetSearchWindow();
             if (res.feed) applyFeed(res.feed);
             const found = res.discoveredCount || 0;
             const engines = (res.enginesUsed || []).join(' / ') || '公开检索';
@@ -1892,7 +2038,7 @@
           state.applications = data.applications || [];
         } catch {}
         renderJobDetail();
-        showToast('已写入「申请记录」（服务端），可前往申请记录页追踪进度。');
+        showToast('已记录到「申请记录」，可前往追踪进度。');
       } catch (err) {
         showToast(err.message || '记录申请失败，请重试。');
       } finally {
@@ -1901,25 +2047,17 @@
     }
 
     document.addEventListener('click', event => {
-      if (event.target.closest('[data-action="toggle-discover-panel"]')) {
-        if (discoverPanel) discoverPanel.hidden = !discoverPanel.hidden;
-        if (discoverPanel && !discoverPanel.hidden) {
-          if (savedPanel && !savedPanel.hidden) setSavedPanel(false);
-          discoverKeywords?.focus();
-        }
-        return;
-      }
       if (event.target.closest('[data-action="toggle-saved-panel"]')) {
-        if (savedPanel) {
-          const open = savedPanel.hidden;
-          if (open && discoverPanel) discoverPanel.hidden = true;
-          setSavedPanel(open);
-        }
+        if (savedPanel) setSavedPanel(savedPanel.hidden);
         return;
       }
       if (event.target.closest('[data-action="load-more-jobs"]')) {
-        searchShown += 20;
-        if (state.mode === 'search') renderSearch();
+        const nextJob = filteredJobs()[searchShown];
+        if (!nextJob) return;
+        searchShown += SEARCH_BATCH_SIZE;
+        state.selected = nextJob.id;
+        state.pageForSelected = true;
+        renderSearch();
         return;
       }
       if (event.target.closest('[data-action="run-discover"]')) {
@@ -1928,6 +2066,14 @@
       }
       if (event.target.closest('[data-action="rematch-jobs"]')) {
         runRematch();
+        return;
+      }
+      const recentBtn = event.target.closest('[data-recent-keyword]');
+      if (recentBtn) {
+        if (discoverKeywords) {
+          discoverKeywords.value = recentBtn.dataset.recentKeyword || '';
+          discoverKeywords.focus();
+        }
         return;
       }
       const modeButton = event.target.closest('[data-mode]');
@@ -1946,11 +2092,18 @@
         openJob(openButton.dataset.openJob);
         return;
       }
+      const pageButton = event.target.closest('[data-job-page]');
+      if (pageButton) {
+        if (pageButton.disabled) return;
+        state.page += pageButton.dataset.jobPage === 'next' ? 1 : -1;
+        renderSearch();
+        window.scrollTo({ top: browserEl.getBoundingClientRect().top + window.scrollY - 78, behavior: reduceMotion.matches ? 'auto' : 'smooth' });
+        return;
+      }
       const selectButton = event.target.closest('[data-select-job]');
       if (selectButton) {
         state.selected = selectButton.dataset.selectJob;
-        renderJobList(filteredJobs());
-        renderJobDetail();
+        renderSearch();
         if (isMobile()) {
           state.mobileDetail = true;
           browserEl.classList.add('is-detail-open');
@@ -1964,7 +2117,7 @@
         if (saved.has(id)) saved.delete(id); else saved.add(id);
         api.writeSavedJobs(saved);
         syncSaved();
-        showToast(saved.has(id) ? '已收藏岗位（与旧版工作台同步）。' : '已取消收藏。');
+        showToast(saved.has(id) ? '已收藏岗位。' : '已取消收藏。');
         return;
       }
       const tile = event.target.closest('.v2-job-tile');
@@ -1993,16 +2146,36 @@
       }
     });
 
-    searchInput?.addEventListener('input', () => { state.query = searchInput.value; renderSearch(); });
-    citySelect?.addEventListener('change', () => { state.city = citySelect.value; renderSearch(); });
-    directionSelect?.addEventListener('change', () => { state.direction = directionSelect.value; renderSearch(); });
-    sourceSelect?.addEventListener('change', () => { state.source = sourceSelect.value; renderSearch(); });
+    searchInput?.addEventListener('input', () => {
+      state.query = searchInput.value;
+      resetSearchWindow();
+      renderSearch();
+    });
+    citySelect?.addEventListener('change', () => {
+      state.city = citySelect.value;
+      resetSearchWindow();
+      renderSearch();
+    });
+    directionSelect?.addEventListener('change', () => {
+      state.direction = directionSelect.value;
+      resetSearchWindow();
+      renderSearch();
+    });
+    sourceSelect?.addEventListener('change', () => {
+      state.source = sourceSelect.value;
+      resetSearchWindow();
+      renderSearch();
+    });
 
     // 初始化：读取真实岗位目录与申请记录（用于「已记录申请」状态）
     (async () => {
-      leadEl.innerHTML = '<div class="v2-empty"><strong>正在加载岗位目录…</strong></div>';
+      leadEl.innerHTML = `<div class="v2-skel-grid" role="status" aria-label="正在加载岗位">
+        ${Array.from({ length: 4 }).map(() => '<div class="v2-skel-card"><i class="sk-photo"></i><div class="sk-body"><i></i><i></i><i></i><i class="short"></i></div></div>').join('')}
+      </div>`;
+      if (discoverRunBtn) discoverRunBtn.disabled = true;
       try {
         await api.ready;
+        restoreDiscoverMemory();
         for (const id of api.readSavedJobs()) saved.add(id);
         const [feed, appsData, profileData, resumeData] = await Promise.all([
           api.getJobs(),
@@ -2013,19 +2186,16 @@
         state.applications = appsData.applications || [];
         state.hasCandidate = hasCandidateData(profileData, resumeData);
         applyFeed(feed);
-        const params = new URLSearchParams(location.search);
-        const targetId = params.get('job');
-        if (targetId && JOBS.some(j => j.id === targetId)) {
-          openJob(targetId);
-        }
-        // 刷新后恢复未完成的搜岗任务轮询（F-02）
+        restoreFromUrl();
         const pendingTask = api.getDiscoverTask();
-        if (pendingTask && discoverRunBtn) {
-          discoverRunBtn.disabled = true;
-          pollDiscoverTask(pendingTask);
+        if (pendingTask) {
+          if (state.mode !== 'search') setMode('search');
+          await pollDiscoverTask(pendingTask);
         }
       } catch (err) {
-        leadEl.innerHTML = `<div class="v2-empty"><strong>无法连接本地岗位目录</strong>${esc(err.message || '请通过 http://127.0.0.1:18777/app/ 访问。')}</div>`;
+        leadEl.innerHTML = `<div class="v2-empty"><strong>岗位加载失败</strong>${esc(err.message || '请刷新重试。')}</div>`;
+      } finally {
+        if (discoverRunBtn && !state.busy) discoverRunBtn.disabled = false;
       }
     })();
   }
