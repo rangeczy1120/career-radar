@@ -193,8 +193,14 @@ async function summarizeProject(env, owner, prefix, record, project, data) {
     { title: scrubContacts(project.title), previous, notes: scrubContacts(old?.notes || ''), passages, mode: 'project_brief' },
     { maxTokens: 2800, timeout: 42000 });
   if (!briefKeys.some(field => cleanText(result?.[field], 600))) fail('DeepSeek 暂未提取到可用的项目简介，原件已保留。', 502);
-  const manualFields = old?.manualFields || [];
-  const brief = { ...Object.fromEntries(briefKeys.map(field => [field, manualFields.includes(field)
+  // overwriteManual：上传新原件后的自动整理——提示词里已带上「已知概要」，由 AI 结合新资料增量重写全部字段，
+  // 不受历史 manualFields 保护的限制（旧版 V2 表单曾把四个字段一律标成手写，导致自动整理永远写不进去）；
+  // 重写后清空 manualFields（这些字段不再视为手写）。旧版工作台的「重新整理」不传此标记，行为不变。
+  const overrideManual = data.overwriteManual === true;
+  const oldManualFields = old?.manualFields || [];
+  const manualFields = overrideManual ? [] : oldManualFields;
+  const protectedFields = overrideManual ? [] : oldManualFields;
+  const brief = { ...Object.fromEntries(briefKeys.map(field => [field, protectedFields.includes(field)
     ? old[field] : cleanText(result?.[field], 600) || old?.[field] || ''])), notes: old?.notes || '', manualFields,
     sourceIds: [...new Set([...sources.map(source => source.id), ...(old?.sourceIds || [])])].slice(0, 60),
     updatedAt: new Date().toISOString() };

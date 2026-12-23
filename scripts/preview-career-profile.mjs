@@ -198,11 +198,20 @@ function mockDeepSeekResponse(data) {
     };
   }
   if (data.mode === 'project_brief') {
+    const prev = data.previous || {};
+    const passages = Array.isArray(data.passages) ? data.passages : [];
+    // 目录总览段只是文件清单，摘要优先从正文段落（README 等）里找句子
+    const bodyList = passages.filter(part => !/^压缩包共 /.test(String(part.text || '').trim()));
+    const all = (bodyList.length ? bodyList : passages).map(part => String(part.text || '')).join('\n');
+    const lines = all.split(/\r?\n/).map(line => line.trim()).filter(line => line.length >= 6 && !/^[#>*|`\-\s]/.test(line));
+    const sentences = all.split(/(?<=[。！？!?\n])/).map(line => line.trim()).filter(line => line.length >= 8 && !/^[#>*|`\-\s]/.test(line));
+    const pick = re => sentences.find(line => re.test(line)) || lines.find(line => re.test(line)) || '';
+    const tools = [...new Set((all.match(/\b(?:Python|SQL|Excel|WPS|PPT|PowerPoint|Figma|React|Vue|JavaScript|TypeScript|Node(?:\.js)?|Java|Go|SPSS|Tableau|Power BI|Notion|DeepSeek|API|HTML|CSS)\b/g) || []))].slice(0, 8);
     return {
-      overview: data.passages[0].text.split(/\r?\n/).find(Boolean).slice(0, 160),
-      contribution: data.passages.map(part => part.text.match(/我负责[^。\n]+。?/u)?.[0]).find(Boolean) || '',
-      methods: '核对项目交付与资料来源。',
-      outcomes: '形成可回查的项目记录。',
+      overview: lines.find(line => line.length >= 16)?.slice(0, 160) || prev.overview || '',
+      contribution: (pick(/(我负责|负责|主导|参与|设计|搭建|开发|撰写|策划|完成)/) || prev.contribution || '').slice(0, 300),
+      methods: tools.length ? '工具与方法：' + tools.join('、') : (prev.methods || '核对项目交付与资料来源。'),
+      outcomes: (pick(/(获得|荣获|获奖|增长|提升|达到|涨粉|曝光|阅读|转化|交付|落地|复盘)/) || prev.outcomes || '').slice(0, 300),
     };
   }
   if (data.passages) {

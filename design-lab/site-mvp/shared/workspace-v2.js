@@ -995,9 +995,6 @@
      * （概览 → 一句话概括、我的工作 → 职责与贡献、成果与交付 → 成果摘要），更新后重渲染经历详情。 */
     async function autoSummarizeSource(projectId, source) {
       if (!source?.sections?.length) return;
-      const rec = state.records.find(r => r.id === projectId);
-      const brief = rec?.rawExp?.brief || {};
-      if ((brief.sourceIds || []).includes(source.id)) return; // 这份原件已整理过
       showToast('原件已读取，AI 正在把内容整理进项目简介…');
       try {
         const data = await api.postCareerProfile('/project-sources/brief/auto', {
@@ -1005,6 +1002,7 @@
           sourceIds: [source.id],
           revision: state.revision,
           authorized: true,
+          overwriteManual: true,
         }, 60000);
         if (data?.profile) {
           syncFromProfile(data);

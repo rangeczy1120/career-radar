@@ -61,18 +61,18 @@ export async function relevantProjectReferences(bucket, owner, project, query) {
 }
 
 export function projectSummaryExcerpts(sources) {
-  const perSource = Math.min(3800, Math.floor(14000 / sources.length));
+  const perSource = Math.min(8000, Math.floor(14000 / sources.length));
   const passages = [];
   for (const source of sources) {
     const sections = source.sections;
     let candidates;
-    if (sections.length <= 4) {
+    if (sections.length <= 6) {
       candidates = sections;
     } else {
-      // 首段（目录总览/开头）、中段、末段 + 优先补上 README 一类说明性段落（如压缩包提取出的 README）
-      const picked = new Set([0, Math.floor(sections.length / 2), sections.length - 1]);
+      // 均匀取首段、次段、1/3、2/3、末段，再优先补 README / 目录总览这类说明性段落（最多 6 段）
+      const picked = new Set([0, 1, Math.floor(sections.length / 3), Math.floor(sections.length * 2 / 3), sections.length - 1]);
       for (const [index, section] of sections.entries()) {
-        if (picked.size >= 4) break;
+        if (picked.size >= 6) break;
         if (/readme|目录总览/i.test(section.label || '')) picked.add(index);
       }
       candidates = [...picked].sort((a, b) => a - b).map(index => sections[index]);
