@@ -58,7 +58,7 @@ echo        构建完成。
 
 rem ---------- 4. 启动本地预览服务（前端 /app/ 新版界面 + 后端 API 同端口） ----------
 set PORT=18777
-netstat -ano | findstr /r ":%PORT% .*LISTENING" >nul
+powershell -NoProfile -Command "if (Get-NetTCPConnection -LocalPort %PORT% -State Listen -ErrorAction SilentlyContinue) { exit 0 } else { exit 1 }" >nul 2>nul
 if not errorlevel 1 (
   echo  [4/4] 端口 %PORT% 已有服务在运行，直接打开页面...
   goto open
