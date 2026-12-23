@@ -223,7 +223,13 @@
   find('search').addEventListener('input', renderExperiences);
   find('filter').addEventListener('change', renderExperiences);
   find('tab').addEventListener('click', () => {
-    if (window.OFFLINE) return;
+    if (window.OFFLINE) {
+      resumeTab('career-profile');
+      find('setup').hidden = true;
+      find('library').hidden = true;
+      find('status').textContent = '离线本地页面仅提供岗位浏览与收藏；经历事实库和项目资料库需要本地预览服务。请在仓库根目录运行 node scripts/preview-career-profile.mjs，然后访问 http://127.0.0.1:18777。';
+      return;
+    }
     resumeTab('career-profile');
     run('正在读取经历事实库…', async () => render(await api()));
   });
