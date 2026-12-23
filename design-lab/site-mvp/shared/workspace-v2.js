@@ -1037,7 +1037,7 @@
         if (res.source) ps.detailCache.set(res.source.id, res.source);
         state.projectSources.set(rec.id, ps);
         await loadProjectSourcesFor(rec.id);
-        if (res.source) state.previewMaterial = 'src:' + res.source.id;
+        // 上传后不自动展开原件预览：点材料右侧的「查看」才展开
         renderDetail();
         showToast(`原件「${file.name}」已上传并关联到项目。`);
         await autoSummarizeSource(rec.id, res.source);
