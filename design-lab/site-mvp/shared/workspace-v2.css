@@ -208,6 +208,7 @@
 .v2-doc mark{background:rgb(183 201 156 / 42%);color:inherit;padding:0 1px}
 .v2-doc-foot{margin-top:10px;padding-top:7px;border-top:1px solid #e7e2d8;font-size:9.5px;color:#6c766e}
 .v2-preview-meta{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:11px;color:var(--v2-muted)}
+.v2-preview-actions{display:inline-flex;align-items:center;gap:14px;flex:none}
 
 /* forms */
 .v2-detail-edit .v2-detail-head{margin-bottom:16px}

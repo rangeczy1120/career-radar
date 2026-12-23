@@ -475,7 +475,7 @@
             ${icon('file-text')}
             <span class="v2-material-main"><span class="v2-material-name">${esc(material.name)}</span><span class="v2-material-meta">${esc(material.meta)}</span></span>
             <span class="v2-status" data-kind="${material.kind}">${esc(material.status)}</span>
-            ${(material.preview || material.isProjectSource) ? `<button class="v2-textbtn" type="button" data-material="${esc(material.id)}">查看</button>` : ''}
+            ${(material.preview || material.isProjectSource) ? `<button class="v2-textbtn" type="button" data-material="${esc(material.id)}" aria-expanded="${String(material.id === state.previewMaterial)}">${material.id === state.previewMaterial ? '收起' : '查看'}</button>` : ''}
             ${material.downloadUrl ? `<a class="v2-textbtn" href="${esc(material.downloadUrl)}" download>下载</a>` : ''}
           </div>`).join('')}</div>` : `<p class="v2-note">${record.isProject ? '尚未上传项目原件。点击右上角「上传项目原件」即可上传项目文档或 ZIP 压缩包（≤500 MiB）。' : '当前经历暂无关联文档摘录。'}</p>`;
 
@@ -490,7 +490,10 @@
           </div>` : `<div class="v2-doc"><p>正在读取原件内容…</p></div>`}
           <div class="v2-preview-meta">
             <span>${esc(previewMaterial.name)} · ${esc(previewMaterial.meta)}</span>
-            ${previewMaterial.downloadUrl ? `<a class="v2-textbtn" href="${esc(previewMaterial.downloadUrl)}" download>下载原件</a>` : previewMaterial.preview?.url ? `<a class="v2-textbtn" href="${esc(previewMaterial.preview.url)}" target="_blank" rel="noopener noreferrer">打开链接</a>` : ''}
+            <span class="v2-preview-actions">
+              ${previewMaterial.downloadUrl ? `<a class="v2-textbtn" href="${esc(previewMaterial.downloadUrl)}" download>下载原件</a>` : previewMaterial.preview?.url ? `<a class="v2-textbtn" href="${esc(previewMaterial.preview.url)}" target="_blank" rel="noopener noreferrer">打开链接</a>` : ''}
+              <button class="v2-textbtn" type="button" data-material-close>收起</button>
+            </span>
           </div>
         </div>` : '';
 
@@ -1137,9 +1140,20 @@
         saveForm();
         return;
       }
+      if (event.target.closest('[data-material-close]')) {
+        state.previewMaterial = null;
+        renderDetail();
+        return;
+      }
       const material = event.target.closest('[data-material]');
       if (material) {
         const matId = material.dataset.material;
+        if (state.previewMaterial === matId) {
+          // 已展开时再点一次（按钮此时为「收起」）：折叠预览
+          state.previewMaterial = null;
+          renderDetail();
+          return;
+        }
         state.previewMaterial = matId;
         if (matId.startsWith('src:') && state.selected) {
           loadSourceDetail(state.selected, matId.slice(4));
