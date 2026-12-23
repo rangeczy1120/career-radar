@@ -477,7 +477,7 @@
             <span class="v2-status" data-kind="${material.kind}">${esc(material.status)}</span>
             ${(material.preview || material.isProjectSource) ? `<button class="v2-textbtn" type="button" data-material="${esc(material.id)}">查看</button>` : ''}
             ${material.downloadUrl ? `<a class="v2-textbtn" href="${esc(material.downloadUrl)}" download>下载</a>` : ''}
-          </div>`).join('')}</div>` : `<p class="v2-note">${record.isProject ? '尚未上传项目原件。点击右上角「上传材料」即可把文档挂载到此项目。' : '当前经历暂无关联文档摘录。'}</p>`;
+          </div>`).join('')}</div>` : `<p class="v2-note">${record.isProject ? '尚未上传项目原件。点击右上角「上传项目原件」即可上传项目文档或 ZIP 压缩包（≤500 MiB）。' : '当前经历暂无关联文档摘录。'}</p>`;
 
       const previewMaterial = record.materials.find(material => material.id === state.previewMaterial);
       const preview = previewMaterial ? `

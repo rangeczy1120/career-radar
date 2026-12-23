@@ -49,11 +49,11 @@
       <h1 class="v2-page-title">经历库</h1>
     </div>
     <div class="v2-page-actions v2-jobs-actions">
-      <input type="file" accept=".pdf,.docx,.pptx,.md,.txt,.json" data-material-file hidden>
+      <input type="file" accept=".zip,.pdf,.docx,.pptx,.md,.txt,.json" data-material-file hidden>
       <input type="file" accept=".pdf,.docx" data-resume-import hidden>
       <button class="v2-act v2-act--primary" type="button" data-action="import-resume" title="上传整份 PDF/DOCX 简历，自动读取姓名、教育、实习与项目经历">从简历导入 <span class="arrow" aria-hidden="true">↗</span></button>
       <button class="v2-act" type="button" data-action="new" title="手动录入一段项目、实习或校园经历">新建经历</button>
-      <button class="v2-act" type="button" data-action="upload-material" title="把一个项目文档挂载到选中的项目经历，作为事实证据">上传项目原件</button>
+      <button class="v2-act" type="button" data-action="upload-material" title="把项目文档或 ZIP 压缩包（≤500 MiB）挂载到选中的项目经历，读取文字并自动整理进项目简介">上传项目原件</button>
     </div>
   </header>
 
@@ -123,7 +123,7 @@
 
 <script src="shared/pdf-readers.js?v=20261224a"></script>
 <script src="shared/api-client.js?v=20261224a"></script>
-<script src="shared/workspace-v2.js?v=20261224c"></script>
+<script src="shared/workspace-v2.js?v=20261224d"></script>
 <script src="shared/auth-nav.js?v=20261215c"></script>
 <script src="shared/fluid.js?v=20261213u"></script>
 </body>
