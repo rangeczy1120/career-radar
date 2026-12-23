@@ -4,17 +4,18 @@ import { resumeHeaders } from './resume.mjs';
 import { githubSource, readPublicGithub } from './github-project-source.mjs';
 import { digestPattern, projectPrefix, projectSummaryExcerpts, readProjectSource } from './project-context.mjs';
 
-const maxFileBytes = 8 * 1024 * 1024;
-// 分片上传（F-01）：线上托管层对 multipart 请求体有约 6 MB 的缓冲上限（二进制实测约 4.4 MiB），
-// 大于该体积的整包上传会被网关 413 或中途断开。前端把大文件切成 ≤3 MiB 的分片逐片上传，
-// 全部到齐后调用 upload-complete 组装。每片上限放宽到 4 MiB，为 multipart 头尾与未来调整留余量。
+// 单份原件上限 500 MiB（整包/压缩包均可）：前端 >3 MiB 时自动切成 ≤3 MiB 分片逐片上传，
+// 由 upload-complete 组装（每片远小于托管网关 4.4 MiB 的 multipart 缓冲上限）。
+const maxFileBytes = 500 * 1024 * 1024;
+const maxFileLabel = '500 MiB';
 const maxChunkBytes = 4 * 1024 * 1024;
-const maxUploadParts = 8;
+// 500 MiB / 3 MiB ≈ 167 片，留余量取 200
+const maxUploadParts = 200;
 const maxSections = 300;
 const maxSectionText = 8000;
 const encoder = new TextEncoder();
 const idPattern = /^[a-z0-9-]{1,80}$/;
-const fileTypes = new Set(['docx', 'pptx', 'pdf', 'md', 'txt', 'json']);
+const fileTypes = new Set(['docx', 'pptx', 'pdf', 'md', 'txt', 'json', 'zip']);
 const factKinds = new Set(['background', 'affiliation', 'period', 'responsibility', 'method', 'contribution', 'outcome', 'skill', 'credential']);
 const scopes = new Set(['individual', 'team', 'organization', 'unknown']);
 const json = value => Response.json(value, { headers: resumeHeaders });
@@ -64,8 +65,8 @@ async function saveSource(bucket, prefix, data, bytes) {
 }
 
 async function saveUploadedFile(bucket, prefix, { name, format, sections }, bytes) {
-  if (!bytes || !bytes.byteLength || bytes.byteLength > maxFileBytes) fail('请选择不超过 8 MiB 的单份资料。', 413);
-  if (!fileTypes.has(format)) fail('支持 DOCX、PPTX、PDF、Markdown、TXT 和 JSON。');
+  if (!bytes || !bytes.byteLength || bytes.byteLength > maxFileBytes) fail(`请选择不超过 ${maxFileLabel} 的单份资料。`, 413);
+  if (!fileTypes.has(format)) fail('支持 DOCX、PPTX、PDF、Markdown、TXT、JSON 和 ZIP 压缩包。');
   return saveSource(bucket, prefix, { name: safeName(name), format, sections }, bytes);
 }
 
@@ -73,11 +74,11 @@ async function storeUploaded(bucket, prefix, request) {
   // 部分网关/运行时用 chunked 传输转发 multipart（无 content-length），此时不预拒绝，
   // 由 file.size 与保存前的字节级校验兜底；已知超限时快速失败省去整包读取。
   const size = Number(request.headers.get('content-length'));
-  if (size && size > maxFileBytes + 2 * 1024 * 1024) fail('请选择不超过 8 MiB 的单份资料。', 413);
+  if (size && size > maxFileBytes + 2 * 1024 * 1024) fail(`请选择不超过 ${maxFileLabel} 的单份资料。`, 413);
   let data;
   try { data = await request.formData(); } catch { fail('无法读取上传资料。'); }
   const file = data.get('file');
-  if (!file || typeof file === 'string' || !file.size || file.size > maxFileBytes) fail('请选择不超过 8 MiB 的单份资料。', 413);
+  if (!file || typeof file === 'string' || !file.size || file.size > maxFileBytes) fail(`请选择不超过 ${maxFileLabel} 的单份资料。`, 413);
   const name = safeName(file.name);
   const format = name.split('.').at(-1).toLowerCase();
   let sections;
@@ -136,20 +137,30 @@ async function completeUploaded(bucket, prefix, uploadId, data) {
   try {
     const name = safeName(String(data?.name || ''));
     const format = name.split('.').at(-1).toLowerCase();
-    const chunks = [];
+    // 两遍读取：第一遍只取每片体积（R2Object.size，缺失时退回读一次数组缓冲区）并校验总量，
+    // 第二遍直接写入已分配的合并缓冲区。大文件（上限 500 MiB）组装时不再同时持有“全部分片 + 合并结果”两份内存。
+    const sizes = [];
     let total = 0;
     for (const part of parts) {
       const object = await bucket.get(partKey(prefix, uploadId, part));
       if (!object) fail('上传不完整，请重新上传。', 409);
-      const bytes = await object.arrayBuffer();
-      total += bytes.byteLength;
-      if (total > maxFileBytes + 2 * 1024 * 1024) break;
-      chunks.push({ part, bytes });
+      const declared = Number(object.size);
+      const size = Number.isFinite(declared) && declared >= 0 ? declared : (await object.arrayBuffer()).byteLength;
+      total += size;
+      if (total > maxFileBytes) fail(`请选择不超过 ${maxFileLabel} 的单份资料。`, 413);
+      sizes.push(size);
     }
-    if (total > maxFileBytes + 2 * 1024 * 1024 || parts.length !== chunks.length) fail('请选择不超过 8 MiB 的单份资料。', 413);
+    if (!total) fail(`请选择不超过 ${maxFileLabel} 的单份资料。`, 413);
     const merged = new Uint8Array(total);
     let offset = 0;
-    for (const { bytes } of chunks) { merged.set(new Uint8Array(bytes), offset); offset += bytes.byteLength; }
+    for (let index = 0; index < parts.length; index++) {
+      const object = await bucket.get(partKey(prefix, uploadId, parts[index]));
+      if (!object) fail('上传不完整，请重新上传。', 409);
+      const bytes = new Uint8Array(await object.arrayBuffer());
+      if (bytes.byteLength !== sizes[index]) fail('上传分片大小发生变化，请重新上传。', 409);
+      merged.set(bytes, offset);
+      offset += bytes.byteLength;
+    }
     return await saveUploadedFile(bucket, prefix, { name, format, sections: data?.sections }, merged);
   } finally {
     // 无论组装成功或失败都清掉分片，避免失败上传残留临时对象。

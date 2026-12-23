@@ -118,8 +118,8 @@ assert(up1.source, '单包上传应返回 source');
 assert.equal(up1.source.name, '冒烟测试文件.txt');
 assert.equal(sha(await downloadBytes(up1.source.id)), sha(small), '单包下载校验值一致');
 
-// 2. 各档大小：1MiB（单包）与 5MiB/7.5MiB/8MiB（分片），校验值逐档一致
-for (const [label, size] of [['1MiB', 1024 * 1024], ['5MiB', 5 * 1024 * 1024], ['7.5MiB', Math.floor(7.5 * 1024 * 1024)], ['8MiB', 8 * 1024 * 1024]]) {
+// 2. 各档大小：1MiB（单包）与 5MiB/7.5MiB/8MiB/12MiB（分片），校验值逐档一致
+for (const [label, size] of [['1MiB', 1024 * 1024], ['5MiB', 5 * 1024 * 1024], ['7.5MiB', Math.floor(7.5 * 1024 * 1024)], ['8MiB', 8 * 1024 * 1024], ['12MiB', 12 * 1024 * 1024]]) {
   const data = bytes(size);
   const up = size <= 3 * 1024 * 1024
     ? await json(await singleUpload(data, `档位-${label}-文件.txt`))
@@ -128,10 +128,12 @@ for (const [label, size] of [['1MiB', 1024 * 1024], ['5MiB', 5 * 1024 * 1024], [
   assert.equal(sha(await downloadBytes(up.source.id)), sha(data), `${label} 下载校验值一致`);
 }
 
-// 3. 超过 8 MiB：分片组装后端拒绝并给出明确提示
-const tooBig = await jsonError(await chunkUpload(bytes(9 * 1024 * 1024), '超限文件.txt', { parts: 3 }));
-assert.equal(tooBig.status, 413);
-assert((tooBig.body?.error || '').includes('8 MiB'));
+// 3. 分片数上限（200 片）：分片清单超限 → 400 明确提示
+const tooMany = await jsonError(await profile(`/project-sources/upload-complete?project=${projectId}&upload=${crypto.randomUUID()}`, {
+  data: { name: '超限文件.txt', parts: Array.from({ length: 201 }, (value, index) => index), sections: [{ label: '第 1 段', text: '分片上传冒烟测试（虚构内容）' }] },
+}));
+assert.equal(tooMany.status, 400);
+assert((tooMany.body?.error || '').includes('分片'));
 
 // 4. 缺失分片 → 409 明确错误；失败后分片被清理
 const missing = await chunkUpload(bytes(5 * 1024 * 1024), '缺片文件.txt', { omitPart: 1 });
@@ -165,10 +167,15 @@ assert((badSingle.body?.error || '').includes('DOCX'));
 const badChunk = await jsonError(await chunkUpload(bytes(3.5 * 1024 * 1024), '分片文件.xyz'));
 assert.equal(badChunk.status, 400);
 
+// 7b. ZIP 压缩包格式允许上传（前端读取文字后作为项目原件挂载）
+const zipUp = await json(await singleUpload(bytes(2048), '项目资料.zip', [{ label: '压缩包 · 目录总览', text: '压缩包目录：README.md' }]));
+assert.equal(zipUp.source?.format, 'zip');
+assert.equal(zipUp.source?.name, '项目资料.zip');
+
 // 8. 非法 uploadId / 非法分片序号 / 单片超限
 const badId = await profile(`/project-sources/upload-chunk?project=${projectId}&upload=BAD_ID!&part=0`, { form: (() => { const f = new FormData(); f.append('file', new Blob([bytes(10)])); return f; })() });
 assert.equal(badId.status, 400);
-const badPart = await profile(`/project-sources/upload-chunk?project=${projectId}&upload=${crypto.randomUUID()}&part=99`, { form: (() => { const f = new FormData(); f.append('file', new Blob([bytes(10)])); return f; })() });
+const badPart = await profile(`/project-sources/upload-chunk?project=${projectId}&upload=${crypto.randomUUID()}&part=250`, { form: (() => { const f = new FormData(); f.append('file', new Blob([bytes(10)])); return f; })() });
 assert.equal(badPart.status, 400);
 const bigChunk = await profile(`/project-sources/upload-chunk?project=${projectId}&upload=${crypto.randomUUID()}&part=0`, { form: (() => { const f = new FormData(); f.append('file', new Blob([bytes(4 * 1024 * 1024 + 1)])); return f; })() });
 assert.equal(bigChunk.status, 413);
@@ -199,4 +206,4 @@ const listing2 = await json(await send(`${root}/project-sources?project=${projec
 assert(listing2.sources.some(source => source.name === '冒烟测试文件.txt'));
 assert(listing2.sources.some(source => source.name === '档位-5MiB-文件.txt'));
 
-console.log('smoke-project-sources: 11 组用例全部通过');
+console.log('smoke-project-sources: 12 组用例全部通过');

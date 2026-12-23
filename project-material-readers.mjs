@@ -3,7 +3,8 @@ import { parseResumeText } from './resume-pdf-sync.mjs';
 export { readPublicGithub } from './github-project-source.mjs';
 
 const maxPart = 7500;
-const maxFile = 8 * 1024 * 1024;
+const maxFile = 500 * 1024 * 1024;
+const maxFileLabel = '500 MiB';
 const maxDecoded = 24 * 1024 * 1024;
 const xmlParts = /^(word\/document\.xml|ppt\/(presentation\.xml|_rels\/presentation\.xml\.rels|slides\/slide\d+\.xml))$/;
 
@@ -161,16 +162,157 @@ function jsonGroups(text) {
   return parts;
 }
 
+/* ---------- ZIP 压缩包：从整个项目包里提取有用的可读文字 ----------
+ * 只解压挑选出的文字/文档条目（README → 文档 → 配置 → txt → 内嵌 Office/PDF → 源码），
+ * 跳过依赖、构建产物、隐藏目录与图片/二进制；总字数与段数控制在服务端上限内。 */
+const zipSkipDir = /(^|\/)(?:node_modules|__MACOSX|\.git|\.svn|\.hg|__pycache__|\.venv|venv|env|virtualenv|\.idea|\.vscode|\.pytest_cache|\.mypy_cache|\.ruff_cache|\.tox|dist|build|target|out|coverage|\.next|\.nuxt|\.cache|\.gradle|\.mvn)(\/|$)/i;
+const zipSkipFile = /(^|\/)(?:\.DS_Store|Thumbs\.db|desktop\.ini|package-lock\.json|yarn\.lock|pnpm-lock\.yaml|poetry\.lock|Cargo\.lock)$/i;
+const zipDocExt = new Set(['docx', 'pptx', 'pdf']);
+const zipTextExt = new Set(['md', 'markdown', 'rst', 'txt', 'json', 'csv', 'tsv', 'ipynb', 'yml', 'yaml', 'toml', 'ini', 'cfg', 'conf', 'xml', 'html', 'htm', 'css', 'scss', 'less', 'js', 'mjs', 'cjs', 'jsx', 'ts', 'tsx', 'vue', 'svelte', 'py', 'java', 'kt', 'kts', 'scala', 'c', 'h', 'cc', 'cpp', 'cxx', 'hpp', 'cs', 'go', 'rs', 'rb', 'php', 'swift', 'sql', 'sh', 'bash', 'zsh', 'bat', 'ps1', 'lua', 'r', 'dart', 'm', 'gradle']);
+const zipNoExt = new Set(['readme', 'makefile', 'dockerfile', 'procfile', 'gemfile', 'rakefile', 'cmakelists']);
+const zipManifest = /^(?:package\.json|pyproject\.toml|requirements\.txt|setup\.py|setup\.cfg|pom\.xml|build\.gradle(?:\.kts)?|settings\.gradle(?:\.kts)?|cargo\.toml|go\.mod|cmakelists\.txt|makefile|dockerfile|docker-compose\.ya?ml|tsconfig\.json|vite\.config\.[cm]?[jt]s|next\.config\.[cm]?[jt]s|webpack\.config\.[cm]?[jt]s|composer\.json|pubspec\.yaml|\.env\.example)$/i;
+const zipMaxDecoded = 150 * 1024 * 1024; // 选中条目解压后的总量上限（防压缩炸弹）
+const zipMaxTextFile = 4 * 1024 * 1024;   // 单个文本条目上限
+const zipMaxDocFile = 32 * 1024 * 1024;   // 单个内嵌 Office/PDF 条目上限
+const zipMaxDocs = 8;
+const zipMaxTexts = 160;
+const zipSectionLimit = 280;
+const zipCharLimit = 280000;
+
+function zipLabel(path) {
+  const clean = String(path || '').replace(/\s+/g, ' ').trim();
+  return '压缩包 · ' + (clean.length > 200 ? '…' + clean.slice(-199) : clean);
+}
+
+async function zipArchive(buffer) {
+  const bytes = new Uint8Array(buffer);
+  const entries = [];
+  let totalFiles = 0;
+  let skipped = 0;
+  try {
+    unzipSync(bytes, { filter(file) {
+      if (file.name.endsWith('/')) return false;
+      totalFiles++;
+      const segments = file.name.split('/');
+      const base = segments.at(-1) || '';
+      const hiddenDir = segments.slice(0, -1).some(seg => seg.startsWith('.'));
+      if (!base || hiddenDir || zipSkipDir.test(file.name) || zipSkipFile.test(file.name)) { skipped++; return false; }
+      const dot = base.lastIndexOf('.');
+      const ext = dot > 0 ? base.slice(dot + 1).toLowerCase() : '';
+      entries.push({ name: file.name, base, lower: base.toLowerCase(), ext, size: file.originalSize || 0, depth: segments.length - 1 });
+      return false;
+    } });
+  } catch {
+    throw new Error('无法读取压缩包，请确认是标准 ZIP 格式（可重新压缩后再上传）。');
+  }
+  const rankOf = e => {
+    if (/^readme(?:\.[a-z0-9]+)?$/i.test(e.lower)) return 0;
+    if (e.ext === 'md' || e.ext === 'markdown' || e.ext === 'rst') return 1;
+    if (zipManifest.test(e.lower)) return 2;
+    if (e.ext === 'txt') return /(^|\/)(docs?|documents?|文档)\//i.test(e.name) ? 1.5 : 3;
+    if (zipDocExt.has(e.ext)) return 4;
+    if (zipTextExt.has(e.ext) || (e.ext === '' && zipNoExt.has(e.lower))) return 5;
+    return -1;
+  };
+  const candidates = entries
+    .map(e => ({ ...e, rank: rankOf(e) }))
+    .filter(e => e.rank >= 0 && (zipDocExt.has(e.ext) ? e.size <= zipMaxDocFile : e.size <= zipMaxTextFile))
+    .sort((a, b) => a.rank - b.rank || a.depth - b.depth || a.name.length - b.name.length || (a.name < b.name ? -1 : 1));
+  const textPicks = candidates.filter(e => !zipDocExt.has(e.ext)).slice(0, zipMaxTexts);
+  const docPicks = candidates.filter(e => zipDocExt.has(e.ext)).slice(0, zipMaxDocs);
+  const picked = new Map([...textPicks, ...docPicks].map(e => [e.name, e]));
+
+  let files = {};
+  if (picked.size) {
+    let decodedTotal = 0;
+    try {
+      files = unzipSync(bytes, { filter(file) {
+        if (!picked.has(file.name)) return false;
+        const size = file.originalSize || 0;
+        if (decodedTotal + size > zipMaxDecoded) return false;
+        decodedTotal += size;
+        return true;
+      } });
+    } catch { files = {}; }
+  }
+
+  const parts = [];
+  let chars = 0;
+  const push = (label, text) => {
+    const value = String(text || '').trim();
+    if (!value || parts.length >= zipSectionLimit || chars >= zipCharLimit) return;
+    const room = zipCharLimit - chars;
+    const holder = [];
+    append(holder, label.slice(0, 240), value.length > room ? value.slice(0, room) : value);
+    for (const part of holder) {
+      if (parts.length >= zipSectionLimit || chars >= zipCharLimit) break;
+      const left = zipCharLimit - chars;
+      const piece = part.text.length > left ? { ...part, text: part.text.slice(0, left) } : part;
+      parts.push(piece);
+      chars += piece.text.length;
+    }
+  };
+
+  // 1) 目录总览：文件数 + 主要文件清单，供预览与 AI 整理先看懂项目结构
+  const readable = textPicks.length + docPicks.length;
+  const listed = [...textPicks, ...docPicks].slice(0, 100);
+  const overview = [
+    `压缩包共 ${totalFiles} 个文件（已跳过依赖、构建产物、隐藏目录等 ${skipped} 个）；可读取文字或文档 ${candidates.length} 个${candidates.length > readable ? `，本次读取前 ${readable} 个` : ''}。`,
+    ...(listed.length ? ['主要文件：', ...listed.map(e => `- ${e.name}${e.size ? `（${Math.max(1, Math.round(e.size / 1024))} KB）` : ''}`)] : []),
+    ...(listed.length < candidates.length ? [`… 其余 ${candidates.length - listed.length} 个文件未列出。`] : []),
+  ].join('\n');
+  push('压缩包 · 目录总览', overview);
+
+  // 2) 按优先级读取：README → 文档 → 配置 → txt → 内嵌 Office/PDF → 源码
+  const perFileCap = { 0: 20000, 1: 20000, 1.5: 12000, 2: 6000, 3: 12000, 4: 20000, 5: 6000 };
+  for (const e of candidates) {
+    if (parts.length >= zipSectionLimit || chars >= zipCharLimit) break;
+    if (!picked.has(e.name)) continue;
+    const data = files[e.name];
+    if (!data || !data.length) continue;
+    if (zipDocExt.has(e.ext)) {
+      let sub = null;
+      try {
+        if (e.ext === 'docx') sub = word(unpack(data));
+        else if (e.ext === 'pptx') sub = slides(unpack(data));
+        else if (e.ext === 'pdf') sub = await pdf(data);
+      } catch { sub = null; }
+      if (!sub || !sub.length) continue;
+      let used = 0;
+      for (const part of sub) {
+        if (parts.length >= zipSectionLimit || chars >= zipCharLimit || used >= 20000) break;
+        const left = 20000 - used;
+        const text = part.text.length > left ? part.text.slice(0, left) : part.text;
+        used += text.length;
+        push(zipLabel(e.name) + ' · ' + part.label, text);
+      }
+      continue;
+    }
+    let text;
+    try { text = new TextDecoder('utf-8').decode(data); } catch { continue; }
+    if (!text.trim() || text.includes('\u0000')) continue;
+    const bad = (text.match(/\uFFFD/g) || []).length;
+    if (bad > text.length * 0.05 + 8) continue;
+    const cap = perFileCap[e.rank] || 6000;
+    push(zipLabel(e.name), text.length > cap ? text.slice(0, cap) + '\n…（已截取前 ' + cap + ' 字，其余内容未读取）' : text);
+  }
+  return parts;
+}
+
 export async function readMaterials(file) {
-  if (!file.size || file.size > maxFile) throw new Error('单个文件须大于 0 B 且不超过 8 MiB。');
+  if (!file.size || file.size > maxFile) throw new Error(`单个文件须大于 0 B 且不超过 ${maxFileLabel}。`);
   const format = file.name.split('.').at(-1).toLowerCase();
   let parts;
   if (format === 'docx') parts = word(unpack(await file.arrayBuffer()));
   else if (format === 'pptx') parts = slides(unpack(await file.arrayBuffer()));
-  else if (format === 'pdf') parts = await pdf(await file.arrayBuffer());
+  else if (format === 'pdf') {
+    if (file.size > 60 * 1024 * 1024) throw new Error('PDF 超过 60 MiB，暂不解析页内文字，将仅保留原件。');
+    parts = await pdf(await file.arrayBuffer());
+  }
+  else if (format === 'zip') parts = await zipArchive(await file.arrayBuffer());
   else if (format === 'json') parts = jsonGroups(await file.text());
   else if (format === 'md' || format === 'txt') parts = textGroups(await file.text(), format === 'md');
-  else throw new Error('支持 DOCX、PPTX、PDF、Markdown、TXT 和 JSON。旧版 Word 或 PowerPoint 可以另存为 DOCX 或 PPTX。');
+  else throw new Error('支持 DOCX、PPTX、PDF、Markdown、TXT、JSON 和 ZIP 压缩包。旧版 Word 或 PowerPoint 可以另存为 DOCX 或 PPTX。');
   if (parts.length > 300 || parts.reduce((total, part) => total + part.text.length, 0) > 320000) {
     throw new Error('文字内容过长，请将文件拆分成较小的文件。');
   }

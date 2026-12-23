@@ -29,7 +29,7 @@ export async function createPreviewBucket(directory) {
         if (!item) return null;
         const bytes = directory ? await readFile(blobFile(item)) : item.bytes;
         const asResponse = () => new Response(bytes);
-        return { ...describe(item), body: asResponse().body, json: () => asResponse().json(),
+        return { ...describe(item), size: bytes.byteLength, body: asResponse().body, json: () => asResponse().json(),
           text: () => asResponse().text(), arrayBuffer: () => asResponse().arrayBuffer() };
       });
     },
@@ -38,7 +38,9 @@ export async function createPreviewBucket(directory) {
         const old = objects.get(key);
         if ((onlyIf?.etagMatches && onlyIf.etagMatches !== old?.etag) || (onlyIf?.etagDoesNotMatch && old)) return null;
         const item = { key, etag: crypto.randomUUID(), customMetadata };
-        const bytes = new Uint8Array(await new Response(value).arrayBuffer());
+        const bytes = value instanceof Uint8Array ? value
+          : value instanceof ArrayBuffer ? new Uint8Array(value)
+          : new Uint8Array(await new Response(value).arrayBuffer());
         if (directory) {
           const temporary = metadataFile(key) + '.' + item.etag + '.tmp';
           await writeFile(blobFile(item), bytes);

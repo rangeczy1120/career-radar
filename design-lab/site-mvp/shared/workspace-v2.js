@@ -782,14 +782,23 @@
 
       if (schemaType === 'project' || schemaType === 'competition') {
         const oldBrief = existing?.brief || {};
-        experience.brief = {
+        const briefValues = {
           overview: summary.slice(0, 600),
           contribution: contribLines.join('\n').slice(0, 600),
           methods: methods.slice(0, 600),
           outcomes: outcomeLines.join('\n').slice(0, 600),
+        };
+        // manualFields 只登记用户手写或改过的字段：AI 自动整理时保留这些字段，
+        // 其余字段（空着的或 AI 之前填的）仍可由原件自动整理更新。
+        const manualFields = [...new Set([
+          ...(oldBrief.manualFields || []),
+          ...Object.keys(briefValues).filter(key => briefValues[key] !== (oldBrief[key] || '')),
+        ])];
+        experience.brief = {
+          ...briefValues,
           notes: oldBrief.notes || '',
           sourceIds: oldBrief.sourceIds || [],
-          manualFields: ['overview', 'contribution', 'methods', 'outcomes'],
+          manualFields,
           updatedAt: new Date().toISOString(),
         };
       }
@@ -982,6 +991,35 @@
       await handleResumeImport(file);
     });
 
+    /* 原件上传后的自动 AI 整理：把原件里读到的可读文字交给 DeepSeek 更新项目简介
+     * （概览 → 一句话概括、我的工作 → 职责与贡献、成果与交付 → 成果摘要），更新后重渲染经历详情。 */
+    async function autoSummarizeSource(projectId, source) {
+      if (!source?.sections?.length) return;
+      const rec = state.records.find(r => r.id === projectId);
+      const brief = rec?.rawExp?.brief || {};
+      if ((brief.sourceIds || []).includes(source.id)) return; // 这份原件已整理过
+      showToast('原件已读取，AI 正在把内容整理进项目简介…');
+      try {
+        const data = await api.postCareerProfile('/project-sources/brief/auto', {
+          project: projectId,
+          sourceIds: [source.id],
+          revision: state.revision,
+          authorized: true,
+        }, 60000);
+        if (data?.profile) {
+          syncFromProfile(data);
+          renderToolbar();
+          renderList();
+          if (state.selected === projectId && state.mode === 'view') renderDetail();
+          showToast('已把原件内容整理进项目简介（职责与贡献 / 成果摘要已更新）。');
+        }
+      } catch (err) {
+        showToast(err?.data?.code === 'NO_API_KEY'
+          ? '原件已保存；配置 DeepSeek Key 后可自动整理内容。'
+          : '原件已保存；AI 整理未完成：' + (err.message || '请稍后重试。'));
+      }
+    }
+
     fileInput?.addEventListener('change', async () => {
       const file = fileInput.files?.[0];
       fileInput.value = '';
@@ -993,7 +1031,9 @@
       }
       showToast(`正在上传「${file.name}」…`);
       try {
-        const res = await api.uploadProjectSource(rec.id, file);
+        const res = await api.uploadProjectSource(rec.id, file, (done, total) => {
+          if (total > 1) showToast(`正在上传「${file.name}」… ${done}/${total} 片`);
+        });
         const ps = state.projectSources.get(rec.id) || { loaded: true, sources: [], detailCache: new Map() };
         ps.loaded = false;
         if (res.source) ps.detailCache.set(res.source.id, res.source);
@@ -1002,6 +1042,7 @@
         if (res.source) state.previewMaterial = 'src:' + res.source.id;
         renderDetail();
         showToast(`原件「${file.name}」已上传并关联到项目。`);
+        await autoSummarizeSource(rec.id, res.source);
       } catch (err) {
         showToast(err.message || '上传原件失败。');
       }
