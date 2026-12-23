@@ -158,7 +158,12 @@
   }
 
   async function open(jobId, projectId) {
-    if (state.offline || dialog.open || busy) return;
+    if (state.offline) {
+      dialog.showModal();
+      status('离线本地页面仅提供岗位浏览与收藏；简历生成需要本地预览服务。请在仓库根目录运行 node scripts/preview-career-profile.mjs，然后访问 http://127.0.0.1:18777。', true);
+      return;
+    }
+    if (dialog.open || busy) return;
     library = null;
     preferredProject = projectId;
     resetDraft();
@@ -352,7 +357,10 @@
   $('builder-ai').addEventListener('click', generate);
   preview.addEventListener('submit', event => {
     event.preventDefault();
-    if (!generatedItems.length) return;
+    if (!generatedItems.length) {
+      status('还没有可下载的投递草稿，请先点「用 DeepSeek 生成简历」。', true);
+      return;
+    }
     if (draftProfileRevision !== undefined && !$('builder-fact-reviewed').checked) {
       status('请先核对这一份投递草稿。', true);
       $('builder-fact-reviewed').focus();

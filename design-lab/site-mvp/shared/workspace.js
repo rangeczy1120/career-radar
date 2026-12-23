@@ -570,7 +570,7 @@
     }
 
     async function handleGenerateDraft() {
-      if (state.busy) return;
+      if (state.busy) { showToast('正在处理中，请稍候。'); return; }
       const job = currentJob();
       if (!job) { showToast('请先选择一个目标岗位。'); return; }
       const materials = [...state.selectedMaterials];
@@ -605,7 +605,7 @@
     }
 
     async function handleExportDocx() {
-      if (state.busy) return;
+      if (state.busy) { showToast('正在处理中，请稍候。'); return; }
       readInlineEditsFromPaper();
       const hasDraft = Boolean(state.draft && state.items.length);
       const exportItems = hasDraft ? state.items : buildDirectExportItems(state.resume, state.selectedMaterials);
@@ -645,7 +645,7 @@
     }
 
     async function handleSaveVersion() {
-      if (state.busy) return;
+      if (state.busy) { showToast('正在处理中，请稍候。'); return; }
       readInlineEditsFromPaper();
       const job = currentJob();
       const hasDraft = Boolean(state.draft && state.items.length);

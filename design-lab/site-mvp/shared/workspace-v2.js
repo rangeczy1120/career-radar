@@ -838,7 +838,7 @@
     /* 从整份简历（PDF/DOCX）导入：上传原件 → 浏览器解析 → sync-resume 同步为经历与待确认事实 */
     async function handleResumeImport(file) {
       if (!file) return;
-      if (state.busy) return;
+      if (state.busy) { showToast('正在处理中，请稍候。'); return; }
       if (!/\.(pdf|docx)$/i.test(file.name)) {
         showToast('请上传 PDF 或 DOCX 格式的简历文件。');
         return;
@@ -1021,7 +1021,7 @@
         return;
       }
       if (event.target.closest('[data-action="import-resume"]')) {
-        if (state.busy) return;
+        if (state.busy) { showToast('正在处理中，请稍候。'); return; }
         resumeImportInput?.click();
         return;
       }
