@@ -1,6 +1,12 @@
-# 个人求职雷达 V1.1
+# MOOWORK 哞工 · 个人求职雷达
 
-五城岗位工作台，覆盖广州、深圳、上海、北京、武汉。V1.1 是已发布 ChatGPT Sites 第 32 版的脱敏增量归档。当前仓库包含可复用代码、构建配置和合成示例。源码版本映射见 [变更记录](CHANGELOG.md)。
+AI 智能求职平台：覆盖全网岗位探索与实时可投递核验、经历事实库（支持 500 MiB/ZIP 项目原件上传与 AI 自动整理）、AI 简历生成与原生 Word 模板导出、不可变简历版本管理及申请记录追踪。
+
+## 在线体验（免配置 API Key）
+
+- **在线体验地址**：https://career-radar-workbench.netlify.app
+- 线上版本已内置完整 AI 服务与独立数据隔离，打开即可体验（站点访问密码请联系项目维护者获取）。
+- 如需下载到本地运行，双击根目录 `start-preview.bat` 即可启动（详见 [组员本地启动说明](docs/local-startup.md)；本地启用真实 DeepSeek 需自行复制 `.env.example` 为 `.env` 并填入自己的 `DEEPSEEK_API_KEY`）。
 
 ## 已实现
 
