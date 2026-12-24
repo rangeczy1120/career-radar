@@ -475,9 +475,9 @@
             ${icon('file-text')}
             <span class="v2-material-main"><span class="v2-material-name">${esc(material.name)}</span><span class="v2-material-meta">${esc(material.meta)}</span></span>
             <span class="v2-status" data-kind="${material.kind}">${esc(material.status)}</span>
-            ${(material.preview || material.isProjectSource) ? `<button class="v2-textbtn" type="button" data-material="${esc(material.id)}">查看</button>` : ''}
+            ${(material.preview || material.isProjectSource) ? `<button class="v2-textbtn" type="button" data-material="${esc(material.id)}" aria-expanded="${String(material.id === state.previewMaterial)}">${material.id === state.previewMaterial ? '收起' : '查看'}</button>` : ''}
             ${material.downloadUrl ? `<a class="v2-textbtn" href="${esc(material.downloadUrl)}" download>下载</a>` : ''}
-          </div>`).join('')}</div>` : `<p class="v2-note">${record.isProject ? '尚未上传项目原件。点击右上角「上传材料」即可把文档挂载到此项目。' : '当前经历暂无关联文档摘录。'}</p>`;
+          </div>`).join('')}</div>` : `<p class="v2-note">${record.isProject ? '尚未上传项目原件。点击右上角「上传项目原件」即可上传项目文档或 ZIP 压缩包（≤500 MiB）。' : '当前经历暂无关联文档摘录。'}</p>`;
 
       const previewMaterial = record.materials.find(material => material.id === state.previewMaterial);
       const preview = previewMaterial ? `
@@ -490,7 +490,10 @@
           </div>` : `<div class="v2-doc"><p>正在读取原件内容…</p></div>`}
           <div class="v2-preview-meta">
             <span>${esc(previewMaterial.name)} · ${esc(previewMaterial.meta)}</span>
-            ${previewMaterial.downloadUrl ? `<a class="v2-textbtn" href="${esc(previewMaterial.downloadUrl)}" download>下载原件</a>` : previewMaterial.preview?.url ? `<a class="v2-textbtn" href="${esc(previewMaterial.preview.url)}" target="_blank" rel="noopener noreferrer">打开链接</a>` : ''}
+            <span class="v2-preview-actions">
+              ${previewMaterial.downloadUrl ? `<a class="v2-textbtn" href="${esc(previewMaterial.downloadUrl)}" download>下载原件</a>` : previewMaterial.preview?.url ? `<a class="v2-textbtn" href="${esc(previewMaterial.preview.url)}" target="_blank" rel="noopener noreferrer">打开链接</a>` : ''}
+              <button class="v2-textbtn" type="button" data-material-close>收起</button>
+            </span>
           </div>
         </div>` : '';
 
@@ -782,14 +785,23 @@
 
       if (schemaType === 'project' || schemaType === 'competition') {
         const oldBrief = existing?.brief || {};
-        experience.brief = {
+        const briefValues = {
           overview: summary.slice(0, 600),
           contribution: contribLines.join('\n').slice(0, 600),
           methods: methods.slice(0, 600),
           outcomes: outcomeLines.join('\n').slice(0, 600),
+        };
+        // manualFields 只登记用户手写或改过的字段：AI 自动整理时保留这些字段，
+        // 其余字段（空着的或 AI 之前填的）仍可由原件自动整理更新。
+        const manualFields = [...new Set([
+          ...(oldBrief.manualFields || []),
+          ...Object.keys(briefValues).filter(key => briefValues[key] !== (oldBrief[key] || '')),
+        ])];
+        experience.brief = {
+          ...briefValues,
           notes: oldBrief.notes || '',
           sourceIds: oldBrief.sourceIds || [],
-          manualFields: ['overview', 'contribution', 'methods', 'outcomes'],
+          manualFields,
           updatedAt: new Date().toISOString(),
         };
       }
@@ -982,6 +994,33 @@
       await handleResumeImport(file);
     });
 
+    /* 原件上传后的自动 AI 整理：把原件里读到的可读文字交给 DeepSeek 更新项目简介
+     * （概览 → 一句话概括、我的工作 → 职责与贡献、成果与交付 → 成果摘要），更新后重渲染经历详情。 */
+    async function autoSummarizeSource(projectId, source) {
+      if (!source?.sections?.length) return;
+      showToast('原件已读取，AI 正在把内容整理进项目简介…');
+      try {
+        const data = await api.postCareerProfile('/project-sources/brief/auto', {
+          project: projectId,
+          sourceIds: [source.id],
+          revision: state.revision,
+          authorized: true,
+          overwriteManual: true,
+        }, 60000);
+        if (data?.profile) {
+          syncFromProfile(data);
+          renderToolbar();
+          renderList();
+          if (state.selected === projectId && state.mode === 'view') renderDetail();
+          showToast('已把原件内容整理进项目简介（职责与贡献 / 成果摘要已更新）。');
+        }
+      } catch (err) {
+        showToast(err?.data?.code === 'NO_API_KEY'
+          ? '原件已保存；配置 DeepSeek Key 后可自动整理内容。'
+          : '原件已保存；AI 整理未完成：' + (err.message || '请稍后重试。'));
+      }
+    }
+
     fileInput?.addEventListener('change', async () => {
       const file = fileInput.files?.[0];
       fileInput.value = '';
@@ -993,15 +1032,18 @@
       }
       showToast(`正在上传「${file.name}」…`);
       try {
-        const res = await api.uploadProjectSource(rec.id, file);
+        const res = await api.uploadProjectSource(rec.id, file, (done, total) => {
+          if (total > 1) showToast(`正在上传「${file.name}」… ${done}/${total} 片`);
+        });
         const ps = state.projectSources.get(rec.id) || { loaded: true, sources: [], detailCache: new Map() };
         ps.loaded = false;
         if (res.source) ps.detailCache.set(res.source.id, res.source);
         state.projectSources.set(rec.id, ps);
         await loadProjectSourcesFor(rec.id);
-        if (res.source) state.previewMaterial = 'src:' + res.source.id;
+        // 上传后不自动展开原件预览：点材料右侧的「查看」才展开
         renderDetail();
         showToast(`原件「${file.name}」已上传并关联到项目。`);
+        await autoSummarizeSource(rec.id, res.source);
       } catch (err) {
         showToast(err.message || '上传原件失败。');
       }
@@ -1098,9 +1140,20 @@
         saveForm();
         return;
       }
+      if (event.target.closest('[data-material-close]')) {
+        state.previewMaterial = null;
+        renderDetail();
+        return;
+      }
       const material = event.target.closest('[data-material]');
       if (material) {
         const matId = material.dataset.material;
+        if (state.previewMaterial === matId) {
+          // 已展开时再点一次（按钮此时为「收起」）：折叠预览
+          state.previewMaterial = null;
+          renderDetail();
+          return;
+        }
         state.previewMaterial = matId;
         if (matId.startsWith('src:') && state.selected) {
           loadSourceDetail(state.selected, matId.slice(4));

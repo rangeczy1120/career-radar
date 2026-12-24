@@ -33,7 +33,7 @@ var ProjectMaterials = (() => {
   ));
   var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
 
-  // ../../../../Desktop/career-radar/project-material-readers.mjs
+  // project-material-readers.mjs
   var project_material_readers_exports = {};
   __export(project_material_readers_exports, {
     exportProject: () => exportProject,
@@ -42,7 +42,7 @@ var ProjectMaterials = (() => {
     readResumeSnapshot: () => readResumeSnapshot
   });
 
-  // ../../../../Desktop/career-radar/node_modules/fflate/esm/browser.js
+  // node_modules/fflate/esm/browser.js
   var u8 = Uint8Array;
   var u16 = Uint16Array;
   var i32 = Int32Array;
@@ -1019,7 +1019,7 @@ var ProjectMaterials = (() => {
     return files;
   }
 
-  // ../../../../Desktop/career-radar/resume-pdf-sync.mjs
+  // resume-pdf-sync.mjs
   var educationHeading = /^(?:教育(?:背景|经历|与课程|情况)?|学业背景|education(?:albackground)?)[：:]?$/i;
   var projectHeading = /^(?:(?:项目|科研项目|课程项目|技术项目)(?:经历|经验)?|项目(?:与|及|和|[／/])?(?:竞赛|比赛|实习|实践|校园|科研)(?:经历|经验)?|(?:研究|实践|科研)(?:与|及|和|[／/])(?:实习|实践|研究|科研)(?:经历|经验)|(?:研究|实践|实训)(?:经历|经验)|科研经历|projects?(?:&competitions?)?|projectexperiences?|researchprojects?)[：:]?$/i;
   var competitionHeading = /^(?:(?:比赛|竞赛|参赛)(?:经历|经验)?|competitions?|competitionexperience)[：:]?$/i;
@@ -1265,7 +1265,7 @@ var ProjectMaterials = (() => {
     };
   }
 
-  // ../../../../Desktop/career-radar/github-project-source.mjs
+  // github-project-source.mjs
   var origin = "https://api.github.com";
   var encoder = new TextEncoder();
   function error(message, status) {
@@ -1338,9 +1338,10 @@ var ProjectMaterials = (() => {
     return { repository: "https://github.com/" + repo, path: file.path, sha, text };
   }
 
-  // ../../../../Desktop/career-radar/project-material-readers.mjs
+  // project-material-readers.mjs
   var maxPart = 7500;
-  var maxFile = 8 * 1024 * 1024;
+  var maxFile = 500 * 1024 * 1024;
+  var maxFileLabel = "500 MiB";
   var maxDecoded = 24 * 1024 * 1024;
   var xmlParts = /^(word\/document\.xml|ppt\/(presentation\.xml|_rels\/presentation\.xml\.rels|slides\/slide\d+\.xml))$/;
   function append(parts, label, text, page) {
@@ -1488,16 +1489,152 @@ var ProjectMaterials = (() => {
     } else return textGroups(JSON.stringify(parsed, null, 2), false);
     return parts;
   }
+  var zipSkipDir = /(^|\/)(?:node_modules|__MACOSX|\.git|\.svn|\.hg|__pycache__|\.venv|venv|env|virtualenv|\.idea|\.vscode|\.pytest_cache|\.mypy_cache|\.ruff_cache|\.tox|dist|build|target|out|coverage|\.next|\.nuxt|\.cache|\.gradle|\.mvn)(\/|$)/i;
+  var zipSkipFile = /(^|\/)(?:\.DS_Store|Thumbs\.db|desktop\.ini|package-lock\.json|yarn\.lock|pnpm-lock\.yaml|poetry\.lock|Cargo\.lock)$/i;
+  var zipDocExt = /* @__PURE__ */ new Set(["docx", "pptx", "pdf"]);
+  var zipTextExt = /* @__PURE__ */ new Set(["md", "markdown", "rst", "txt", "json", "csv", "tsv", "ipynb", "yml", "yaml", "toml", "ini", "cfg", "conf", "xml", "html", "htm", "css", "scss", "less", "js", "mjs", "cjs", "jsx", "ts", "tsx", "vue", "svelte", "py", "java", "kt", "kts", "scala", "c", "h", "cc", "cpp", "cxx", "hpp", "cs", "go", "rs", "rb", "php", "swift", "sql", "sh", "bash", "zsh", "bat", "ps1", "lua", "r", "dart", "m", "gradle"]);
+  var zipNoExt = /* @__PURE__ */ new Set(["readme", "makefile", "dockerfile", "procfile", "gemfile", "rakefile", "cmakelists"]);
+  var zipManifest = /^(?:package\.json|pyproject\.toml|requirements\.txt|setup\.py|setup\.cfg|pom\.xml|build\.gradle(?:\.kts)?|settings\.gradle(?:\.kts)?|cargo\.toml|go\.mod|cmakelists\.txt|makefile|dockerfile|docker-compose\.ya?ml|tsconfig\.json|vite\.config\.[cm]?[jt]s|next\.config\.[cm]?[jt]s|webpack\.config\.[cm]?[jt]s|composer\.json|pubspec\.yaml|\.env\.example)$/i;
+  var zipMaxDecoded = 150 * 1024 * 1024;
+  var zipMaxTextFile = 4 * 1024 * 1024;
+  var zipMaxDocFile = 32 * 1024 * 1024;
+  var zipMaxDocs = 8;
+  var zipMaxTexts = 160;
+  var zipSectionLimit = 280;
+  var zipCharLimit = 28e4;
+  function zipLabel(path) {
+    const clean = String(path || "").replace(/\s+/g, " ").trim();
+    return "\u538B\u7F29\u5305 \xB7 " + (clean.length > 200 ? "\u2026" + clean.slice(-199) : clean);
+  }
+  async function zipArchive(buffer) {
+    const bytes = new Uint8Array(buffer);
+    const entries = [];
+    let totalFiles = 0;
+    let skipped = 0;
+    try {
+      unzipSync(bytes, { filter(file) {
+        if (file.name.endsWith("/")) return false;
+        totalFiles++;
+        const segments = file.name.split("/");
+        const base = segments.at(-1) || "";
+        const hiddenDir = segments.slice(0, -1).some((seg) => seg.startsWith("."));
+        if (!base || hiddenDir || zipSkipDir.test(file.name) || zipSkipFile.test(file.name)) {
+          skipped++;
+          return false;
+        }
+        const dot = base.lastIndexOf(".");
+        const ext = dot > 0 ? base.slice(dot + 1).toLowerCase() : "";
+        entries.push({ name: file.name, base, lower: base.toLowerCase(), ext, size: file.originalSize || 0, depth: segments.length - 1 });
+        return false;
+      } });
+    } catch {
+      throw new Error("\u65E0\u6CD5\u8BFB\u53D6\u538B\u7F29\u5305\uFF0C\u8BF7\u786E\u8BA4\u662F\u6807\u51C6 ZIP \u683C\u5F0F\uFF08\u53EF\u91CD\u65B0\u538B\u7F29\u540E\u518D\u4E0A\u4F20\uFF09\u3002");
+    }
+    const rankOf = (e) => {
+      if (/^readme(?:\.[a-z0-9]+)?$/i.test(e.lower)) return 0;
+      if (e.ext === "md" || e.ext === "markdown" || e.ext === "rst") return 1;
+      if (zipManifest.test(e.lower)) return 2;
+      if (e.ext === "txt") return /(^|\/)(docs?|documents?|文档)\//i.test(e.name) ? 1.5 : 3;
+      if (zipDocExt.has(e.ext)) return 4;
+      if (zipTextExt.has(e.ext) || e.ext === "" && zipNoExt.has(e.lower)) return 5;
+      return -1;
+    };
+    const candidates = entries.map((e) => ({ ...e, rank: rankOf(e) })).filter((e) => e.rank >= 0 && (zipDocExt.has(e.ext) ? e.size <= zipMaxDocFile : e.size <= zipMaxTextFile)).sort((a, b) => a.rank - b.rank || a.depth - b.depth || a.name.length - b.name.length || (a.name < b.name ? -1 : 1));
+    const textPicks = candidates.filter((e) => !zipDocExt.has(e.ext)).slice(0, zipMaxTexts);
+    const docPicks = candidates.filter((e) => zipDocExt.has(e.ext)).slice(0, zipMaxDocs);
+    const picked = new Map([...textPicks, ...docPicks].map((e) => [e.name, e]));
+    let files = {};
+    if (picked.size) {
+      let decodedTotal = 0;
+      try {
+        files = unzipSync(bytes, { filter(file) {
+          if (!picked.has(file.name)) return false;
+          const size = file.originalSize || 0;
+          if (decodedTotal + size > zipMaxDecoded) return false;
+          decodedTotal += size;
+          return true;
+        } });
+      } catch {
+        files = {};
+      }
+    }
+    const parts = [];
+    let chars = 0;
+    const push = (label, text) => {
+      const value = String(text || "").trim();
+      if (!value || parts.length >= zipSectionLimit || chars >= zipCharLimit) return;
+      const room = zipCharLimit - chars;
+      const holder = [];
+      append(holder, label.slice(0, 240), value.length > room ? value.slice(0, room) : value);
+      for (const part of holder) {
+        if (parts.length >= zipSectionLimit || chars >= zipCharLimit) break;
+        const left = zipCharLimit - chars;
+        const piece = part.text.length > left ? { ...part, text: part.text.slice(0, left) } : part;
+        parts.push(piece);
+        chars += piece.text.length;
+      }
+    };
+    const readable = textPicks.length + docPicks.length;
+    const listed = [...textPicks, ...docPicks].slice(0, 100);
+    const overview = [
+      `\u538B\u7F29\u5305\u5171 ${totalFiles} \u4E2A\u6587\u4EF6\uFF08\u5DF2\u8DF3\u8FC7\u4F9D\u8D56\u3001\u6784\u5EFA\u4EA7\u7269\u3001\u9690\u85CF\u76EE\u5F55\u7B49 ${skipped} \u4E2A\uFF09\uFF1B\u53EF\u8BFB\u53D6\u6587\u5B57\u6216\u6587\u6863 ${candidates.length} \u4E2A${candidates.length > readable ? `\uFF0C\u672C\u6B21\u8BFB\u53D6\u524D ${readable} \u4E2A` : ""}\u3002`,
+      ...listed.length ? ["\u4E3B\u8981\u6587\u4EF6\uFF1A", ...listed.map((e) => `- ${e.name}${e.size ? `\uFF08${Math.max(1, Math.round(e.size / 1024))} KB\uFF09` : ""}`)] : [],
+      ...listed.length < candidates.length ? [`\u2026 \u5176\u4F59 ${candidates.length - listed.length} \u4E2A\u6587\u4EF6\u672A\u5217\u51FA\u3002`] : []
+    ].join("\n");
+    push("\u538B\u7F29\u5305 \xB7 \u76EE\u5F55\u603B\u89C8", overview);
+    const perFileCap = { 0: 2e4, 1: 2e4, 1.5: 12e3, 2: 6e3, 3: 12e3, 4: 2e4, 5: 6e3 };
+    for (const e of candidates) {
+      if (parts.length >= zipSectionLimit || chars >= zipCharLimit) break;
+      if (!picked.has(e.name)) continue;
+      const data = files[e.name];
+      if (!data || !data.length) continue;
+      if (zipDocExt.has(e.ext)) {
+        let sub = null;
+        try {
+          if (e.ext === "docx") sub = word(unpack(data));
+          else if (e.ext === "pptx") sub = slides(unpack(data));
+          else if (e.ext === "pdf") sub = await pdf(data);
+        } catch {
+          sub = null;
+        }
+        if (!sub || !sub.length) continue;
+        let used = 0;
+        for (const part of sub) {
+          if (parts.length >= zipSectionLimit || chars >= zipCharLimit || used >= 2e4) break;
+          const left = 2e4 - used;
+          const text2 = part.text.length > left ? part.text.slice(0, left) : part.text;
+          used += text2.length;
+          push(zipLabel(e.name) + " \xB7 " + part.label, text2);
+        }
+        continue;
+      }
+      let text;
+      try {
+        text = new TextDecoder("utf-8").decode(data);
+      } catch {
+        continue;
+      }
+      if (!text.trim() || text.includes("\0")) continue;
+      const bad = (text.match(/\uFFFD/g) || []).length;
+      if (bad > text.length * 0.05 + 8) continue;
+      const cap = perFileCap[e.rank] || 6e3;
+      push(zipLabel(e.name), text.length > cap ? text.slice(0, cap) + "\n\u2026\uFF08\u5DF2\u622A\u53D6\u524D " + cap + " \u5B57\uFF0C\u5176\u4F59\u5185\u5BB9\u672A\u8BFB\u53D6\uFF09" : text);
+    }
+    return parts;
+  }
   async function readMaterials(file) {
-    if (!file.size || file.size > maxFile) throw new Error("\u5355\u4E2A\u6587\u4EF6\u987B\u5927\u4E8E 0 B \u4E14\u4E0D\u8D85\u8FC7 8 MiB\u3002");
+    if (!file.size || file.size > maxFile) throw new Error(`\u5355\u4E2A\u6587\u4EF6\u987B\u5927\u4E8E 0 B \u4E14\u4E0D\u8D85\u8FC7 ${maxFileLabel}\u3002`);
     const format = file.name.split(".").at(-1).toLowerCase();
     let parts;
     if (format === "docx") parts = word(unpack(await file.arrayBuffer()));
     else if (format === "pptx") parts = slides(unpack(await file.arrayBuffer()));
-    else if (format === "pdf") parts = await pdf(await file.arrayBuffer());
+    else if (format === "pdf") {
+      if (file.size > 60 * 1024 * 1024) throw new Error("PDF \u8D85\u8FC7 60 MiB\uFF0C\u6682\u4E0D\u89E3\u6790\u9875\u5185\u6587\u5B57\uFF0C\u5C06\u4EC5\u4FDD\u7559\u539F\u4EF6\u3002");
+      parts = await pdf(await file.arrayBuffer());
+    } else if (format === "zip") parts = await zipArchive(await file.arrayBuffer());
     else if (format === "json") parts = jsonGroups(await file.text());
     else if (format === "md" || format === "txt") parts = textGroups(await file.text(), format === "md");
-    else throw new Error("\u652F\u6301 DOCX\u3001PPTX\u3001PDF\u3001Markdown\u3001TXT \u548C JSON\u3002\u65E7\u7248 Word \u6216 PowerPoint \u53EF\u4EE5\u53E6\u5B58\u4E3A DOCX \u6216 PPTX\u3002");
+    else throw new Error("\u652F\u6301 DOCX\u3001PPTX\u3001PDF\u3001Markdown\u3001TXT\u3001JSON \u548C ZIP \u538B\u7F29\u5305\u3002\u65E7\u7248 Word \u6216 PowerPoint \u53EF\u4EE5\u53E6\u5B58\u4E3A DOCX \u6216 PPTX\u3002");
     if (parts.length > 300 || parts.reduce((total, part) => total + part.text.length, 0) > 32e4) {
       throw new Error("\u6587\u5B57\u5185\u5BB9\u8FC7\u957F\uFF0C\u8BF7\u5C06\u6587\u4EF6\u62C6\u5206\u6210\u8F83\u5C0F\u7684\u6587\u4EF6\u3002");
     }

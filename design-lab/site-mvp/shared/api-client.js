@@ -228,15 +228,19 @@
   }
 
   async function extractSimpleSections(file) {
-    if (window.ProjectMaterials?.readMaterials) {
+    const ext = (file.name.split('.').pop() || '').toLowerCase();
+    const plain = ['txt', 'md', 'json'].includes(ext);
+    // DOCX/PPTX/PDF/ZIP 交给 ProjectMaterials.readMaterials 解析（ZIP 会提取 README、文档、源码等文字）；
+    // 纯文本类文件较大时不走整份读取，改为下面只读头部 2 MiB。
+    if (window.ProjectMaterials?.readMaterials && (!plain || file.size <= 4 * 1024 * 1024)) {
       try {
         const parsed = await window.ProjectMaterials.readMaterials(file);
-        if (Array.isArray(parsed?.sections) && parsed.sections.length) return parsed.sections;
+        const sections = Array.isArray(parsed) ? parsed : parsed?.sections;
+        if (Array.isArray(sections) && sections.length) return sections;
       } catch {}
     }
-    const ext = (file.name.split('.').pop() || '').toLowerCase();
-    if (['txt', 'md', 'json'].includes(ext)) {
-      const text = await file.text();
+    if (plain) {
+      const text = await (file.size > 2 * 1024 * 1024 ? file.slice(0, 2 * 1024 * 1024) : file).text();
       const blocks = text.split(/\r?\n\s*\r?\n/).map(s => s.trim()).filter(Boolean);
       const sections = [];
       let idx = 1;
@@ -253,17 +257,17 @@
       }
       return sections.length ? sections : [{ label: '全文', text: (text.trim() || file.name).slice(0, 6000) }];
     }
-    return [{ label: '已保留原件', text: `已上传原件 ${file.name}（${Math.round(file.size / 1024)} KB）。如需逐页解析 PDF/Word 文本，可在旧版工作台项目资料库中完成解析。` }];
+    return [{ label: '已保留原件', text: `已上传原件 ${file.name}（${Math.round(file.size / 1024)} KB）。未提取到可预览文字，可下载原件查看。` }];
   }
 
-  /* F-01 上传：单文件上限 8 MiB。部分托管网关对 multipart 请求体有约 6 MB 缓冲上限（二进制实测约 4.4 MiB），
-   * 超过 3 MiB 的文件改为 ≤3 MiB 分片上传 + upload-complete 组装，避免被网关 413 或中途断连。 */
-  const maxUploadFileBytes = 8 * 1024 * 1024;
+  /* 上传：单文件上限 500 MiB。部分托管网关对 multipart 请求体有约 6 MB 缓冲上限（二进制实测约 4.4 MiB），
+   * 超过 3 MiB 的文件自动切成 ≤3 MiB 分片逐片上传 + upload-complete 组装，避免被网关 413 或中途断连。 */
+  const maxUploadFileBytes = 500 * 1024 * 1024;
   const uploadChunkBytes = 3 * 1024 * 1024;
 
-  async function uploadProjectSource(projectId, file) {
+  async function uploadProjectSource(projectId, file, onProgress) {
     if (file.size > maxUploadFileBytes) {
-      const err = new Error('文件超过 8 MiB，请压缩或拆分后再上传。');
+      const err = new Error('文件超过 500 MiB，请压缩或拆分后再上传。');
       err.status = 413;
       throw err;
     }
@@ -282,10 +286,12 @@
       const fd = new FormData();
       fd.append('file', file.slice(part * uploadChunkBytes, Math.min(file.size, (part + 1) * uploadChunkBytes)));
       await requestJson(chunkUrl + part, { method: 'POST', body: fd }, 60000);
+      if (typeof onProgress === 'function') onProgress(part + 1, partCount);
     }
+    // 组装不可安全重试（分片在组装开始后即被清理），网络重试交给用户体验决定
     return postJson('/api/career-profile/project-sources/upload-complete?project=' + encodeURIComponent(projectId) + '&upload=' + encodeURIComponent(uploadId), {
       name: file.name, parts: Array.from({ length: partCount }, (value, index) => index), sections,
-    }, 60000);
+    }, 180000, false);
   }
 
   /* ---------- AI 简历生成器 API ---------- */
