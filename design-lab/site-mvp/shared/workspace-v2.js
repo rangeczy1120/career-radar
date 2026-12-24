@@ -1376,6 +1376,7 @@
       }
       const trackList = [...new Set((Array.isArray(raw.tracks) ? raw.tracks : [])
         .map(track => String(track).trim()).filter(track => track && !looksLikeUrl(track)))];
+      const directions = deriveJobDirections(raw, trackList);
       return {
         raw,
         id: raw.id,
@@ -1389,8 +1390,9 @@
         type: raw.type || '招聘岗位',
         duration: raw.salary?.label || raw.eligibility || '详见原文',
         tracks: trackList.length ? trackList : ['综合方向'],
-        direction: trackList[0] || '综合方向',
-        industry: trackList[1] || raw.source || '公开来源',
+        directions,
+        direction: directions[0] || trackList[0] || '综合方向',
+        industry: directions[1] || trackList[1] || raw.source || '公开来源',
         status: st.text,
         statusKind: st.kind,
         score: totalScore,
@@ -1419,6 +1421,66 @@
       };
     }
 
+    const BASE_DIRECTIONS = ['AI / 数据', '产品 / 运营', '技术 / 研发', '金融 / 投研', '咨询 / 商业分析'];
+    const IGNORED_TRACKS = new Set([
+      '待评估', '待确认', '综合岗位', '综合方向', '拓展推荐', '公开招聘',
+      '实习', '全职', '校招', '社招', '日常实习', '实习岗位', '全职岗位', '校招岗位', '产研实习', '互联网',
+    ]);
+    const DIRECTION_GROUPS = [
+      { label: 'AI / 算法', base: 'AI / 数据', pattern: /(?:大模型|LLM|Agent|人工智能|机器学习|深度学习|算法|NLP|CV|多模态|AIGC|\bAI\b)/i },
+      { label: '数据分析', base: 'AI / 数据', pattern: /(?:数据分析|数据科学|数据挖掘|数据开发|\bBI\b|\bSQL\b|数仓|大数据)/i },
+      { label: '产品经理', base: '产品 / 运营', pattern: /(?:产品经理|产品策划|产品设计|AI产品|数据产品|商业化产品|^产品$)/i },
+      { label: '运营', base: '产品 / 运营', pattern: /(?:产品运营|用户运营|内容运营|活动运营|电商运营|社群运营|用户增长|新媒体运营|^运营$)/i },
+      { label: '技术 / 研发', base: '技术 / 研发', pattern: /(?:后端|前端|全栈|开发工程师|研发|软件工程|服务端|客户端|测试|运维|架构|Java|Python|Go|C\+\+|嵌入式|产研)/i },
+      { label: '金融 / 投研', base: '金融 / 投研', pattern: /(?:量化|金融|投研|行研|行业研究|券商|投行|基金|私募|资管|风控|证券|银行|保险|固收|权益|\bPE\b|\bVC\b)/i },
+      { label: '咨询 / 商业分析', base: '咨询 / 商业分析', pattern: /(?:商业分析|经营分析|战略分析|战略咨询|管理咨询|咨询顾问|^咨询$|\bBA\b|\bPTA\b)/i },
+      { label: '市场 / 品牌', base: '产品 / 运营', pattern: /(?:品牌营销|品牌管理|市场营销|市场研究|公关|媒介|广告|投放|快消|消费|消费者研究)/i },
+      { label: '设计', base: '产品 / 运营', pattern: /(?:UI设计|UX设计|交互设计|视觉设计|平面设计|工业设计|设计师|^设计$)/i },
+      { label: '管培生', base: '咨询 / 商业分析', pattern: /(?:管培生|管理培训生|\bMT\b)/i },
+    ];
+
+    function isDemoJob(raw) {
+      if (!raw) return false;
+      const id = String(raw.id || '');
+      const url = String(raw.url || '');
+      const source = String(raw.source || '');
+      return id.startsWith('fixture-') || source === '演示数据' || /example\.invalid/i.test(url);
+    }
+
+    function deriveJobDirections(raw, trackList) {
+      const result = [];
+      const add = label => { if (label && !result.includes(label)) result.push(label); };
+      const cleanedTracks = trackList
+        .map(t => t.replace(/(?:实习生|实习|岗位)$/u, '').trim())
+        .filter(t => t && t.length >= 2 && !IGNORED_TRACKS.has(t));
+
+      for (const track of cleanedTracks) {
+        const group = DIRECTION_GROUPS.find(g => g.pattern.test(track));
+        if (group) add(group.label);
+        else add(track);
+      }
+      if (!result.length) {
+        const text = [raw.title, raw.type, ...(raw.jd || []).slice(0, 1)].filter(Boolean).join(' ');
+        for (const group of DIRECTION_GROUPS) {
+          if (group.pattern.test(text)) {
+            add(group.label);
+            if (result.length >= 2) break;
+          }
+        }
+      }
+      return result.slice(0, 3);
+    }
+
+    function jobMatchesDirection(job, dir) {
+      if (!dir || dir === 'all') return true;
+      if ((job.directions || []).includes(dir) || (job.tracks || []).includes(dir)) return true;
+      // 初始基本方向兼容匹配（如「产品 / 运营」匹配产品经理、运营、市场/品牌；「AI / 数据」匹配 AI/算法、数据分析）
+      const matchingGroups = DIRECTION_GROUPS.filter(g => g.base === dir || g.label === dir);
+      if (!matchingGroups.length) return false;
+      const text = [job.title, ...(job.directions || []), ...(job.tracks || [])].join(' ');
+      return matchingGroups.some(g => g.pattern.test(text));
+    }
+
     function populateFilterSelects() {
       if (citySelect) {
         const cities = [...new Set(JOBS.flatMap(j => j.cities))];
@@ -1429,16 +1491,28 @@
         state.city = citySelect.value;
       }
       if (directionSelect) {
-        const counts = new Map();
-        JOBS.forEach(j => j.tracks.forEach(t => counts.set(t, (counts.get(t) || 0) + 1)));
-        const top = [...counts.entries()]
-          .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'zh'))
-          .slice(0, 8).map(([d]) => d);
+        let options;
+        if (!state.hasSearchedJobs) {
+          // 未搜索岗位前只展示少量基本方向，保持简洁
+          options = [...BASE_DIRECTIONS];
+        } else {
+          // 用户搜索岗位后，按真实搜索到的岗位整理归类方向，排除「待评估」等非方向词
+          const counts = new Map();
+          JOBS.forEach(j => (j.directions || []).forEach(d => {
+            if (d && !IGNORED_TRACKS.has(d)) counts.set(d, (counts.get(d) || 0) + 1);
+          }));
+          options = [...counts.entries()]
+            .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'zh'))
+            .slice(0, 8).map(([d]) => d);
+          if (!options.length) options = [...BASE_DIRECTIONS];
+        }
         const cur = state.direction;
-        if (cur !== 'all' && !top.includes(cur) && counts.has(cur)) top.unshift(cur);
+        if (cur !== 'all' && !options.includes(cur) && JOBS.some(j => jobMatchesDirection(j, cur))) {
+          options.unshift(cur);
+        }
         directionSelect.innerHTML = '<option value="all">全部方向</option>' +
-          top.map(d => `<option value="${esc(d)}">${esc(d)}</option>`).join('');
-        directionSelect.value = top.includes(cur) ? cur : 'all';
+          options.map(d => `<option value="${esc(d)}">${esc(d)}</option>`).join('');
+        directionSelect.value = options.includes(cur) ? cur : 'all';
         state.direction = directionSelect.value;
       }
     }
@@ -1503,7 +1577,7 @@
       const query = state.query.trim().toLowerCase();
       const matched = JOBS.filter(job => {
         if (state.city !== 'all' && !job.cities.includes(state.city)) return false;
-        if (state.direction !== 'all' && !job.tracks.includes(state.direction)) return false;
+        if (state.direction !== 'all' && !jobMatchesDirection(job, state.direction)) return false;
         if (state.source !== 'all' && job.sourceState !== state.source) return false;
         if (!query) return true;
         return [job.title, job.company, job.city, job.type, ...job.tracks, job.summary,
@@ -1586,9 +1660,18 @@
           ? `<p class="v2-discovery-note"><span>导入经历后可显示匹配分。</span><a class="v2-link" href="experience.html">去经历库导入 <svg class="icon" aria-hidden="true"><use href="#i-arrow-up-right"></use></svg></a></p>`
           : `<p class="v2-discovery-note"><span>重新匹配后可显示匹配分。</span><button class="v2-link" type="button" data-action="rematch-jobs">重新匹配 <svg class="icon" aria-hidden="true"><use href="#i-arrow-up-right"></use></svg></button></p>`;
       leadEl.innerHTML = `${notice}<div class="v2-feature-grid">${tiles.map(job => jobCardHtml(job, photoFor(job))).join('')}</div>`;
-      const trackCounts = new Map();
-      JOBS.forEach(job => job.tracks.forEach(t => trackCounts.set(t, (trackCounts.get(t) || 0) + 1)));
-      const topDirs = [...trackCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8);
+      const dirCounts = new Map();
+      if (!state.hasSearchedJobs) {
+        BASE_DIRECTIONS.forEach(dir => {
+          const cnt = JOBS.filter(job => jobMatchesDirection(job, dir)).length;
+          if (cnt > 0) dirCounts.set(dir, cnt);
+        });
+      } else {
+        JOBS.forEach(job => (job.directions || []).forEach(d => {
+          if (d && !IGNORED_TRACKS.has(d)) dirCounts.set(d, (dirCounts.get(d) || 0) + 1);
+        }));
+      }
+      const topDirs = [...dirCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8);
       directionsEl.innerHTML = topDirs.map(([direction, count]) =>
         `<button class="v2-direction-link" type="button" data-direction-link="${esc(direction)}">${esc(direction)}<span class="n">${count}</span></button>`
       ).join('');
@@ -1889,8 +1972,13 @@
     }
 
     function applyFeed(feed) {
-      JOBS = (feed.jobs || []).map(mapBackendJob);
-      state.feedIsDemo = /合成演示数据/.test(String(feed.note || ''));
+      const rawJobs = Array.isArray(feed.jobs) ? feed.jobs : [];
+      const realJobs = rawJobs.filter(job => !isDemoJob(job));
+      state.hasSearchedJobs = realJobs.length > 0;
+      // 用户一旦搜索过真实岗位，自动移除原本的 4 个演示样例岗位
+      const visibleRaw = state.hasSearchedJobs ? realJobs : rawJobs;
+      JOBS = visibleRaw.map(mapBackendJob);
+      state.feedIsDemo = !state.hasSearchedJobs && /合成演示数据/.test(String(feed.note || ''));
       populateFilterSelects();
       if (state.mode === 'discover') renderDiscovery();
       else renderSearch();
@@ -2048,7 +2136,7 @@
       }
       if (discoverRunBtn) discoverRunBtn.disabled = true;
       startDiscoverProgress();
-      const payload = { keywords, cities, replaceSeed: false, maxJobs: 10 };
+      const payload = { keywords, cities, replaceSeed: true, maxJobs: 10 };
       const typeTokens = ['实习', '全职', '校招', '日常实习'].filter(term => keywords.includes(term));
       if (typeTokens.length) payload.types = typeTokens;
       try {
