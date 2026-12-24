@@ -15,7 +15,6 @@ const canonicalBody = body => JSON.stringify([
   Array.isArray(body.channels) ? [...body.channels].sort() : null,
   typeof body.keywords === 'string' ? body.keywords.trim() : '',
   body.replaceSeed !== false,
-  Number(body.maxJobs) || 8,
 ]);
 
 async function taskIdFor(owner, body) {
@@ -86,7 +85,6 @@ export async function createOrResumeTask(bucket, owner, body) {
       channels: Array.isArray(body.channels) ? body.channels : undefined,
       keywords: typeof body.keywords === 'string' ? body.keywords.trim() : '',
       replaceSeed: body.replaceSeed !== false,
-      maxJobs: Math.max(3, Math.min(10, Number(body.maxJobs) || 8)),
     },
     createdAt: new Date(now).toISOString(),
     updatedAt: now,
