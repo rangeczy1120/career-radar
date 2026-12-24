@@ -204,7 +204,60 @@ async function summarizeProject(env, owner, prefix, record, project, data) {
     ? old[field] : cleanText(result?.[field], 600) || old?.[field] || ''])), notes: old?.notes || '', manualFields,
     sourceIds: [...new Set([...sources.map(source => source.id), ...(old?.sourceIds || [])])].slice(0, 60),
     updatedAt: new Date().toISOString() };
+  // 记录这次自动整理之前的简介快照并写进原件（含 customMetadata 保持列表展示不变），删除该原件时可据此回退
+  const rollback = {
+    overview: old?.overview || '', contribution: old?.contribution || '',
+    methods: old?.methods || '', outcomes: old?.outcomes || '',
+    manualFields: [...oldManualFields], updatedAt: old?.updatedAt || '',
+  };
+  await rememberBriefRollback(env.BUCKET, prefix, sources, rollback, brief.updatedAt);
   editExperience(record, { ...project, brief }, []);
+}
+
+async function rememberBriefRollback(bucket, prefix, sources, snapshot, afterUpdatedAt) {
+  await Promise.all(sources.map(async source => {
+    try {
+      await bucket.put(prefix + source.id + '.json', JSON.stringify({ ...source, briefSnapshot: snapshot, briefAfterUpdatedAt: afterUpdatedAt }), {
+        customMetadata: { name: source.name, format: source.format, addedAt: source.addedAt, sections: String((source.sections || []).length) },
+      });
+    } catch {}
+  }));
+}
+
+// 删除传错的项目原件：移除原件文件与元数据；若项目简介自那次自动整理后未被改过
+// （brief.updatedAt 与原件记录的 briefAfterUpdatedAt 一致），则把简介回退到上传前的内容。
+async function deleteSource(bucket, prefix, record, project, data) {
+  const sourceId = typeof data.sourceId === 'string' ? data.sourceId : '';
+  if (!idPattern.test(sourceId)) fail('请指定要删除的原件。', 400);
+  const sourceKey = prefix + sourceId + '.json';
+  const object = await bucket.get(sourceKey);
+  if (!object) fail('找不到该原件，可能已被删除。', 404);
+  let source = null;
+  try { source = await object.json(); } catch {}
+  await bucket.delete(prefix + sourceId + '.file');
+  await bucket.delete(sourceKey);
+  const old = project.brief || {};
+  const sourceIds = (old.sourceIds || []).filter(id => id !== sourceId);
+  const snapshot = source?.briefSnapshot;
+  let restored = false;
+  let brief = null;
+  if (snapshot && source.briefAfterUpdatedAt && old.updatedAt === source.briefAfterUpdatedAt) {
+    const text = value => typeof value === 'string' ? value : '';
+    brief = {
+      overview: text(snapshot.overview), contribution: text(snapshot.contribution),
+      methods: text(snapshot.methods), outcomes: text(snapshot.outcomes),
+      notes: text(old.notes),
+      sourceIds,
+      manualFields: Array.isArray(snapshot.manualFields)
+        ? snapshot.manualFields.filter(field => Object.hasOwn(projectBriefFields, field)) : [],
+      updatedAt: typeof snapshot.updatedAt === 'string' && snapshot.updatedAt ? snapshot.updatedAt : new Date().toISOString(),
+    };
+    restored = true;
+  } else if (project.brief) {
+    brief = { ...old, sourceIds };
+  }
+  if (brief) editExperience(record, { ...project, brief }, []);
+  return { deleted: sourceId, restored };
 }
 
 function saveProjectBrief(record, project, input) {
@@ -298,7 +351,11 @@ export async function projectSourceGet(bucket, owner, record, params) {
   const id = params.get('source');
   if (id) {
     const source = await readSource(bucket, prefix, id);
-    if (!params.has('download')) return json({ source });
+    if (!params.has('download')) {
+      // 回退快照只供服务端删除原件时使用，不下发给客户端
+      const { briefSnapshot, briefAfterUpdatedAt, ...visible } = source;
+      return json({ source: visible });
+    }
     const file = await bucket.get(prefix + id + '.file');
     if (!file) fail('原件未找到。', 404);
     return new Response(file.body, { headers: { ...resumeHeaders, 'content-type': 'application/octet-stream',
@@ -345,6 +402,7 @@ export async function projectSourcePost(env, owner, record, action, data) {
   }
   if (action === '/project-sources/brief/auto') return summarizeProject(env, owner, prefix, record, project, data);
   if (action === '/project-sources/brief/edit') return saveProjectBrief(record, project, data.brief);
+  if (action === '/project-sources/delete') return deleteSource(env.BUCKET, prefix, record, project, data);
   if (action !== '/project-sources/suggest' && action !== '/project-sources/append') fail('找不到该操作。', 404);
   if (action === '/project-sources/suggest') return json(await sendSelected(env, owner, project, prefix, data));
   await saveCandidates(env.BUCKET, prefix, record, project, data);

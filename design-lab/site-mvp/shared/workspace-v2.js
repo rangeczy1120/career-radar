@@ -476,8 +476,11 @@
             ${icon('file-text')}
             <span class="v2-material-main"><span class="v2-material-name">${esc(material.name)}</span><span class="v2-material-meta">${esc(material.meta)}</span></span>
             <span class="v2-status" data-kind="${material.kind}">${esc(material.status)}</span>
-            ${(material.preview || material.isProjectSource) ? `<button class="v2-textbtn" type="button" data-material="${esc(material.id)}" aria-expanded="${String(material.id === state.previewMaterial)}">${material.id === state.previewMaterial ? '收起' : '查看'}</button>` : ''}
-            ${material.downloadUrl ? `<a class="v2-textbtn" href="${esc(material.downloadUrl)}" download>下载</a>` : ''}
+            <span class="v2-material-actions">
+              ${(material.preview || material.isProjectSource) ? `<button class="v2-textbtn" type="button" data-material="${esc(material.id)}" aria-expanded="${String(material.id === state.previewMaterial)}">${material.id === state.previewMaterial ? '收起' : '查看'}</button>` : ''}
+              ${material.downloadUrl ? `<a class="v2-textbtn" href="${esc(material.downloadUrl)}" download>下载</a>` : ''}
+              ${material.isProjectSource ? `<button class="v2-textbtn is-danger" type="button" data-source-delete="${esc(material.sourceId)}">删除</button>` : ''}
+            </span>
           </div>`).join('')}</div>` : `<p class="v2-note">${record.isProject ? '尚未上传项目原件。点击右上角「上传项目原件」即可上传项目文档或 ZIP 压缩包（≤500 MiB）。' : '当前经历暂无关联文档摘录。'}</p>`;
 
       const previewMaterial = record.materials.find(material => material.id === state.previewMaterial);
@@ -493,6 +496,7 @@
             <span>${esc(previewMaterial.name)} · ${esc(previewMaterial.meta)}</span>
             <span class="v2-preview-actions">
               ${previewMaterial.downloadUrl ? `<a class="v2-textbtn" href="${esc(previewMaterial.downloadUrl)}" download>下载原件</a>` : previewMaterial.preview?.url ? `<a class="v2-textbtn" href="${esc(previewMaterial.preview.url)}" target="_blank" rel="noopener noreferrer">打开链接</a>` : ''}
+              ${previewMaterial.isProjectSource ? `<button class="v2-textbtn is-danger" type="button" data-source-delete="${esc(previewMaterial.sourceId)}">删除原件</button>` : ''}
               <button class="v2-textbtn" type="button" data-material-close>收起</button>
             </span>
           </div>
@@ -953,6 +957,43 @@
       }
     }
 
+    // 删除传错的项目原件：服务端同时回退上传时自动整理进项目简介的内容（之后手动改过则保留）
+    async function handleDeleteSource(sourceId) {
+      if (state.busy || !state.selected || !sourceId) return;
+      const rec = state.records.find(r => r.id === state.selected);
+      if (!rec || !rec.isProject) return;
+      const ps = state.projectSources.get(rec.id);
+      const label = ps?.sources?.find(source => source.id === sourceId)?.name || '这份原件';
+      if (!confirm(`确定删除项目原件「${label}」吗？\n\n上传时自动整理进项目简介的内容会一并回退（若之后手动修改过则保留修改），删除后不可恢复。`)) return;
+      state.busy = true;
+      showToast('正在删除原件…');
+      try {
+        const data = await api.postCareerProfile('/project-sources/delete', {
+          revision: state.revision,
+          project: rec.id,
+          sourceId,
+        });
+        const cache = state.projectSources.get(rec.id);
+        if (cache) {
+          cache.loaded = true;
+          cache.sources = (cache.sources || []).filter(source => source.id !== sourceId);
+          cache.detailCache?.delete?.(sourceId);
+        }
+        if (state.previewMaterial === 'src:' + sourceId) state.previewMaterial = null;
+        if (data?.profile) syncFromProfile(data);
+        renderToolbar();
+        renderList();
+        renderDetail();
+        showToast(data?.briefRestored
+          ? `已删除原件「${label}」，项目简介已回退到上传前的内容。`
+          : `已删除原件「${label}」。`);
+      } catch (err) {
+        showToast(err.message || '删除原件失败，请重试。');
+      } finally {
+        state.busy = false;
+      }
+    }
+
     function resetFilters() {
       state.query = '';
       state.type = 'all';
@@ -1139,6 +1180,11 @@
       }
       if (event.target.closest('[data-save-exp]')) {
         saveForm();
+        return;
+      }
+      const sourceDelete = event.target.closest('[data-source-delete]');
+      if (sourceDelete) {
+        await handleDeleteSource(sourceDelete.dataset.sourceDelete);
         return;
       }
       if (event.target.closest('[data-material-close]')) {
