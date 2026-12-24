@@ -170,8 +170,8 @@ const waitDone = async (taskId, timeoutMs = 90_000) => {
   assert(Date.now() - t0 < 2000, '创建接口应快速返回（实测 ' + (Date.now() - t0) + 'ms）');
   const done = await waitDone(created.data.taskId);
   assert.equal(done.data.status, 'completed');
-  assert.deepEqual(done.data.phases, ['analyzing', 'searching', 'fetching', 'matching', 'done'], '阶段顺序');
-  for (const phase of ['analyzing', 'searching', 'fetching', 'matching']) {
+  assert.deepEqual(done.data.phases, ['analyzing', 'searching', 'fetching', 'done'], '阶段顺序');
+  for (const phase of ['analyzing', 'searching', 'fetching']) {
     assert(done.data.timings[phase] >= 0, '阶段计时存在：' + phase);
   }
   assert(done.data.result.discoveredCount >= 1);
@@ -188,7 +188,15 @@ const waitDone = async (taskId, timeoutMs = 90_000) => {
   assert.equal(first.data.taskId, second.data.taskId, '同参数同 taskId');
   assert.equal(second.data.resumed, true);
   await waitDone(first.data.taskId);
-  assert.equal(AI.chatCalls - callsBefore, 2, '单次执行仅 2 次 AI 调用（规划+匹配），无重复计费');
+  assert.equal(AI.chatCalls - callsBefore, 1, '单次执行仅 1 次 AI 调用（搜索规划），无重复计费');
+  // 已完成的任务再次提交同一参数：应重新执行一次搜索，不能复用旧结果
+  const callsBeforeRerun = AI.chatCalls;
+  const rerun = await discoverAsync(payload);
+  assert.equal(rerun.data.taskId, first.data.taskId, '同参数仍用同一 taskId（覆盖旧记录）');
+  assert.equal(rerun.data.resumed, false, '已完成任务再次提交会重新执行');
+  const rerunDone = await waitDone(rerun.data.taskId);
+  assert.equal(rerunDone.data.status, 'completed');
+  assert.equal(AI.chatCalls - callsBeforeRerun, 1, '重新执行仅 1 次 AI 调用');
 }
 
 // 3. 不同参数 → 不同 taskId
@@ -203,7 +211,7 @@ const waitDone = async (taskId, timeoutMs = 90_000) => {
 {
   AI.delayMs = 8000;
   const t0 = Date.now();
-  const created = await discoverAsync({ keywords: '慢任务十秒', cities: ['深圳'], maxJobs: 8 });
+  const created = await discoverAsync({ keywords: '数据分析 慢任务十秒', cities: ['深圳'], maxJobs: 8 });
   const done = await waitDone(created.data.taskId);
   assert.equal(done.data.status, 'completed');
   const elapsed = Date.now() - t0;
@@ -211,10 +219,10 @@ const waitDone = async (taskId, timeoutMs = 90_000) => {
 }
 {
   AI.delayMs = 26_000;
-  const created = await discoverAsync({ keywords: '慢任务三十秒', cities: ['深圳'], maxJobs: 8 });
+  const created = await discoverAsync({ keywords: '数据分析 慢任务三十秒', cities: ['深圳'], maxJobs: 8 });
   const done = await waitDone(created.data.taskId, 60_000);
   assert.equal(done.data.status, 'completed');
-  assert(done.data.timings.matching >= 26_000, '30s 级任务匹配阶段计时');
+  assert(done.data.timings.analyzing >= 26_000, '30s 级任务规划阶段计时');
   AI.delayMs = 0;
 }
 
@@ -280,7 +288,7 @@ AI.failStatus = null;
 // 7. 单渠道失败保留其他有效结果 + 记录渠道错误
 {
   CHANNELS.failNowcoder = true;
-  const created = await discoverAsync({ keywords: '部分渠道失败', cities: ['深圳'], maxJobs: 8 });
+  const created = await discoverAsync({ keywords: '数据分析 部分渠道失败', cities: ['深圳'], maxJobs: 8 });
   const done = await waitDone(created.data.taskId);
   assert.equal(done.data.status, 'completed', '单渠道失败不应拖垮整体');
   assert(done.data.channelErrors.some(item => item.channel === '牛客网'), '记录牛客网失败');
@@ -291,7 +299,7 @@ AI.failStatus = null;
 
 // 8. 中断恢复：running 超时心跳 → INTERRUPTED；重提同参数 → 重新执行
 {
-  const created = await discoverAsync({ keywords: '中断恢复', cities: ['深圳'], maxJobs: 8 });
+  const created = await discoverAsync({ keywords: '数据分析 中断恢复', cities: ['深圳'], maxJobs: 8 });
   await waitDone(created.data.taskId);
   // 手工把任务改回 running 且 updatedAt 很旧
   const taskKey = [...values.keys()].find(key => key.includes(created.data.taskId));
@@ -303,7 +311,7 @@ AI.failStatus = null;
   assert.equal(status.data.status, 'failed');
   assert.equal(status.data.error.code, 'INTERRUPTED');
   // 重提 → 重新执行并完成
-  const again = await discoverAsync({ keywords: '中断恢复', cities: ['深圳'], maxJobs: 8 });
+  const again = await discoverAsync({ keywords: '数据分析 中断恢复', cities: ['深圳'], maxJobs: 8 });
   assert.equal(again.data.taskId, created.data.taskId);
   assert.equal(again.data.resumed, false, 'failed 后重新执行');
   const redone = await waitDone(again.data.taskId);
@@ -336,7 +344,7 @@ AI.failStatus = null;
 // 11. 重复启动保护：并发 discover-run 只执行一次
 {
   AI.delayMs = 800;
-  const payload = { keywords: '双启动', cities: ['深圳'], maxJobs: 8 };
+  const payload = { keywords: '数据分析 双启动', cities: ['深圳'], maxJobs: 8 };
   const callsBefore = AI.chatCalls;
   const created = await discoverAsync(payload);
   // 立刻手动触发两次执行体（与进程内 kick 竞争）
@@ -346,16 +354,16 @@ AI.failStatus = null;
   ]);
   const done = await waitDone(created.data.taskId);
   assert.equal(done.data.status, 'completed');
-  assert.equal(AI.chatCalls - callsBefore, 2, '并发触发只执行一次（规划+匹配共 2 次 AI 调用）');
+  assert.equal(AI.chatCalls - callsBefore, 1, '并发触发只执行一次（搜索规划共 1 次 AI 调用）');
   AI.delayMs = 0;
 }
 
 // 12. 同步路径兼容：不带 async 标志仍返回完整结果，且带 timings/channelErrors
 {
-  const sync = await send('/api/jobs/discover', { data: { keywords: '同步路径', cities: ['深圳'], maxJobs: 8 } });
+  const sync = await send('/api/jobs/discover', { data: { keywords: '数据分析 同步路径', cities: ['深圳'], maxJobs: 8 } });
   assert.equal(sync.status, 200);
   assert(sync.data.discoveredCount >= 1);
-  assert(sync.data.timings?.matching >= 0, '同步响应带阶段计时');
+  assert(sync.data.timings?.analyzing >= 0, '同步响应带阶段计时');
   assert(Array.isArray(sync.data.channelErrors), '同步响应带渠道错误');
 }
 
@@ -374,7 +382,7 @@ AI.failStatus = null;
 // 14. 内部执行接口令牌保护：生产配置令牌后，无令牌调用被拒
 {
   AI.delayMs = 400;
-  const payload = { keywords: '令牌保护', cities: ['深圳'], maxJobs: 8 };
+  const payload = { keywords: '数据分析 令牌保护', cities: ['深圳'], maxJobs: 8 };
   const created = await discoverAsync(payload);
   const tokenEnv = { ...env, DISCOVERY_RUN_TOKEN: 'internal-secret-token' };
   const runWith = async (tokenHeader) => {
@@ -402,7 +410,7 @@ AI.failStatus = null;
   AI.delayMs = 3000;
   CHANNELS.delayMs = 800; // 让检索/详情阶段有可观测窗口
   CHANNELS.noExcerpt = true; // 强制走岗位详情抓取路径
-  const created = await discoverAsync({ keywords: '阶段可见性', cities: ['深圳'], maxJobs: 8 });
+  const created = await discoverAsync({ keywords: '数据分析 阶段可见性', cities: ['深圳'], maxJobs: 8 });
   const seen = [];
   const t0 = Date.now();
   while (Date.now() - t0 < 40_000) {
@@ -415,7 +423,6 @@ AI.failStatus = null;
   assert(seen.includes('analyzing'), '运行中可见 analyzing（实际 ' + seen.join('→') + '）');
   assert(seen.includes('searching'), '运行中可见 searching（实际 ' + seen.join('→') + '）');
   assert(seen.includes('fetching'), '运行中可见 fetching（实际 ' + seen.join('→') + '）');
-  assert(seen.includes('matching'), '运行中可见 matching（实际 ' + seen.join('→') + '）');
   assert(seen.includes('done'), '完成可见 done（实际 ' + seen.join('→') + '）');
   AI.delayMs = 0;
   CHANNELS.delayMs = 0;

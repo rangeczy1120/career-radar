@@ -236,7 +236,7 @@ export default {
         return json({ error: '数据初始化暂时失败，请稍后重试。' }, 503);
       }
     }
-    if (url.pathname === '/api/jobs/discover' || url.pathname === '/api/jobs/rematch' || url.pathname === '/api/jobs/remove') {
+    if (url.pathname === '/api/jobs/discover' || url.pathname === '/api/jobs/remove') {
       const key = await feedKeyFor(request);
       return jobDiscoveryEndpoint(env, request, url, { readFeed: b => readFeed(b, key), feedKey: key, validateJob });
     }

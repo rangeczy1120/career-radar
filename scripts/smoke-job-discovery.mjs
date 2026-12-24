@@ -274,7 +274,7 @@ assert.equal(organized.data.organizedCount, 1);
 const project = organized.data.profile.experiences.find(e => e.title.includes('职业雷达'));
 assert.ok(project?.brief?.overview && project?.brief?.methods, 'DeepSeek should fill structured project brief');
 
-// 3. Run live web job discovery + DeepSeek matching (replacing mock seed jobs)
+// 3. Run live job discovery (no AI scoring): real jobs from multiple channels replace mock seed jobs
 const discovered = await req('/api/jobs/discover', {
   method: 'POST',
   headers: { 'content-type': 'application/json' },
@@ -282,22 +282,22 @@ const discovered = await req('/api/jobs/discover', {
 });
 assert.equal(discovered.status, 200);
 assert.ok(Object.keys(discovered.data.channelCounts || {}).length >= 3, 'Should aggregate jobs from at least 3 channels: ' + JSON.stringify(discovered.data.channelCounts));
-assert.equal(discovered.data.discoveredCount, 1, 'Hallucinated URL job must be filtered out, keeping 1 real job');
-assert.equal(discovered.data.feed.jobs.length, 1, 'Seed jobs should be replaced');
-assert.equal(discovered.data.feed.jobs[0].company, '星云智能科技');
+assert.ok(discovered.data.discoveredCount >= 3, 'Should keep real jobs from search channels: ' + discovered.data.discoveredCount);
+assert.equal(discovered.data.feed.jobs.length, discovered.data.discoveredCount, 'Seed jobs should be replaced by discovered jobs');
+assert.ok(discovered.data.feed.jobs.every(j => j.scores === null), '岗位不再做 AI 评分');
+assert.ok(discovered.data.feed.jobs.some(j => j.company === '星云智能科技'), '应保留牛客网真实岗位与公司名');
 
-// 4. Verify rematch updates scores
+// 4. AI 评分 / 重新匹配接口已移除
 const rematched = await req('/api/jobs/rematch', {
   method: 'POST',
   headers: { 'content-type': 'application/json' },
   body: JSON.stringify({}),
 });
-assert.equal(rematched.status, 200);
-assert.equal(rematched.data.updatedCount, 1);
-assert.deepEqual(rematched.data.feed.jobs[0].scores, [38, 32, 23]);
+assert.equal(rematched.status, 404, '重新匹配接口已移除');
 
 // 5. Verify Resume Builder can draft a tailored resume for the newly discovered job using the organized project
-const liveJobId = rematched.data.feed.jobs[0].id;
+const liveJob = discovered.data.feed.jobs.find(j => j.company === '星云智能科技') || discovered.data.feed.jobs[0];
+const liveJobId = liveJob.id;
 const draft = await req('/api/resume-builder/draft', {
   method: 'POST',
   headers: { 'content-type': 'application/json' },
@@ -312,4 +312,4 @@ const draft = await req('/api/resume-builder/draft', {
 assert.equal(draft.status, 200, 'Resume builder draft should succeed for newly discovered job: ' + JSON.stringify(draft.data));
 assert.ok(draft.data.sections?.length > 0, 'Resume builder draft should return generated sections');
 
-console.log('PASS end-to-end resume upload -> auto summary -> DeepSeek project organization -> live job discovery -> rematch -> resume builder draft.');
+console.log('PASS end-to-end resume upload -> auto summary -> DeepSeek project organization -> live job discovery (relevance, no AI scoring) -> resume builder draft.');

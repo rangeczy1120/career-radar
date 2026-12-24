@@ -65,7 +65,6 @@
   const TIMEOUTS = {
     default: 15000,
     discover: 60000, // POST /api/jobs/discover 实测 20-40s
-    rematch: 45000, // POST /api/jobs/rematch 实测 7-13s
     draft: 45000, // POST /api/resume-builder/draft 实测 2-4s
     organize: 40000, // POST /api/career-profile/organize-from-resume 实测 1-2s
     export: 30000, // POST /api/resume-builder/export
@@ -143,9 +142,8 @@
 
   /* ---------- 岗位 API ---------- */
   const getJobs = () => requestJson('/api/jobs');
-  // 搜岗与重新匹配是 AI 计费接口：禁止盲目网络重试，避免重复扣费
+  // 搜岗是 AI 计费接口：禁止盲目网络重试，避免重复扣费
   const discoverJobs = payload => postJson('/api/jobs/discover', payload || {}, TIMEOUTS.discover, false);
-  const rematchJobs = () => postJson('/api/jobs/rematch', {}, TIMEOUTS.rematch, false);
   const removeJob = id => postJson('/api/jobs/remove', { id }, undefined, false);
 
   /* ---------- 异步搜岗任务（F-02） ---------- */
@@ -445,7 +443,7 @@
     getScope: () => currentScope,
     getUserId: () => currentUserId,
     getUserName: () => currentUserName,
-    getJobs, discoverJobs, rematchJobs, removeJob,
+    getJobs, discoverJobs, removeJob,
     discoverJobsAsync, discoverTaskStatus, getDiscoverTask, setDiscoverTask, clearDiscoverTask,
     getResume, putResumeForm, deleteResumeFile, resetDevice,
     getCareerProfile, postCareerProfile, ensureCareerProfile,

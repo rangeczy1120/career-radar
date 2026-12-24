@@ -221,31 +221,25 @@ const res = await worker.fetch(new Request(origin + '/api/jobs/discover', {
 assert.equal(res.status, 200);
 const data = await res.json();
 
-// 验证 DeepSeek 提示词与入参升级
+// 验证 DeepSeek 提示词与入参（只有搜索规划阶段；AI 评分功能已移除）
 assert(capturedPlanPayload?.today && /^\d{4}-\d{2}-\d{2}$/.test(capturedPlanPayload.today), '规划阶段传入今天日期');
 assert(capturedPlanPrompt.includes('当前仍在开放投递'), '规划提示词强调在招可投递');
-assert(capturedMatchPayload?.today && /^\d{4}-\d{2}-\d{2}$/.test(capturedMatchPayload.today), '评分阶段传入今天日期');
-assert(capturedMatchPrompt.includes('status("listed"|"closed"|"unknown")'), '评分提示词允许并要求标注 closed');
-assert(capturedMatchPrompt.includes('已下线'), '评分提示词包含下线信号核验规则');
+assert.equal(capturedMatchPayload, null, '搜岗不再调用 AI 评分（job_discovery_match）');
 
 // 验证即使 DeepSeek Search 返回了缓存 content，也会做实时页面核验
 assert(fetchedLiveUrls.includes('https://www.shixiseng.com/intern/inn_dead_404'), '对带缓存正文的 404 链接进行了实时探测');
 assert(fetchedLiveUrls.includes('https://www.zhipin.com/job_detail/offline_page.html'), '对带缓存正文但页面已下线的链接进行了实时探测');
 
-// 验证进入 DeepSeek 评分池的候选不含已下线/404 链接，且携带 liveStatus/publishedAt
-const sentUrls = (capturedMatchPayload.searchResults || []).map(item => item.url);
-assert(!sentUrls.includes('https://www.shixiseng.com/intern/inn_dead_404'), '404 岗位未送入 DeepSeek 评分');
-assert(!sentUrls.includes('https://www.zhipin.com/job_detail/offline_page.html'), '正文提示已下线的岗位未送入 DeepSeek 评分');
-assert(!sentUrls.includes('https://www.liepin.com/job/stopped_001.shtml'), '摘要提示停招的岗位未送入 DeepSeek 评分');
-const activeInput = capturedMatchPayload.searchResults.find(item => item.url.includes('inn_active_ok'));
-assert.equal(activeInput?.liveStatus, 'listed', '实时验证在招的岗位标注 liveStatus=listed');
-assert.equal(activeInput?.publishedAt, '2026-12-23', '保留并透传 DeepSeek Search 发布时间');
-
-// 验证最终结果只保留真正可投递的在招岗位
-assert.equal(data.feed.jobs.length, 1, '仅保留 1 条有效在招岗位（实际 ' + data.feed.jobs.length + ' 条）');
-assert.equal(data.feed.jobs[0].url, 'https://www.shixiseng.com/intern/inn_active_ok');
-assert.equal(data.feed.jobs[0].status, 'listed');
-assert(data.closedFilteredCount >= 4, '统计并汇报已过滤的下线/过期岗位数（实际 ' + data.closedFilteredCount + '）');
+// 验证最终结果：规则识别 + 实时页面探测剔除已下线/停招岗位后，保留仍在招的真实岗位（无 AI 评分）
+const urls = data.feed.jobs.map(job => job.url).sort();
+assert.deepEqual(urls, [
+  'https://www.shixiseng.com/intern/inn_active_ok',
+  'https://www.shixiseng.com/intern/inn_expired_deadline',
+  'https://www.zhipin.com/job_detail/ai_marked_closed.html',
+].sort(), '保留仍在招岗位（实际 ' + JSON.stringify(urls) + '）');
+assert(data.feed.jobs.every(job => job.scores === null), '岗位不做 AI 评分');
+assert(data.feed.jobs.every(job => job.status === 'listed' || job.status === 'unknown'), '保留岗位状态为在招或待核');
+assert(data.closedFilteredCount >= 2, '统计并汇报已过滤的下线/过期岗位数（实际 ' + data.closedFilteredCount + '）');
 assert(data.feed.note.includes('已自动过滤'), '结果说明中展示已自动过滤的下线/过期岗位数量');
 
-console.log('PASS smoke-job-availability: 规则识别、实时页面探测、DeepSeek 提示词透传、AI closed 与过期截止过滤全部通过');
+console.log('PASS smoke-job-availability: 规则识别、实时页面探测与过期/下线过滤全部通过（已移除 AI 评分）');

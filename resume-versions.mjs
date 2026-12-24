@@ -109,14 +109,25 @@ function factStatusFor(record, snapshot) {
   });
 }
 
-// 版本陈列卡片的缩略预览：章节标题 + 条目名称（不含正文，随列表接口返回即可对应该份简历）
+// 版本陈列卡片的缩略预览：用真实简历内容渲染缩略图（章节 → 条目：标题/角色/时间/要点片段）
 function previewOf(version) {
   const sections = Array.isArray(version.sections) ? version.sections : [];
-  return sections.slice(0, 4).map(section => ({
-    title: String(section.title || '').slice(0, 30),
-    items: (Array.isArray(section.items) ? section.items : []).slice(0, 6)
-      .map(item => String(item?.title || '').slice(0, 80)).filter(Boolean),
-  }));
+  const clip = (value, limit) => String(value || '').replace(/\s+/g, ' ').trim().slice(0, limit);
+  return sections.slice(0, 5).map(section => ({
+    title: clip(section.title, 30),
+    items: (Array.isArray(section.items) ? section.items : []).slice(0, 6).map(item => ({
+      title: clip(item?.title, 70),
+      role: clip(item?.role, 24),
+      period: clip(item?.period, 24),
+      bullets: (Array.isArray(item?.bullets) ? item.bullets : []).slice(0, 3).map(text => clip(text, 76)).filter(Boolean),
+    })).filter(item => item.title),
+  })).filter(section => section.items.length);
+}
+// 旧索引里的 preview 只有标题字符串：判断是否需要按新结构回填
+function previewIsCurrent(entry) {
+  if (typeof entry?.contact !== 'string' || !Array.isArray(entry?.preview) || !entry.preview.length) return false;
+  return entry.preview.every(section => Array.isArray(section?.items) &&
+    section.items.every(item => item && typeof item === 'object' && Array.isArray(item.bullets)));
 }
 
 function summaryOf(version) {
@@ -241,7 +252,7 @@ async function listVersions(bucket, resumePath) {
   let changed = false;
   const versions = [];
   for (const entry of index.versions) {
-    if (Array.isArray(entry?.preview) && typeof entry.contact === 'string') { versions.push(entry); continue; }
+    if (previewIsCurrent(entry)) { versions.push(entry); continue; }
     try {
       const object = await bucket.get(versionKey(hash, entry.versionId));
       if (!object) { versions.push(entry); continue; }

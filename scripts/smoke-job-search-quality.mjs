@@ -30,6 +30,7 @@ const origin = 'https://jobs.test.invalid';
 const IRRELEVANT = { title: '游戏营销运营实习生 - 虚构公司', url: 'https://www.nowcoder.com/jobs/detail/999999', summary: '负责游戏活动策划与社群运营', site_name: '牛客网' };
 const WEAK_ONLY = { title: '市场营销管培生（集团总部） - 虚构集团', url: 'https://www.shixiseng.com/intern/777777', summary: '轮岗培养综合管理方向', site_name: '实习僧' };
 let aiCalls = 0;
+const aiModes = [];
 let webScenario = '';
 const webQueries = [];
 const backupQueries = [];
@@ -71,6 +72,7 @@ globalThis.fetch = async function (url, options) {
   if (t.includes('api.deepseek.com/chat/completions')) {
     aiCalls++;
     const payload = JSON.parse(JSON.parse(options.body).messages[1].content);
+    aiModes.push(payload.mode);
     let out;
     if (payload.mode === 'job_search_plan') {
       // 故意返回与用户词无关的关键词，验证用户词优先
@@ -120,26 +122,26 @@ const runDirection = async (name, keywords) => {
   return { name, res: res.data, jobs, scored, pending };
 };
 
-/* 1. 金融行研：20–50 个岗位、评分前 10、待评估其余、batchId、用户词优先、无关岗位被过滤 */
+/* 1. 金融行研：真实岗位按搜索相关度排序，不再调用 AI 评分 */
 {
   const r = await runDirection('金融行研', '金融行研');
-  assert(r.jobs.length >= 20 && r.jobs.length <= 50, '岗位数 20-50（实际 ' + r.jobs.length + '）');
-  assert.equal(r.scored.length, 10, 'AI 只评前 10（实际 ' + r.scored.length + '）');
-  assert(r.pending.length >= 10, '其余为待评估');
-  assert(r.pending.every(j => j.scores === null), '待评估岗位无虚构评分');
+  assert(r.jobs.length >= 20 && r.jobs.length <= 100, '岗位数 20-100（实际 ' + r.jobs.length + '）');
+  assert(r.jobs.every(j => j.scores === null), '岗位不再带 AI 评分');
+  assert(r.jobs.every(j => j.tier === 'related'), '强相关岗位均进入主列表');
+  assert(r.jobs.every((j, i, list) => i === 0 || (list[i - 1].relevance || 0) >= (j.relevance || 0)), '主列表按搜索相关度降序');
   assert(r.jobs.every(j => j.batch === r.res.batchId), '本次岗位均带 batchId');
   assert(r.res.queries[0].includes('金融行研'), '用户关键词优先（queries[0]=' + r.res.queries[0] + '）');
   assert(!r.jobs.some(j => j.title.includes('游戏营销')), '明显无关岗位被过滤');
   assert(r.jobs.every(j => /^https:\/\//.test(j.url) && j.checked), '真实链接与核验日期保留');
-  assert(aiCalls >= 2, 'AI 调用发生（规划+评分）');
+  assert(aiCalls >= 1, 'AI 调用发生（搜索规划）');
+  assert(aiModes.every(mode => mode === 'job_search_plan'), '搜岗只调用搜索规划，不再调用 AI 评分：' + JSON.stringify([...new Set(aiModes)]));
 }
 
-/* 2. 快消市场：精确命中优先，仅泛化词命中的游戏营销岗不得混入待评估区 */
+/* 2. 快消市场：与搜索词无关的游戏营销岗不得混入结果 */
 {
   const r = await runDirection('快消市场', '快消 市场营销');
-  const scoredTitles = r.scored.map(j => j.title).join('|');
-  assert(!r.scored.some(j => j.title.includes('游戏营销')), '游戏营销未进评分池（评分池：' + scoredTitles.slice(0, 80) + '…）');
-  assert(!r.jobs.some(j => j.title.includes('游戏营销')), '仅泛化词命中的岗位不得混入待评估区');
+  assert(!r.jobs.some(j => j.title.includes('游戏营销')), '与搜索词无关的岗位被过滤');
+  assert(r.jobs.every(j => (j.relevance || 0) > 0), '结果均与搜索词相关');
 }
 
 /* 3. 咨询 / 后端开发：行业同义词召回 */
@@ -159,15 +161,12 @@ const runDirection = async (name, keywords) => {
   assert(batches.size >= 2, '历史批次与本次批次并存（实际 ' + batches.size + ' 批）');
 }
 
-/* 5. 按需评分：rematch 后待评估岗位获得评分 */
+/* 5. AI 评分 / 重新匹配功能已移除 */
 {
-  const r = await runDirection('按需评分', '金融行研');
-  const pendingBefore = r.pending.length;
-  assert(pendingBefore > 0);
   const rematch = await send('/api/jobs/rematch', { data: {} });
-  assert.equal(rematch.status, 200);
-  const scoredAfter = rematch.data.feed.jobs.filter(j => j.scores !== null).length;
-  assert(scoredAfter > 10, 'rematch 后更多岗位获得评分（实际 ' + scoredAfter + '）');
+  assert.equal(rematch.status, 404, '重新匹配接口已移除（实际 ' + rematch.status + '）');
+  const r = await runDirection('无评分', '金融行研');
+  assert(r.jobs.length >= 20 && r.jobs.every(j => j.scores === null), '岗位不带 AI 评分');
 }
 
 /* 6. 类型组合检索与同公司不同岗位去重 */
@@ -176,12 +175,12 @@ const runDirection = async (name, keywords) => {
   assert(intern.jobs.length >= 8, '实习类型组合检索有结果（实际 ' + intern.jobs.length + '）');
   assert(intern.jobs.every(j => !/全职/.test(j.title)), '实习类型过滤后不含全职岗（实际 ' + intern.jobs.length + ' 岗）');
   const dedupe = await runDirection('同公司不同岗位', '金融行研');
-  const sameCompany = dedupe.jobs.filter(j => j.company.includes('示例公司'));
-  const uniqueTitles = new Set(sameCompany.map(j => j.title));
+  const uniqueTitles = new Set(dedupe.jobs.map(j => j.title));
   assert(uniqueTitles.size >= 2, '同公司不同岗位不误删（' + uniqueTitles.size + ' 个不同岗位）');
+  assert.equal(new Set(dedupe.jobs.map(j => j.url)).size, dedupe.jobs.length, '同一岗位链接只保留一条');
 }
 
-/* 7. 三层分级：拓展推荐（仅弱相关）排最后且明确标注，不混入核心结果 */
+/* 7. 分层：拓展推荐（仅弱相关）排最后且明确标注，不混入核心结果 */
 {
   const r = await runDirection('三层分级', '快消 市场营销');
   const weak = r.jobs.find(j => j.title.includes('市场营销管培生'));
@@ -191,8 +190,8 @@ const runDirection = async (name, keywords) => {
   const relatedIndex = r.jobs.findIndex(j => j.tier === 'related');
   const weakIndex = r.jobs.indexOf(weak);
   assert(weakIndex > relatedIndex || relatedIndex === -1, '拓展推荐排在相关岗位之后');
-  const core = r.jobs.slice(0, r.scored.length);
-  assert(core.every(j => j.tier !== 'extended'), '拓展推荐不混入核心（评分）结果');
+  const core = r.jobs.slice(0, Math.max(0, relatedIndex));
+  assert(core.every(j => j.tier !== 'extended'), '拓展推荐不混入核心（相关）结果');
 }
 
 /* 8. 行业同义词、用户职能词和选中城市都进入网页查询；过滤后继续尝试备用渠道。 */

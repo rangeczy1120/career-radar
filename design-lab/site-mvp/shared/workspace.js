@@ -31,15 +31,16 @@
   toast.style.cssText = 'position:fixed;left:50%;bottom:28px;transform:translateX(-50%) translateY(10px);z-index:120;max-width:min(520px,90vw);padding:10px 18px;border:1px solid rgb(242 239 230 / 16%);border-radius:0;background:#14352A;color:#F2EFE6;font:13px/1.5 "Source Han Sans SC","PingFang SC",sans-serif;letter-spacing:.02em;opacity:0;pointer-events:none;transition:opacity .18s ease,transform .18s ease;box-shadow:0 8px 22px rgb(20 53 42 / 22%)';
   document.body.append(toast);
   let toastTimer;
-  function showToast(message) {
+  function showToast(message, { sticky = false, duration = 3200 } = {}) {
     toast.textContent = message;
     toast.style.opacity = '1';
     toast.style.transform = 'translateX(-50%) translateY(0)';
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => {
+    // sticky：停留到下一次 showToast（用于 AI 生成/改写进行中的提示）
+    if (!sticky) toastTimer = setTimeout(() => {
       toast.style.opacity = '0';
       toast.style.transform = 'translateX(-50%) translateY(10px)';
-    }, 3200);
+    }, duration);
   }
 
   function renderDocPageHtml({ name, contact, target, sections, note }) {
@@ -155,7 +156,6 @@
       builder: null,
       selectedJobId: '',
       selectedMaterials: new Set(),
-      selectedTips: new Set(),
       expandedTipGroups: new Set(),
       templateId: 'finance-classic',
       name: '',
@@ -164,23 +164,10 @@
       draft: null, // result from POST /api/resume-builder/draft
       items: [],   // flat editable items for /export
       busy: false,
-      hasCandidate: false, // 是否已导入自己的经历/简历（未导入时不展示演示岗位自带的匹配分）
-      feedIsDemo: true, // 岗位目录仍是演示数据（匹配分未按用户简历重新计算）
+      pendingTrim: null, // AI 草稿超出一页 A4 时待触发的自动精简请求
     };
 
-    const jobScore = job => (job?.scores || []).reduce((a, b) => a + (Number(b) || 0), 0);
-    const matchReady = () => state.hasCandidate && !state.feedIsDemo;
     const currentJob = () => state.jobs.find(j => j.id === state.selectedJobId) || null;
-    function hasCandidateData(profileData, resumeData) {
-      const profile = profileData?.profile || {};
-      if ((profile.experiences || []).some(exp => exp.state !== 'archived')) return true;
-      if (!resumeData) return false;
-      if (String(resumeData.summary || '').trim()) return true;
-      const basics = resumeData.basics || {};
-      if ((basics.education || []).length || (basics.skills || []).length || (basics.campus || []).length) return true;
-      return (resumeData.materials || []).length > 0;
-    }
-
     function isMaterialEligible(item) {
       const counts = state.resume?.confirmedFactCounts;
       const briefs = new Set(state.resume?.projectBriefIds || []);
@@ -247,7 +234,7 @@
       if (jobMark) jobMark.textContent = (job.company || '岗').slice(0, 1);
       if (jobLine) {
         const city = (job.cities || []).slice(0, 2).join('/');
-        jobLine.textContent = [job.title, job.company, city, matchReady() ? `匹配 ${jobScore(job)} 分` : ''].filter(Boolean).join(' · ');
+        jobLine.textContent = [job.title, job.company, city].filter(Boolean).join(' · ');
       }
       if (jobHint) { jobHint.textContent = ''; jobHint.hidden = true; }
 
@@ -256,7 +243,6 @@
       const usable = (state.resume?.materials || []).filter(isMaterialEligible);
       const validSaved = savedSel.filter(id => usable.some(m => m.id === id));
       state.selectedMaterials = new Set(validSaved.length ? validSaved : usable.slice(0, 4).map(m => m.id));
-      state.selectedTips = new Set();
       renderMaterials();
       renderSuggestions();
       if (!state.draft) renderPaper();
@@ -358,16 +344,6 @@
       if (/补充|缺少|缺乏|未体现|建议加入|增加|量化|数据|成果|指标|经历|项目/.test(t)) return 'content';
       return 'wording';
     }
-    function syncTipStatus() {
-      if (!suggestionsBox) return;
-      const el = $('[data-tip-status]', suggestionsBox);
-      if (!el) return;
-      const n = state.selectedTips.size;
-      // F-08：实时数量 + 已有草稿时明确提示建议已更新、重新生成后生效
-      const suffix = state.draft ? '建议已更新，重新生成后生效' : '重新生成后生效';
-      el.textContent = n ? `已选 ${n} 条 · ${suffix}` : '';
-      el.hidden = !n;
-    }
     function renderSuggestions() {
       if (!suggestionsBox) return;
       const job = currentJob();
@@ -399,13 +375,10 @@
           const rest = list.length - visible.length;
           return `<div class="suggest-cat">
             <p class="suggest-cat-title">${group.label}<span>${list.length}</span></p>
-            ${visible.map(({ idx, text }) => `
-              <label class="suggest-card" style="display:block;cursor:pointer">
-                <div style="display:flex;align-items:flex-start;gap:7px">
-                  <input type="checkbox" data-tip-box value="${idx}" ${state.selectedTips.has(idx) ? 'checked' : ''}>
-                  <p class="suggest-tip-text" title="${esc(text)}">${esc(text)}</p>
-                </div>
-              </label>`).join('')}
+            ${visible.map(({ text }) => `
+              <div class="suggest-card">
+                <p class="suggest-tip-text" title="${esc(text)}">${esc(text)}</p>
+              </div>`).join('')}
             ${rest > 0
               ? `<button class="v2-textbtn suggest-more" type="button" data-tip-more="${group.key}">展开更多（${rest}）</button>`
               : (expanded && list.length > 2 ? `<button class="v2-textbtn suggest-more" type="button" data-tip-more="${group.key}">收起</button>` : '')}
@@ -414,9 +387,8 @@
         if (cats) html += `<div class="suggest-group"><p class="suggest-group-title">改写建议</p>${cats}</div>`;
       }
       if (!html) html = '<p class="hint">选择岗位后显示改写建议。</p>';
-      suggestionsBox.innerHTML = html + '<p class="suggest-selected" data-tip-status hidden></p>';
+      suggestionsBox.innerHTML = html;
       if (suggestCountEl) suggestCountEl.textContent = `${focus.length + tips.length} 条`;
-      syncTipStatus();
     }
 
     // 依据栏 · 引用整理状态（展开/收起长引用原文）
@@ -544,6 +516,16 @@
         ${sectionsHtml || '<div class="paper-empty"><strong>暂无内容</strong><p>请先到「经历库」导入或添加经历。</p></div>'}
       `;
       renderCitations();
+      requestAnimationFrame(syncPaperOverflow);
+    }
+
+    // 简历预览固定为 A4 比例：内容超出时打上 data-overflow 并提示（AI 重新生成时按岗位需求删减内容）
+    function syncPaperOverflow() {
+      if (!paper) return;
+      const overflow = paper.scrollHeight > paper.clientHeight + 2;
+      paper.dataset.overflow = String(overflow);
+      const chip = $('[data-doc-overflow]');
+      if (chip) chip.hidden = !overflow;
     }
 
     function readInlineEditsFromPaper() {
@@ -569,38 +551,67 @@
       }
     }
 
-    async function handleGenerateDraft() {
-      if (state.busy) { showToast('正在处理中，请稍候。'); return; }
+    // 当前岗位可用的改写建议（与后端 suggestionsFor 对应：detail.rewrite 优先，否则用 resume 一句建议）
+    const suggestionListFor = job => (job?.detail?.rewrite?.length ? job.detail.rewrite : (job?.resume ? [job.resume] : []));
+    const nextPaint = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+
+    // rewrite=true：「AI 改写」键——携带全部改写建议重新生成；trim=true：上一版超出 A4 一页后的自动精简
+    async function handleGenerateDraft({ rewrite = false, trim = false, silent = false } = {}) {
+      if (state.busy) { if (!silent) showToast('正在处理中，请稍候。'); return; }
       const job = currentJob();
-      if (!job) { showToast('请先选择一个目标岗位。'); return; }
+      if (!job) { if (!silent) showToast('请先选择一个目标岗位。'); return; }
       const materials = [...state.selectedMaterials];
       if (!materials.length) {
-        showToast('请先在左侧勾选至少 1 条已确认的经历素材（或先去经历库确认事实）。');
+        if (!rewrite && !silent) showToast('请先在左侧勾选至少 1 条已确认的经历素材（或先去经历库确认事实）。');
         return;
       }
+      const suggestions = rewrite ? suggestionListFor(job).map((_, idx) => idx) : [];
       state.busy = true;
-      updateStatus('正在生成简历…', '生成中…', 'info');
-      showToast('正在生成简历，请稍候…');
+      if (rewrite) {
+        // 进度提示：屏幕中下方的墨绿色提示条（停留到结果返回）
+        showToast(trim ? 'AI 正在删减次要内容，把简历压缩到一页 A4…' : '正在按改写建议更新简历…', { sticky: true });
+      } else {
+        updateStatus(trim ? '正在自动精简简历…' : '正在生成简历…', trim ? '精简中…' : '生成中…', 'info');
+        showToast(trim ? 'AI 正在删减次要内容，把简历压缩到一页 A4…' : '正在生成简历，请稍候…', { sticky: true });
+      }
       try {
         const result = await api.draftResume({
           job: job.id,
           template: state.templateId,
           materials,
           mode: 'deepseek',
-          suggestions: [...state.selectedTips],
+          suggestions,
+          ...(trim && { trim: true }),
         });
         state.draft = result;
         state.items = (result.sections || []).flatMap(sec => sec.items || []);
         renderPaper();
         renderSuggestions();
         saveDraftForCurrentJob();
+        // 等布局完成再判断：简历预览固定为一页 A4，超出时自动让 AI 按岗位相关性再精简一次
+        await nextPaint();
+        const overflow = Boolean(paper && paper.scrollHeight > paper.clientHeight + 2);
         updateStatus('草稿已就绪并自动保存 · 点击文字可直接编辑', '岗位定制', 'ok');
-        showToast('简历已生成，可直接编辑正文，然后导出 Word 或保存版本。');
+        if (overflow && !trim) {
+          state.pendingTrim = { rewrite };
+          showToast('AI 正在删减次要内容，把简历压缩到一页 A4…', { sticky: true });
+        } else if (trim) {
+          showToast(overflow
+            ? 'AI 已自动删减，但简历仍超出 A4 一页，请手动删减次要内容。'
+            : 'AI 已删减次要内容，简历已压缩到一页 A4 内。', { duration: 6000 });
+        } else if (rewrite) {
+          showToast('AI 改写完成，简历预览已更新。');
+        } else {
+          showToast('简历已生成，可直接编辑正文，然后导出 Word 或保存版本。');
+        }
       } catch (err) {
         updateStatus('', '生成失败', 'err');
         showToast(err.message || '生成简历失败。');
       } finally {
         state.busy = false;
+        const pending = state.pendingTrim;
+        state.pendingTrim = null;
+        if (pending) handleGenerateDraft({ rewrite: pending.rewrite, trim: true });
       }
     }
 
@@ -792,15 +803,6 @@
       if (!state.draft) renderPaper();
     });
 
-    suggestionsBox?.addEventListener('change', event => {
-      const box = event.target.closest('[data-tip-box]');
-      if (!box) return;
-      const idx = Number(box.value);
-      if (box.checked) state.selectedTips.add(idx);
-      else state.selectedTips.delete(idx);
-      syncTipStatus();
-    });
-
     paper?.addEventListener('paste', event => {
       if (!event.target.closest('[contenteditable="true"]')) return;
       event.preventDefault();
@@ -820,8 +822,10 @@
 
     paper?.addEventListener('input', () => {
       readInlineEditsFromPaper();
+      requestAnimationFrame(syncPaperOverflow);
       if (state.draft) scheduleDraftAutosave();
     });
+    window.addEventListener('resize', () => requestAnimationFrame(syncPaperOverflow));
 
     pdfInput?.addEventListener('change', async () => {
       const file = pdfInput.files?.[0];
@@ -882,6 +886,7 @@
         return;
       }
       if (event.target.closest('[data-action="generate-draft"]')) { handleGenerateDraft(); return; }
+      if (event.target.closest('[data-action="ai-rewrite"]')) { handleGenerateDraft({ rewrite: true }); return; }
       if (event.target.closest('[data-action="export-docx"]')) { handleExportDocx(); return; }
       if (event.target.closest('[data-action="save-version"]')) { handleSaveVersion(); return; }
       if (event.target.closest('[data-action="save-selection"]')) { handleSaveSelection(); return; }
@@ -950,13 +955,11 @@
       updateStatus('正在加载…', '加载中', 'info');
       try {
         await api.ready;
-        const [feed, resume, builder, profileData] = await Promise.all([
-          api.getJobs(), api.getResume(), api.getBuilder(), Promise.resolve(api.getCareerProfile?.()).catch(() => null),
+        const [feed, resume, builder] = await Promise.all([
+          api.getJobs(), api.getResume(), api.getBuilder(),
         ]);
-        state.feedIsDemo = /合成演示数据/.test(String(feed.note || ''));
-        state.hasCandidate = hasCandidateData(profileData, resume);
-        state.jobs = (feed.jobs || []).slice();
-        if (matchReady()) state.jobs.sort((a, b) => jobScore(b) - jobScore(a));
+        // 岗位按搜索相关度排序（无相关度字段时保持原顺序）
+        state.jobs = (feed.jobs || []).slice().sort((a, b) => (Number(b.relevance) || 0) - (Number(a.relevance) || 0));
         state.resume = resume;
         state.builder = builder;
         state.name = resume.basics?.name || '';
@@ -974,7 +977,7 @@
 
         if (jobSelect) {
           jobSelect.innerHTML = state.jobs.length
-            ? state.jobs.map(j => `<option value="${esc(j.id)}">${esc(j.company)} · ${esc(j.title)}${matchReady() ? ` · ${jobScore(j)} 分` : ''}</option>`).join('')
+            ? state.jobs.map(j => `<option value="${esc(j.id)}">${esc(j.company)} · ${esc(j.title)}</option>`).join('')
             : '<option value="">暂无岗位</option>';
         }
 
@@ -1105,7 +1108,9 @@
         contact: v.contact || '',
         sections: (Array.isArray(v.preview) ? v.preview : []).map(section => ({
           title: section.title,
-          items: (section.items || []).map(title => ({ title })),
+          items: (section.items || []).map(item => typeof item === 'string'
+            ? { title: item, role: '', period: '', bullets: [] }
+            : { title: item?.title || '', role: item?.role || '', period: item?.period || '', bullets: Array.isArray(item?.bullets) ? item.bullets : [] }),
         })),
         items: null,
         sectionsLoaded: false,
@@ -1284,6 +1289,14 @@
       return Number.isNaN(t) ? Number.MAX_SAFE_INTEGER : t;
     }
     const roleKey = v => (v.target || (v.jobTitle ? [v.jobCompany, v.jobTitle].filter(Boolean).join(' · ') : '') || '未指定岗位').trim();
+    // 展台默认展示刚刚制作并保存的最新版本；还没有任何版本时才退回基础简历
+    function defaultShowcaseId() {
+      const real = allVersions
+        .map((v, index) => ({ v, index, time: v.isBackendBase ? -1 : versionTime(v) }))
+        .filter(entry => !entry.v.isBackendBase)
+        .sort((a, b) => b.time - a.time || a.index - b.index);
+      return (real[0]?.v || allVersions[0])?.id || '';
+    }
     function sortVersions(list) {
       if (wallSort !== 'role') return [...list].sort((a, b) => versionTime(b) - versionTime(a));
       const groups = new Map();
@@ -1333,6 +1346,28 @@
       }
     }
 
+    // 版本陈列缩略图：用该版本的真实简历内容（姓名/联系方式/目标岗位/章节/条目/要点）渲染
+    function miniResumeHtml(v) {
+      const contact = cleanStr(v.contact || '').slice(0, 80);
+      const sections = (v.sections || []).slice(0, 6).map(sec => {
+        const items = (sec.items || []).slice(0, 6).map(item => {
+          const obj = typeof item === 'string' ? { title: item, role: '', period: '', bullets: [] } : (item || {});
+          const itemTitle = cleanStr(obj.title || '');
+          const meta = [cleanStr(obj.role || ''), cleanStr(obj.period || '')].filter(Boolean).join(' · ');
+          const bullets = (obj.bullets || []).map(line => cleanStr(String(line))).filter(Boolean).slice(0, 3);
+          if (!itemTitle && !bullets.length) return '';
+          return `<div class="mini-item"><div class="mini-work"><b>${esc(itemTitle)}</b>${meta ? `<span>${esc(meta)}</span>` : ''}</div>${bullets.length ? `<ul>${bullets.map(line => `<li>${esc(line)}</li>`).join('')}</ul>` : ''}</div>`;
+        }).join('');
+        return items ? `<h4>${esc(cleanStr(sec.title || ''))}</h4>${items}` : '';
+      }).join('');
+      return `
+        <div class="doc-mini" aria-hidden="true">
+          <div class="mini-name"><b>${esc(cleanStr(v.name || '未填写姓名'))}</b>${contact ? `<span>${esc(contact)}</span>` : ''}</div>
+          ${v.target ? `<p class="mini-role">目标岗位：${esc(cleanStr(v.target))}</p>` : ''}
+          ${sections || '<p class="mini-empty">暂无正文预览</p>'}
+        </div>`;
+    }
+
     function renderWall() {
       const q = (search?.value || '').trim().toLowerCase();
       visibleVersions = sortVersions(allVersions.filter(v => {
@@ -1347,19 +1382,12 @@
         return;
       }
       wall.innerHTML = visibleVersions.map(v => {
-        const firstItems = (v.sections || []).slice(0, 3).map(sec =>
-          `<h4>${esc(sec.title)}</h4><p>${esc((sec.items || []).map(i => i.title).join(' · ') || '—')}</p>`
-        ).join('');
         const checked = checkedVersions.has(v.id);
         return `
           <article class="v-card${picked.includes(v.id) ? ' is-picked' : ''}" data-version="${esc(v.id)}" data-status="${esc(v.status)}" ${v.id === currentId ? 'aria-current="true"' : ''}>
             <div class="v-thumb">
               <label class="v-check" title="勾选后可批量删除"><input type="checkbox" data-wall-check="${esc(v.id)}" aria-label="选择版本：${esc(v.title)}" ${checked ? 'checked' : ''}></label>
-              <div class="doc-mini" aria-hidden="true">
-                <div class="mini-name"><b>${esc(v.name)}</b><span>${esc((v.contact || '').slice(0, 40))}</span></div>
-                <p class="mini-work">${esc(v.target)}</p>
-                ${firstItems}
-              </div>
+              ${miniResumeHtml(v)}
             </div>
             <div class="v-body">
               <div class="v-foot" style="justify-content:flex-start">
@@ -1408,7 +1436,7 @@
       }
       syncStats();
       const isEmpty = allVersions.length === 0;
-      if (!allVersions.some(v => v.id === currentId)) currentId = allVersions[0]?.id || '';
+      if (!allVersions.some(v => v.id === currentId)) currentId = defaultShowcaseId();
       if (exhibitEl) exhibitEl.hidden = isEmpty;
       if (wallHeadEl) wallHeadEl.hidden = isEmpty;
       if (versionsBarEl) versionsBarEl.hidden = isEmpty;

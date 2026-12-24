@@ -1,7 +1,7 @@
 const educationHeading = /^(?:教育(?:背景|经历|与课程|情况)?|学业背景|education(?:albackground)?)[：:]?$/i;
-const projectHeading = /^(?:(?:项目|科研项目|课程项目|技术项目)(?:经历|经验)?|项目(?:与|及|和|[／/])?(?:竞赛|比赛|实习|实践|校园|科研)(?:经历|经验)?|(?:研究|实践|科研)(?:与|及|和|[／/])(?:实习|实践|研究|科研)(?:经历|经验)|(?:研究|实践|实训)(?:经历|经验)|科研经历|projects?(?:&competitions?)?|projectexperiences?|researchprojects?)[：:]?$/i;
+const projectHeading = /^(?:(?:项目|科研项目|课程项目|技术项目)(?:经历|经验)?|项目(?:与|及|和|[／/])?(?:竞赛|比赛|实习|实践|校园|科研)(?:经历|经验)?|(?:研究|实践|科研)(?:与|及|和|[／/])(?:实习|实践|研究|科研)(?:经历|经验)|(?:研究|实践|实训)(?:经历|经验)|科研经历|(?:主要|个人|重要|相关)经历|projects?(?:&competitions?)?|projectexperiences?|researchprojects?)[：:]?$/i;
 const competitionHeading = /^(?:(?:比赛|竞赛|参赛)(?:经历|经验)?|competitions?|competitionexperience)[：:]?$/i;
-const internshipHeading = /^(?:(?:实习|工作|社会实践)(?:经历|经验)?|experiences?|internships?|internship(?:experience)?|workexperience|professionalexperience)[：:]?$/i;
+const internshipHeading = /^(?:(?:实习|工作|社会实践|实践)(?:经历|经验)?|experiences?|internships?|internship(?:experience)?|workexperience|professionalexperience)[：:]?$/i;
 const campusHeading = /^(?:(?:校园|组织|社团|学工|学生工作|志愿服务)(?:经历|活动|经验)?|学工[／/与及]校园活动|课外活动|activities|extracurricular(?:activities)?|leadership|volunteer(?:ing|experience)?)[：:]?$/i;
 const skillsHeading = /^(?:(?:专业|技术|个人)?技[能巧](?:(?:与|及|和|[、／/])?证书)?|资格证书|skills|certifications)[：:]?$/i;
 const otherHeading = /^(?:(?:比赛|竞赛|实习|工作|校园|组织|社会实践|志愿服务|活动|培训|游戏|兴趣|爱好|特长)(?:经历|经验|爱好)?|(?:专业|技术|个人)?技能(?:与证书|及证书|证书)?|其他(?:信息)?|资格证书|个人(?:简介|总结|兴趣|爱好)|所获荣誉|获奖情况|获奖(?:经历|奖项)?|荣誉(?:奖项)?|奖项|语言能力|(?:work|professional|internship)experience|gamingexperience|gameexperience|hobbies|interests|activities|skills|awards|certifications)[：:]?$/i;
@@ -236,14 +236,30 @@ function groupedBullets(lines, merge = true) {
   return entries.filter(Boolean).slice(0, 6).map(item => clipText(item, 450));
 }
 
+// 校园 / 学生组织类关键词：即使简历把学生会经历写在「项目经历」等板块下，也归到校园活动
+const campusHint = /(?:学生会|研究生会|学生社团|社团联合会|社联|社团|协会|团委|团总支|团支部|党支部|党总支|班委|班委会|班长|团支书|学习委员|宣传委员|组织委员|生活委员|体育委员|文艺委员|学生助理|辅导员助理|助管|导生|迎新|支教|志愿服务|青年志愿者|志愿者|红十字会|艺术团|礼仪队|主持队|广播站|辩论队|记者团|校友会|校园大使|学生代表|学代会|自管会|朋辈|学生工作)/;
+
 export function parseResumeText(text, { mergeWrapped = true } = {}) {
   const lines = String(text || '').split(/\r?\n/).map(cleanPdfLine).filter(Boolean);
   const blocks = { header: [], education: [], projects: [], competitions: [], internships: [], campus: [], skills: [], other: [] };
+  // 「其他」类板块按标题分段保留（如 游戏经历 / 获奖情况），避免整块内容被丢弃
+  const otherBlocks = [];
   let current = 'header';
+  let currentOther = null;
   for (const line of lines) {
     const heading = sectionType(line);
-    if (heading) current = heading;
-    else blocks[current].push(line);
+    if (heading) {
+      current = heading;
+      currentOther = heading === 'other' ? { heading: line.replace(/\s+/g, ' ').trim(), lines: [] } : null;
+      if (currentOther) otherBlocks.push(currentOther);
+      continue;
+    }
+    if (current === 'other' && currentOther) {
+      currentOther.lines.push(line);
+      blocks.other.push(line);
+    } else {
+      blocks[current].push(line);
+    }
   }
   const heading = blocks.header.slice(0, 12);
   const identity = heading.find(line => /^姓名\s*[：:]/.test(line))?.match(/^姓名\s*[：:]\s*([^\s|｜]+)/)?.[1] ||
@@ -258,6 +274,38 @@ export function parseResumeText(text, { mergeWrapped = true } = {}) {
   const phones = (header.match(mobilePattern) || []).map(phone => phone.replace(/[\s-]/g, ''));
   const mail = header.match(emailPattern) || [];
   const competitionHint = /(?:竞赛|大赛|挑战赛|数模|建模|APMCM|杯|cup|competition|award|prize|honorable|finalist|contest)/i;
+  // 逐条判定类型：标题带校园/学生组织关键词 → campus（即使写在项目经历板块下）；
+  // 标题像比赛 → competition；其余保持所在板块的默认类型
+  const classify = (item, fallback) => {
+    const title = String(item?.title || '');
+    if (fallback !== 'competition' && campusHint.test(title)) return 'campus';
+    if (fallback !== 'competition' && competitionHint.test(title)) return 'competition';
+    if (fallback === 'other' && campusHint.test(String(item?.notes || ''))) return 'campus';
+    return fallback;
+  };
+  const mapped = (blockLines, fallback) => groupedProjects(blockLines, mergeWrapped)
+    .map(item => enrichResumeItem({ ...item, type: classify(item, fallback) }));
+  const otherItems = [];
+  for (const block of otherBlocks) {
+    const label = block.heading.replace(/\s*[A-Za-z&＆|｜·].*$/, '').replace(/[：:]$/, '').trim() || block.heading;
+    // 首行是要点符号（PDF 换行会让后续续行看起来像标题）时整段按要点列表处理，不拆条目
+    const bulletList = block.lines.length > 0 && bullet.test(block.lines[0]);
+    if (!bulletList) {
+      const groups = groupedProjects(block.lines, mergeWrapped);
+      if (groups.length) {
+        for (const item of groups) {
+          const fallback = /奖|荣誉|冠军|亚军|季军/.test(item.title || '') ? 'competition' : 'other';
+          otherItems.push(enrichResumeItem({ ...item, type: classify(item, fallback) }));
+        }
+        continue;
+      }
+    }
+    // 纯要点式段落（如「游戏经历」）：整段作为一条经历保留，不再丢弃
+    if (block.lines.length && /(?:经历|经验|活动|爱好)$/.test(label)) {
+      const notes = clipText(block.lines.map(line => line.replace(bullet, '').trim()).filter(Boolean).join('\n'), 1200);
+      if (notes) otherItems.push({ title: label.slice(0, 60), notes, type: classify({ title: label, notes }, 'other') });
+    }
+  }
   return {
     readable: lines.length > 0,
     rawText: lines.join('\n').slice(0, 7800),
@@ -265,9 +313,11 @@ export function parseResumeText(text, { mergeWrapped = true } = {}) {
       contact: [...new Set([...phones.slice(0, 1), ...mail.slice(0, 1)])].join(' · '), education: groupedEducation(blocks.education, mergeWrapped),
       campus: groupedBullets(blocks.campus, mergeWrapped), skills: groupedBullets(blocks.skills, mergeWrapped) },
     projects: [
-      ...groupedProjects(blocks.projects, mergeWrapped).map(item => enrichResumeItem(competitionHint.test(item.title) ? { ...item, type: 'competition' } : item)),
-      ...groupedProjects(blocks.internships, mergeWrapped).map(item => enrichResumeItem({ ...item, type: 'internship' })),
-      ...groupedProjects(blocks.competitions, mergeWrapped).map(item => enrichResumeItem({ ...item, type: 'competition' })),
+      ...mapped(blocks.projects, 'project'),
+      ...mapped(blocks.internships, 'internship'),
+      ...mapped(blocks.competitions, 'competition'),
+      ...mapped(blocks.campus, 'campus'),
+      ...otherItems,
     ],
   };
 }

@@ -258,6 +258,12 @@ export async function careerProfileEndpoint(env, request, url) {
       else if (action === '/project-sources/brief/auto' || action === '/project-sources/brief/edit') {
         await projectSourcePost(env, owner, record, action, data);
       }
+      else if (action === '/project-sources/delete') {
+        const outcome = await projectSourcePost(env, owner, record, action, data);
+        const saved = await writeResume(env.BUCKET, owner, record, revision);
+        if (!saved) throw new CareerProfileError('检测到并发更新，已保存的资料保持原样。', 409);
+        return json({ ...view(record, saved.etag), deletedSourceId: outcome?.deleted || data.sourceId, briefRestored: outcome?.restored === true });
+      }
       else if (action === '/organize-from-resume') {
         const organizedCount = await organizeProjectsFromResume(env, owner, record, data.force === true);
         if (!organizedCount) return json({ ...view(record, revision), organizedCount: 0 });

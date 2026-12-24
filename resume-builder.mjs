@@ -343,7 +343,10 @@ const writingPrompt =
   '每条要点用 2 至 16 字具体关键词开头，词组体现能力或动作，例如“报告证据核验”“药房流程拆解”。不要用“项目背景”“项目职责”“个人贡献”“项目成果”等通用模板词。' +
   '正文紧接关键词写清真实动作和结果，避免复述关键词或堆砌 JD 术语。注意写清自己负责与团队共同完成的区别。' +
   '不补造工具、日期、项目影响、上线、岗位名称、个人领导职责或数字。保留素材原有数字写法与统计口径。' +
-  '如果日期或角色无据用空字符串。每条正文最多 180 字，按与 JD 的相关程度排序。';
+  '如果日期或角色无据用空字符串。每条正文最多 180 字，按与 JD 的相关程度排序。' +
+  '简历预览固定为一页 A4：所有内容必须控制在一页以内（正文合计约 900–1200 字）。素材多或内容超出时，' +
+  '依据 JD 优先保留最相关的项目与要点（每个条目通常 2–3 条），删去与目标岗位无关、重复或次要的内容，突出岗位重点，' +
+  '不要把所有素材都写进去；若给出了 suggestions（改写建议），按建议增删改要点，让简历更贴合岗位。';
 
 const citationPrompt = '条目含 projectReferences 时，综合当前项目简介与切题原文。条目含 approvedFacts 时以其中事实为限。' +
   '每条有引用材料的要点都须带 factIds 数组，填写当前条目的引用编号，如 R1。条目的 id 使用其编号，如 E1。' +
@@ -474,7 +477,7 @@ function acceptDraft(result, remaining, items, issues, rankings, jd) {
   return omitted;
 }
 
-async function deepseekDraft(key, inputs) {
+async function deepseekDraft(key, inputs, { trim = false } = {}) {
   const focus = await analyzeJob(key, inputs.job);
   const remaining = modelCards(inputs.facts);
   const items = [];
@@ -484,13 +487,19 @@ async function deepseekDraft(key, inputs) {
   let issues = new Set();
   for (const retry of [false, true]) {
     if (!remaining.size) break;
-    const instructions = retry ? '上次未通过校验。每个项目可以先写一条确实有资料支持的要点。' +
+    const retryNote = retry ? '上次未通过校验。每个项目可以先写一条确实有资料支持的要点。' +
       [...issues].map(code => correction[code]).join('') : '';
+    // 上一版草稿在预览里超出一页 A4：要求 AI 按岗位相关性删减次要内容，压回一页
+    const trimNote = trim
+      ? '上一版简历预览超出 A4 一页。请按 JD 相关性大幅精简：只保留与岗位最相关的要点，每个条目最多 2 条要点、每条尽量不超过 60 字，' +
+        '经历条目总数不超过 4 个，删去重复、次要或与目标岗位无关的内容，突出岗位重点，确保整份简历排进一页 A4。'
+      : '';
+    const instructions = retryNote + trimNote;
     const facts = [...remaining.values()].map(card => card.model);
     issues = new Set();
     try {
       const result = await callDeepSeek(key, writingPrompt + priorityPrompt + citationPrompt + instructions,
-        { ...inputs, facts, jdPriorities: focus }, retry ? { maxTokens: 5300, timeout: 30_000 } : { maxTokens: 6000, timeout: 42_000 });
+        { ...inputs, facts, jdPriorities: focus, ...(trim && { trim: true }) }, retry ? { maxTokens: 5300, timeout: 30_000 } : { maxTokens: 6000, timeout: 42_000 });
       omittedPoints += acceptDraft(result, remaining, items, issues, rankings, jd);
     } catch (error) {
       if (error instanceof DeepSeekFormatError) issues.add('format');
@@ -573,7 +582,7 @@ async function draft(env, resumePath, storageKey, data, findJob) {
     delete inputs.facts[index].approvedFacts;
   }));
   const fields = template.fields.includes('简历内容') ? template.fields : outlineNativeWord(template.source).fields;
-  const result = await deepseekDraft(key, inputs);
+  const result = await deepseekDraft(key, inputs, { trim: data.trim === true });
   const draftedItems = result.sections.flatMap(section => section.items);
   const draftedCategories = new Set(draftedItems.map(item => item.category));
   const defaults = defaultResumeBasics(record).filter(item => !draftedCategories.has(item.category));
