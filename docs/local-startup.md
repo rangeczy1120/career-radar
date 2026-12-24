@@ -23,4 +23,5 @@ node scripts\preview-career-profile.mjs   # 启动本地预览服务（默认 12
 | 页面按钮"无反应" | 请通过本服务的 http 地址访问；**不要**双击 `dist\offline.html`（离线页只支持岗位浏览与收藏，后端功能已改为给出明确提示），**不要**用静态托管/文件方式直接打开页面 |
 | 无法登录旧账号 | 预览服务默认内存存储，重启后账号数据清空；需要持久化可在启动命令后加存储目录参数，如 `node scripts\preview-career-profile.mjs 18777 .local-data` |
 | 想用真实 DeepSeek | 复制 `.env.example` 为 `.env` 并填入 `DEEPSEEK_API_KEY`；未配置时自动使用演示模式 |
+| 免配 Key 直接体验 | 访问在线托管版 <https://career-radar-workbench.netlify.app>（向维护者获取访问密码即可） |
 | 停服务 | 关闭最小化的"Career Radar 本地预览服务"窗口 |
