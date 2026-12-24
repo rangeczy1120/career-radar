@@ -264,6 +264,8 @@
 
     /* ---------- F-06/F-07 草稿持久化与岗位切换 ---------- */
     let draftSaveTimer;
+    let suggestRegenTimer = 0;
+    let suggestRegenPending = false;
     // 保存当前岗位草稿（含纸面未保存编辑与个人信息/模板选择）；草稿与正式版本独立，只写本机作用域存储
     function saveDraftForCurrentJob() {
       const job = currentJob();
@@ -363,8 +365,8 @@
       const el = $('[data-tip-status]', suggestionsBox);
       if (!el) return;
       const n = state.selectedTips.size;
-      // F-08：实时数量 + 已有草稿时明确提示建议已更新、重新生成后生效
-      const suffix = state.draft ? '建议已更新，重新生成后生效' : '重新生成后生效';
+      // 勾选改写建议后：有草稿时自动重新生成并刷新预览，无需手动再点「生成简历」
+      const suffix = state.draft ? '将按勾选建议更新预览' : '点击「生成简历」后生效';
       el.textContent = n ? `已选 ${n} 条 · ${suffix}` : '';
       el.hidden = !n;
     }
@@ -544,6 +546,16 @@
         ${sectionsHtml || '<div class="paper-empty"><strong>暂无内容</strong><p>请先到「经历库」导入或添加经历。</p></div>'}
       `;
       renderCitations();
+      requestAnimationFrame(syncPaperOverflow);
+    }
+
+    // 简历预览固定为 A4 比例：内容超出时打上 data-overflow 并提示（AI 重新生成时按岗位需求删减内容）
+    function syncPaperOverflow() {
+      if (!paper) return;
+      const overflow = paper.scrollHeight > paper.clientHeight + 2;
+      paper.dataset.overflow = String(overflow);
+      const chip = $('[data-doc-overflow]');
+      if (chip) chip.hidden = !overflow;
     }
 
     function readInlineEditsFromPaper() {
@@ -569,18 +581,18 @@
       }
     }
 
-    async function handleGenerateDraft() {
-      if (state.busy) { showToast('正在处理中，请稍候。'); return; }
+    async function handleGenerateDraft({ silent = false } = {}) {
+      if (state.busy) { if (!silent) showToast('正在处理中，请稍候。'); return; }
       const job = currentJob();
-      if (!job) { showToast('请先选择一个目标岗位。'); return; }
+      if (!job) { if (!silent) showToast('请先选择一个目标岗位。'); return; }
       const materials = [...state.selectedMaterials];
       if (!materials.length) {
-        showToast('请先在左侧勾选至少 1 条已确认的经历素材（或先去经历库确认事实）。');
+        if (!silent) showToast('请先在左侧勾选至少 1 条已确认的经历素材（或先去经历库确认事实）。');
         return;
       }
       state.busy = true;
-      updateStatus('正在生成简历…', '生成中…', 'info');
-      showToast('正在生成简历，请稍候…');
+      updateStatus(silent ? '正在按勾选建议更新简历…' : '正在生成简历…', silent ? '更新中…' : '生成中…', 'info');
+      if (!silent) showToast('正在生成简历，请稍候…');
       try {
         const result = await api.draftResume({
           job: job.id,
@@ -595,13 +607,25 @@
         renderSuggestions();
         saveDraftForCurrentJob();
         updateStatus('草稿已就绪并自动保存 · 点击文字可直接编辑', '岗位定制', 'ok');
-        showToast('简历已生成，可直接编辑正文，然后导出 Word 或保存版本。');
+        showToast(silent ? '已按勾选建议更新简历预览。' : '简历已生成，可直接编辑正文，然后导出 Word 或保存版本。');
       } catch (err) {
         updateStatus('', '生成失败', 'err');
         showToast(err.message || '生成简历失败。');
       } finally {
         state.busy = false;
+        if (suggestRegenPending) { suggestRegenPending = false; scheduleSuggestionRegenerate(); }
       }
+    }
+
+    // 勾选/取消改写建议后，若有 AI 草稿就自动重新生成（短防抖），实时刷新简历预览
+    function scheduleSuggestionRegenerate() {
+      clearTimeout(suggestRegenTimer);
+      if (!state.draft || !state.selectedMaterials.size) return;
+      if (state.busy) { suggestRegenPending = true; return; }
+      suggestRegenTimer = setTimeout(() => {
+        if (state.busy) { suggestRegenPending = true; return; }
+        handleGenerateDraft({ silent: true });
+      }, 400);
     }
 
     async function handleExportDocx() {
@@ -799,6 +823,7 @@
       if (box.checked) state.selectedTips.add(idx);
       else state.selectedTips.delete(idx);
       syncTipStatus();
+      scheduleSuggestionRegenerate();
     });
 
     paper?.addEventListener('paste', event => {
@@ -820,8 +845,10 @@
 
     paper?.addEventListener('input', () => {
       readInlineEditsFromPaper();
+      requestAnimationFrame(syncPaperOverflow);
       if (state.draft) scheduleDraftAutosave();
     });
+    window.addEventListener('resize', () => requestAnimationFrame(syncPaperOverflow));
 
     pdfInput?.addEventListener('change', async () => {
       const file = pdfInput.files?.[0];
@@ -1105,7 +1132,9 @@
         contact: v.contact || '',
         sections: (Array.isArray(v.preview) ? v.preview : []).map(section => ({
           title: section.title,
-          items: (section.items || []).map(title => ({ title })),
+          items: (section.items || []).map(item => typeof item === 'string'
+            ? { title: item, role: '', period: '', bullets: [] }
+            : { title: item?.title || '', role: item?.role || '', period: item?.period || '', bullets: Array.isArray(item?.bullets) ? item.bullets : [] }),
         })),
         items: null,
         sectionsLoaded: false,
@@ -1333,6 +1362,28 @@
       }
     }
 
+    // 版本陈列缩略图：用该版本的真实简历内容（姓名/联系方式/目标岗位/章节/条目/要点）渲染
+    function miniResumeHtml(v) {
+      const contact = cleanStr(v.contact || '').slice(0, 80);
+      const sections = (v.sections || []).slice(0, 6).map(sec => {
+        const items = (sec.items || []).slice(0, 6).map(item => {
+          const obj = typeof item === 'string' ? { title: item, role: '', period: '', bullets: [] } : (item || {});
+          const itemTitle = cleanStr(obj.title || '');
+          const meta = [cleanStr(obj.role || ''), cleanStr(obj.period || '')].filter(Boolean).join(' · ');
+          const bullets = (obj.bullets || []).map(line => cleanStr(String(line))).filter(Boolean).slice(0, 3);
+          if (!itemTitle && !bullets.length) return '';
+          return `<div class="mini-item"><div class="mini-work"><b>${esc(itemTitle)}</b>${meta ? `<span>${esc(meta)}</span>` : ''}</div>${bullets.length ? `<ul>${bullets.map(line => `<li>${esc(line)}</li>`).join('')}</ul>` : ''}</div>`;
+        }).join('');
+        return items ? `<h4>${esc(cleanStr(sec.title || ''))}</h4>${items}` : '';
+      }).join('');
+      return `
+        <div class="doc-mini" aria-hidden="true">
+          <div class="mini-name"><b>${esc(cleanStr(v.name || '未填写姓名'))}</b>${contact ? `<span>${esc(contact)}</span>` : ''}</div>
+          ${v.target ? `<p class="mini-role">目标岗位：${esc(cleanStr(v.target))}</p>` : ''}
+          ${sections || '<p class="mini-empty">暂无正文预览</p>'}
+        </div>`;
+    }
+
     function renderWall() {
       const q = (search?.value || '').trim().toLowerCase();
       visibleVersions = sortVersions(allVersions.filter(v => {
@@ -1347,19 +1398,12 @@
         return;
       }
       wall.innerHTML = visibleVersions.map(v => {
-        const firstItems = (v.sections || []).slice(0, 3).map(sec =>
-          `<h4>${esc(sec.title)}</h4><p>${esc((sec.items || []).map(i => i.title).join(' · ') || '—')}</p>`
-        ).join('');
         const checked = checkedVersions.has(v.id);
         return `
           <article class="v-card${picked.includes(v.id) ? ' is-picked' : ''}" data-version="${esc(v.id)}" data-status="${esc(v.status)}" ${v.id === currentId ? 'aria-current="true"' : ''}>
             <div class="v-thumb">
               <label class="v-check" title="勾选后可批量删除"><input type="checkbox" data-wall-check="${esc(v.id)}" aria-label="选择版本：${esc(v.title)}" ${checked ? 'checked' : ''}></label>
-              <div class="doc-mini" aria-hidden="true">
-                <div class="mini-name"><b>${esc(v.name)}</b><span>${esc((v.contact || '').slice(0, 40))}</span></div>
-                <p class="mini-work">${esc(v.target)}</p>
-                ${firstItems}
-              </div>
+              ${miniResumeHtml(v)}
             </div>
             <div class="v-body">
               <div class="v-foot" style="justify-content:flex-start">

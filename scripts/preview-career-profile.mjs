@@ -187,14 +187,19 @@ function mockDeepSeekResponse(data) {
   if (data.jd) return { priorities: [{ jdId: data.jd[0].id, keyword: '资料核验', task: '检查来源和记录。' }] };
   if (data.job) {
     return {
-      items: data.facts.map(item => ({
-        id: item.id, title: item.title, role: '', period: '',
-        bullets: item.projectReferences ? item.projectReferences.filter(ref => ref.kind !== 'background').slice(0, 2).map(fact => ({
-          keyword: '项目交付', text: fact.text.replace(/\r?\n/g, ' ').slice(0, 180), factIds: [fact.id],
-        })) : item.approvedFacts ? item.approvedFacts.slice(0, 2).map(fact => ({
-          keyword: '经历证据', text: fact.text, factIds: [fact.id],
-        })) : [{ keyword: '素材核验', text: item.description }],
-      })),
+      items: (data.facts || []).map(item => {
+        const refs = Array.isArray(item.projectReferences) ? item.projectReferences : [];
+        const facts = Array.isArray(item.approvedFacts) ? item.approvedFacts : [];
+        // 参考资料可能只有项目概览（background），此时也要能写出带引用的要点
+        const bullets = refs.length
+          ? refs.slice(0, 2).map(fact => ({
+            keyword: '项目交付', text: String(fact.text || '').replace(/\r?\n/g, ' ').slice(0, 180), factIds: [fact.id],
+          }))
+          : facts.length
+            ? facts.slice(0, 2).map(fact => ({ keyword: '经历证据', text: String(fact.text || ''), factIds: [fact.id] }))
+            : [{ keyword: '素材核验', text: String(item.description || item.evidence || item.title || '经历描述').replace(/\r?\n/g, ' ').slice(0, 180) }];
+        return { id: item.id, title: item.title, role: '', period: '', bullets };
+      }),
     };
   }
   if (data.mode === 'project_brief') {

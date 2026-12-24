@@ -62,13 +62,14 @@
       research: '比赛经历',
       skill: '技能',
       education: '技能',
-      other: '项目经历',
+      other: '其他经历',
     };
     const UI_TO_TYPE = {
       '项目经历': 'project',
       '实习经历': 'internship',
       '校园活动': 'organization',
       '比赛经历': 'competition',
+      '其他经历': 'other',
       '技能': 'skill',
     };
     const FACT_STATUS_META = {
@@ -563,7 +564,7 @@
             <label class="v2-field">经历名称<input name="title" type="text" value="${isNew ? '' : esc(record.title)}" required></label>
             <label class="v2-field">类型
               <select name="type">
-                ${['项目经历', '实习经历', '校园活动', '比赛经历', '技能'].map(type => `<option${record?.type === type ? ' selected' : ''}>${type}</option>`).join('')}
+                ${['项目经历', '实习经历', '校园活动', '比赛经历', '其他经历', '技能'].map(type => `<option${record?.type === type ? ' selected' : ''}>${type}</option>`).join('')}
               </select>
             </label>
             <label class="v2-field">开始时间（如 2026-03）<input name="start" type="text" placeholder="2026-03" value="${isNew ? '' : esc(record.start)}"></label>

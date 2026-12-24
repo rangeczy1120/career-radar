@@ -34,8 +34,14 @@ export const industrySynonyms = {
   金融: ['金融', '证券', '券商', '银行', '保险', '量化', '风控', '投资', '资本市场', '投研', '研究员', '固收', '权益'],
   证券: ['证券', '券商', '研究所', '行业研究', '行研', '分析师'],
   咨询: ['咨询', '战略咨询', '管理咨询', '咨询顾问', 'PTA'],
-  快消: ['快消', '快速消费品', '消费品', '零售', '品牌', '渠道', '市场部'],
+  // 「快消」只保留行业本身的强同义词；品牌/渠道/零售/市场部是泛化职能词，降为软相关（0.5 分），
+  // 否则搜「快消」会把游戏渠道经理、零售种植专家等无关岗位也当成相关召回。
+  快消: ['快消', '快速消费品', '消费品'],
   互联网: ['互联网', '产品运营', '用户增长'],
+};
+// 行业软相关词：只作弱相关（0.5 分），不参与召回扩展
+const softSynonymTerms = {
+  快消: ['零售', '品牌', '渠道', '市场部'],
 };
 export const roleSynonyms = {
   投行: ['投行', '投资银行', 'IBD', '承做', '承销'],
@@ -78,24 +84,33 @@ export function expandUserKeywords(raw) {
   return expanded.slice(0, 10);
 }
 
-// 关键词相关性：用户词精确命中 2 分，行业/职能强同义词 1 分，泛化职能词 0.5 分
+function synonymHit(word, text) {
+  for (const [key, terms] of [...Object.entries(industrySynonyms), ...Object.entries(roleSynonyms)]) {
+    if ((key === word || terms.includes(word)) && terms.some(term => text.includes(term))) return true;
+  }
+  return false;
+}
+function softSynonymHit(word, text) {
+  for (const [key, terms] of Object.entries(softSynonymTerms)) {
+    if ((key === word || terms.includes(word)) && terms.some(term => text.includes(term))) return true;
+  }
+  return false;
+}
+// 关键词相关性（标准更严，宁缺毋滥）：
+// - 用户词：标题精确命中 2 分，仅在摘要命中 1 分（泛化职能词/类型词只计 0.5）
+// - 行业/职能强同义词：标题命中 1 分，仅摘要命中 0.5 分
+// - 软同义词（如 快消→品牌/渠道/零售）：只计 0.5 分，进入「拓展推荐」层而不混入相关区
 export function keywordRelevance(item, userWords) {
-  const text = (item.title || '') + ' ' + (item.snippet || '');
+  const title = String(item.title || '');
+  const snippet = String(item.snippet || '');
   let score = 0;
   for (const word of userWords) {
-    // 泛化职能词/类型词精确命中仅计弱相关（0.5），避免跨行业泛化词抬高相关性
-    if (text.includes(word)) { score += weakTerms.includes(word) ? 0.5 : 2; continue; }
-    let hit = false;
-    for (const synonyms of Object.values(industrySynonyms)) {
-      if ((word === Object.keys(industrySynonyms).find(k => industrySynonyms[k] === synonyms) || synonyms.includes(word)) && synonyms.some(term => text.includes(term))) { hit = true; break; }
-    }
-    if (!hit) {
-      for (const synonyms of Object.values(roleSynonyms)) {
-        if ((word === Object.keys(roleSynonyms).find(k => roleSynonyms[k] === synonyms) || synonyms.includes(word)) && synonyms.some(term => text.includes(term))) { hit = true; break; }
-      }
-    }
-    if (hit) { score += 1; continue; }
-    if (weakTerms.includes(word) && text.includes(word)) score += 0.5;
+    const weak = weakTerms.includes(word);
+    if (title.includes(word)) { score += weak ? 0.5 : 2; continue; }
+    if (snippet.includes(word)) { score += weak ? 0.5 : 1; continue; }
+    if (synonymHit(word, title)) { score += 1; continue; }
+    if (synonymHit(word, snippet)) { score += 0.5; continue; }
+    if (softSynonymHit(word, title) || softSynonymHit(word, snippet)) { score += 0.5; continue; }
   }
   return score;
 }
@@ -1341,25 +1356,29 @@ export async function runSearchPipeline(env, key, candidate, body, deps, hooks =
   // F-03 岗位类型条件（实习/全职/校招）：组合检索，命中标题或摘要才保留
   const typedResults = rawResults.filter(item => matchesRequestedType(item, typeFilters));
 
-  // F-03：用户有关键词时按相关性过滤明显无关岗位；供给充足（≥12 条）才丢弃 0 相关条目，避免空结果
+  // F-03：用户有关键词时只保留相关岗位（相关性 > 0），不再用 0 相关的网页结果凑数——搜索结果必须对得上搜索词
   let candidates = typedResults;
   let pendingThreshold = 0;
   if (userWords.length) {
     const ranked = typedResults.map(item => ({ item, relevance: keywordRelevance(item, userWords) }))
       .sort((a, b) => b.relevance - a.relevance);
     const relevant = ranked.filter(entry => entry.relevance > 0).map(entry => entry.item);
-    // 待评估岗位门槛：强相关（≥1）供给充足（≥8 条）时不混入弱相关；否则放宽到 0.5；再不足则保留全部
     const strong = ranked.filter(entry => entry.relevance >= 1).map(entry => entry.item);
-    // 只要有少量强相关（≥3 条）就坚持 ≥1 门槛，避免弱相关混入待评估区；不足才放宽避免空结果
-    pendingThreshold = strong.length >= 3 ? 1 : (relevant.length >= 8 ? 0.5 : 0);
-    candidates = relevant.length >= 12 ? relevant.slice(0, 50) : ranked.map(entry => entry.item).slice(0, 50);
+    // 只要有强相关（≥1 条）就坚持 ≥1 门槛：弱相关/软相关只进「拓展推荐」，不混入待评估区
+    pendingThreshold = strong.length >= 1 ? 1 : (relevant.length >= 8 ? 0.5 : 0);
+    if (!relevant.length) {
+      throw new DiscoveryError('未找到与「' + keywords + '」直接相关的岗位，可换一个更常见的岗位/行业关键词后重试。', 502, 'NO_SEARCH_RESULTS');
+    }
+    candidates = relevant.slice(0, 50);
   }
 
   const { items: enriched, closedFiltered: preClosedFiltered } = await phase('fetching', () => enrichTopResults(candidates, today));
   // F-03 检索与评分分离：前 10 进入 AI 评分池（相关供给 ≥5 时排除 0 相关条目），其余保持「待评估」真实岗位
   const enrichedRanked = enriched.map(item => ({ item, relevance: userWords.length ? keywordRelevance(item, userWords) : 1 }));
+  const strongSupply = enrichedRanked.filter(entry => entry.relevance >= 1).length;
   const relevantSupply = enrichedRanked.filter(entry => entry.relevance >= 0.5).length;
-  const poolFloor = relevantSupply >= 5 ? 0.5 : 0;
+  // 存在强相关岗位时评分池只收强相关（≥1），软相关/弱相关不进入 AI 评分与待评估区
+  const poolFloor = strongSupply >= 1 ? 1 : (relevantSupply >= 5 ? 0.5 : 0);
   const scoringPool = enrichedRanked
     .filter(entry => entry.relevance >= poolFloor)
     .sort((a, b) => {

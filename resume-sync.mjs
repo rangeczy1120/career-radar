@@ -1,9 +1,9 @@
 import { CareerProfileError, migrateProfile, profileForRecord, replaceProfile } from './career-profile-core.mjs';
 
-const syncVersion = 2;
+const syncVersion = 3;
 const text = (value, limit) => typeof value === 'string' ? value.trim().slice(0, limit) : '';
 const nameKey = value => value.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
-const matchableTypes = new Set(['project', 'competition', 'internship', 'employment', 'research']);
+const matchableTypes = new Set(['project', 'competition', 'internship', 'employment', 'research', 'organization', 'other']);
 const activeProjects = profile => profile.experiences.filter(item => matchableTypes.has(item.type) && item.state === 'active');
 const fail = (message, status) => { throw new CareerProfileError(message, status); };
 
@@ -145,6 +145,8 @@ function linkProject(profile, candidate, target) {
   const changes = {};
   if (candidate.type === 'competition' && target.type === 'project') changes.type = 'competition';
   if (candidate.type === 'internship' && target.type === 'project') changes.type = 'internship';
+  if (candidate.type === 'organization' && target.type === 'project') changes.type = 'organization';
+  if (candidate.type === 'other' && target.type === 'project') changes.type = 'other';
   if (candidate.notes && !target.brief && !target.facts.length) {
     changes.brief = briefFromResume(candidate.notes);
     changes.facts = factsFromResume(candidate.notes);
@@ -178,7 +180,9 @@ export function syncUploadedResume(record, snapshot, fileUpdated, revision, forc
   let linked = 0;
   for (const item of snapshot.projects.slice(0, 48)) {
     const title = text(item?.title, 120);
-    const type = item?.type === 'competition' ? 'competition' : item?.type === 'internship' ? 'internship' : 'project';
+    const resumeType = item?.type;
+    const type = resumeType === 'competition' ? 'competition' : resumeType === 'internship' ? 'internship'
+      : resumeType === 'campus' ? 'organization' : resumeType === 'other' ? 'other' : 'project';
     const normalized = nameKey(title);
     const key = type === 'competition' ? 'competition:' + normalized : normalized;
     if (normalized.length < 2 || received.has(key)) continue;
