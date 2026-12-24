@@ -97,6 +97,12 @@
       <div class="v2-discover-foot">
         <div class="v2-discover-status">
           <p class="v2-note" data-discover-status role="status"></p>
+          <div class="v2-progress" data-discover-progress hidden>
+            <span class="v2-progress-track" role="progressbar" aria-label="全网检索进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" data-discover-progress-track>
+              <span class="v2-progress-bar" data-discover-progress-bar></span>
+            </span>
+            <b class="v2-progress-pct" data-discover-progress-pct>0%</b>
+          </div>
         </div>
         <div class="v2-discover-actions">
           <button class="v2-act v2-act--primary" type="button" data-action="run-discover">开始检索 <span class="arrow" aria-hidden="true">↗</span></button>
@@ -169,7 +175,7 @@
 </svg>
 
 <script src="shared/api-client.js?v=20261222d"></script>
-<script src="shared/workspace-v2.js?v=20261223a"></script>
+<script src="shared/workspace-v2.js?v=20261224a"></script>
 <script src="shared/auth-nav.js?v=20261215c"></script>
 <script src="shared/fluid.js?v=20261213u"></script>
 </body>
