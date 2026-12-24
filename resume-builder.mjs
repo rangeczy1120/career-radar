@@ -477,7 +477,7 @@ function acceptDraft(result, remaining, items, issues, rankings, jd) {
   return omitted;
 }
 
-async function deepseekDraft(key, inputs) {
+async function deepseekDraft(key, inputs, { trim = false } = {}) {
   const focus = await analyzeJob(key, inputs.job);
   const remaining = modelCards(inputs.facts);
   const items = [];
@@ -487,13 +487,19 @@ async function deepseekDraft(key, inputs) {
   let issues = new Set();
   for (const retry of [false, true]) {
     if (!remaining.size) break;
-    const instructions = retry ? '上次未通过校验。每个项目可以先写一条确实有资料支持的要点。' +
+    const retryNote = retry ? '上次未通过校验。每个项目可以先写一条确实有资料支持的要点。' +
       [...issues].map(code => correction[code]).join('') : '';
+    // 上一版草稿在预览里超出一页 A4：要求 AI 按岗位相关性删减次要内容，压回一页
+    const trimNote = trim
+      ? '上一版简历预览超出 A4 一页。请按 JD 相关性大幅精简：只保留与岗位最相关的要点，每个条目最多 2 条要点、每条尽量不超过 60 字，' +
+        '经历条目总数不超过 4 个，删去重复、次要或与目标岗位无关的内容，突出岗位重点，确保整份简历排进一页 A4。'
+      : '';
+    const instructions = retryNote + trimNote;
     const facts = [...remaining.values()].map(card => card.model);
     issues = new Set();
     try {
       const result = await callDeepSeek(key, writingPrompt + priorityPrompt + citationPrompt + instructions,
-        { ...inputs, facts, jdPriorities: focus }, retry ? { maxTokens: 5300, timeout: 30_000 } : { maxTokens: 6000, timeout: 42_000 });
+        { ...inputs, facts, jdPriorities: focus, ...(trim && { trim: true }) }, retry ? { maxTokens: 5300, timeout: 30_000 } : { maxTokens: 6000, timeout: 42_000 });
       omittedPoints += acceptDraft(result, remaining, items, issues, rankings, jd);
     } catch (error) {
       if (error instanceof DeepSeekFormatError) issues.add('format');
@@ -576,7 +582,7 @@ async function draft(env, resumePath, storageKey, data, findJob) {
     delete inputs.facts[index].approvedFacts;
   }));
   const fields = template.fields.includes('简历内容') ? template.fields : outlineNativeWord(template.source).fields;
-  const result = await deepseekDraft(key, inputs);
+  const result = await deepseekDraft(key, inputs, { trim: data.trim === true });
   const draftedItems = result.sections.flatMap(section => section.items);
   const draftedCategories = new Set(draftedItems.map(item => item.category));
   const defaults = defaultResumeBasics(record).filter(item => !draftedCategories.has(item.category));

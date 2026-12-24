@@ -380,12 +380,13 @@
 
 
 /* jobs: search */
-.v2-job-toolbar{position:sticky;top:66px;z-index:40;display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:12px 0;border-bottom:1px solid var(--v2-line-strong);background:var(--v2-paper)}
+.v2-job-toolbar{position:sticky;top:66px;z-index:40;display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:14px 0;border-bottom:1px solid var(--v2-line-strong);background:var(--v2-paper)}
 .v2-job-toolbar .v2-search{max-width:320px;flex-basis:260px}
-.v2-job-toolbar .v2-count{margin-left:auto}
+.v2-job-toolbar .v2-count{margin-left:auto;padding-right:16px}
 .v2-job-toolbar .v2-link{font-size:12px}
 .v2-jobs-browser{display:grid;grid-template-columns:minmax(350px,.82fr) minmax(0,1.18fr);border-bottom:1px solid var(--v2-line-strong);background:var(--v2-paper)}
 .v2-jobs-list-pane{min-width:0;border-right:1px solid var(--v2-line)}
+.v2-jobs-list-pane .v2-load-more{display:inline-flex;margin:14px 18px 20px;padding:4px 0;white-space:nowrap}
 .v2-job-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:12px 18px;border-bottom:1px solid var(--v2-line);position:relative}
 .v2-job-row:hover{background:rgb(255 255 255 / 55%)}
 .v2-job-row.is-selected{background:var(--surface);box-shadow:inset 2px 0 0 var(--moss)}
@@ -636,6 +637,9 @@
 .v2-resume .rail-head .step{white-space:nowrap;letter-spacing:.04em;font-size:10px}
 .v2-resume .rail-body{grid-template-columns:minmax(0,1fr);padding:10px 16px 16px;gap:11px}
 .v2-resume .rail-body .hint{margin:0;font-size:13px;line-height:1.7;color:var(--v2-muted)}
+.v2-resume .assist-rewrite{display:grid;gap:6px;padding-top:10px;padding-bottom:14px;border-top:1px solid var(--v2-line)}
+.v2-resume .assist-rewrite .v2-act{justify-self:start}
+.v2-resume .assist-rewrite .hint{font-size:11.5px;line-height:1.6;color:var(--v2-muted)}
 .v2-resume .assist-card .rail-head{color:var(--v2-muted)}
 .v2-resume .rail-links{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px}
 .v2-resume .v2-textbtn{font-size:13px}
@@ -829,6 +833,14 @@
 .v2 .exhibit-tag::before{background:var(--moss);box-shadow:0 0 0 3px rgb(80 107 66 / 14%)}
 .v2 .exhibit-zoom{font-family:var(--mono);font-size:9.5px;letter-spacing:.06em;color:var(--v2-faint)}
 .v2 .doc-page{border-radius:1px;box-shadow:0 18px 40px rgb(31 48 41 / 16%)}
+/* 版本展台：与 AI 简历预览同规格的固定 A4 纸张（210:297，内容超出时裁切并底部渐隐） */
+.v2-versions .exhibit-stage [data-exhibit-doc]{width:100%;display:grid;place-items:center}
+.v2-versions .exhibit-stage .doc-page{width:100%;max-width:720px;aspect-ratio:210/297;min-height:0;height:auto;font-size:12px;line-height:1.72;overflow:hidden;position:relative}
+.v2-versions .exhibit-stage .doc-page::after{content:"";position:absolute;left:0;right:0;bottom:0;height:46px;background:linear-gradient(180deg,rgb(255 255 255 / 0%),#fff 82%);pointer-events:none}
+@media (max-width:700px){
+  .v2-versions .exhibit-stage .doc-page{aspect-ratio:auto;min-height:620px;overflow:visible}
+  .v2-versions .exhibit-stage .doc-page::after{display:none}
+}
 .v2 .version-meta{border:1px solid var(--v2-line);border-radius:0;background:var(--v2-paper);padding:20px}
 .v2 .version-meta h2{font-size:26px}
 .v2 .version-meta .meta-list div{border-bottom:1px solid var(--v2-line);font-size:12.5px}

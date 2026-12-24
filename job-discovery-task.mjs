@@ -65,10 +65,13 @@ export async function createOrResumeTask(bucket, owner, body) {
   const taskId = await taskIdFor(owner, body);
   const existing = await readTaskRecord(bucket, owner, taskId);
   const now = Date.now();
-  if (existing && ['queued', 'running', 'completed'].includes(existing.status) && Date.now() - existing.updatedAt < taskTtlMs) {
+  // 只复用进行中的同参数任务（防止连点重复执行/重复计费）；
+  // 已完成/失败/中断的任务说明用户再次发起了搜索，必须重新执行，不能拿旧结果「秒回」
+  const staleRunning = existing?.status === 'running' && now - existing.updatedAt > staleRunningMs;
+  if (existing && ['queued', 'running'].includes(existing.status) && !staleRunning && now - existing.updatedAt < taskTtlMs) {
     return { taskId, status: existing.status, resumed: true };
   }
-  const run = existing?.status === 'failed' ? (existing.run || 0) + 1 : 1;
+  const run = (existing?.run || 0) + 1;
   const record = {
     taskId,
     owner,

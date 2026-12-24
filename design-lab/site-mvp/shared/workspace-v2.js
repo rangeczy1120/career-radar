@@ -1886,15 +1886,7 @@
       if (selectedIndex < firstIndex || selectedIndex >= Math.min(firstIndex + per, visible.length)) {
         state.selected = visible[firstIndex]?.id || null;
       }
-      const verifiedCount = list.filter(job => job.sourceState === '已核验').length;
-      if (countEl) {
-        const currentCount = state.lastBatch ? list.filter(job => job.batch === state.lastBatch).length : 0;
-        const historyCount = list.length - currentCount;
-        const historyNote = historyCount > 0 ? ` · 历史 ${historyCount} 个` : '';
-        countEl.textContent = list.length
-          ? `${list.length} 个岗位${currentCount ? ` · 本次 ${currentCount} 个` : ''}${historyNote}${verifiedCount ? ` · ${verifiedCount} 个已核验` : ''}`
-          : '0 个岗位';
-      }
+      if (countEl) countEl.textContent = `${list.length} 个岗位`;
       renderJobList(visible);
       if (loadMoreBtn) {
         loadMoreBtn.hidden = list.length <= searchShown;

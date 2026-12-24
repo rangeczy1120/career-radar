@@ -336,7 +336,7 @@ async function searchWithDeepSeek(query, apiKey, today = todayBeijing()) {
       'content-type': 'application/json',
       authorization: 'Bearer ' + apiKey,
     },
-    body: JSON.stringify({ query: String(query || '').slice(0, 128), count: 8, need_content: true }),
+    body: JSON.stringify({ query: String(query || '').slice(0, 128), count: 10, need_content: true }),
   });
   const data = await readSearchJson(response);
   const items = Array.isArray(data?.results) ? data.results : [];
@@ -428,7 +428,7 @@ async function searchWithNowcoder(keyword, preferredCities = []) {
     .trim();
   if (!cleanKw) return [];
 
-  const body = { query: cleanKw, page: 1, pageSize: 12 };
+  const body = { query: cleanKw, page: 1, pageSize: 20 };
   if (preferredCities.length === 1 && !['全国', '远程'].includes(preferredCities[0])) {
     body.jobCity = preferredCities[0];
   }
@@ -614,7 +614,7 @@ async function searchWithTencent(keyword, preferredCities = []) {
   const cleanKw = String(keyword || '').replace(/site:\S+/gi, '').trim();
   if (!cleanKw) return [];
   const url = 'https://careers.tencent.com/tencentcareer/api/post/Query?timestamp=' + Date.now() +
-    '&keyword=' + encodeURIComponent(cleanKw) + '&pageIndex=1&pageSize=8&language=zh-cn&area=cn';
+    '&keyword=' + encodeURIComponent(cleanKw) + '&pageIndex=1&pageSize=15&language=zh-cn&area=cn';
   const response = await fetch(url, {
     signal: AbortSignal.timeout(8000),
     headers: { 'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36' },
@@ -656,7 +656,7 @@ async function searchWithMeituan(keyword, preferredCities = []) {
       'content-type': 'application/json',
       'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
     },
-    body: JSON.stringify({ page: { pageNo: 1, pageSize: 8 }, keywords: cleanKw, jobShareType: '1' }),
+    body: JSON.stringify({ page: { pageNo: 1, pageSize: 15 }, keywords: cleanKw, jobShareType: '1' }),
   });
   const data = await readSearchJson(response);
   const rows = data?.data?.list;
@@ -694,8 +694,8 @@ async function searchWithGreenhouse(keywords, preferredCities = []) {
   const kwLower = keywords.map(k => String(k || '').toLowerCase()).filter(Boolean);
   const pickedBoards = greenhouseBoards
     .filter(board => !kwLower.length || board.tags.some(tag => kwLower.some(k => k.includes(tag.toLowerCase()) || tag.toLowerCase().includes(k))))
-    .slice(0, 3);
-  const boardsToQuery = pickedBoards.length ? pickedBoards : greenhouseBoards.slice(0, 2);
+    .slice(0, 4);
+  const boardsToQuery = pickedBoards.length ? pickedBoards : greenhouseBoards.slice(0, 3);
 
   const collected = [];
   await Promise.all(boardsToQuery.map(async board => {
@@ -714,7 +714,7 @@ async function searchWithGreenhouse(keywords, preferredCities = []) {
         const kwHit = !kwLower.length || kwLower.some(k => title.toLowerCase().includes(k) || /(?:quant|ai|ml|data|research|engineer|intern|software|analyst)/i.test(title));
         return locHit && kwHit;
       });
-      for (const job of chinaOrRemote.slice(0, 4)) {
+      for (const job of chinaOrRemote.slice(0, 8)) {
         if (!job?.title || !isSafePublicUrl(job?.absolute_url)) continue;
         const locName = String(job.location?.name || '');
         const city = normalizeCityName(locName) || (/remote/i.test(locName) ? '远程' : '上海');
@@ -849,7 +849,7 @@ async function runWebSearch(plan, preferredCities, env, requestedChannels, deepS
 
   await Promise.allSettled(tasks);
 
-  const results = interleaveByChannel(buckets, 50, 12);
+  const results = interleaveByChannel(buckets, 90, 18);
   const channelCounts = {};
   for (const item of results) {
     const label = item.engine || '全网多平台';
@@ -1369,7 +1369,7 @@ export async function runSearchPipeline(env, key, candidate, body, deps, hooks =
     if (!relevant.length) {
       throw new DiscoveryError('未找到与「' + keywords + '」直接相关的岗位，可换一个更常见的岗位/行业关键词后重试。', 502, 'NO_SEARCH_RESULTS');
     }
-    candidates = relevant.slice(0, 50);
+    candidates = relevant.slice(0, 80);
   }
 
   const { items: enriched, closedFiltered: preClosedFiltered } = await phase('fetching', () => enrichTopResults(candidates, today));
@@ -1395,7 +1395,7 @@ export async function runSearchPipeline(env, key, candidate, body, deps, hooks =
   const extendedCandidates = pendingRanked
     .filter(entry => entry.relevance >= 0.5 && entry.relevance < pendingThreshold)
     .map(entry => entry.item)
-    .slice(0, 20);
+    .slice(0, 30);
   const allowedUrls = new Set(enriched.map(item => item.url));
   const sourceByUrl = new Map(enriched.map(item => [item.url, item]));
   const aiJobs = await phase('matching', () => analyzeAndScoreJobs(key, env, candidate, scoringPool, preferredCities, scoringPool.length, today));
@@ -1422,7 +1422,7 @@ export async function runSearchPipeline(env, key, candidate, body, deps, hooks =
   const statusWeight = job => (job.status === 'listed' ? 0 : 1);
   const validJobs = [...scoredJobs, ...pendingJobs]
     .sort((a, b) => tierWeight(a) - tierWeight(b) || statusWeight(a) - statusWeight(b))
-    .slice(0, 60);
+    .slice(0, 100);
   if (!validJobs.length) {
     if (closedFiltered > 0) {
       throw new DiscoveryError('检索到的 ' + closedFiltered + ' 条岗位链接均已下线或超过截止日期，请调整关键词或城市重试。', 502, 'NO_ACTIVE_JOBS');

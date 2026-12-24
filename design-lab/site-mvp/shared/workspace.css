@@ -969,6 +969,14 @@ button.cal-day:hover{background:#FFFDF7}
   color:#111827;
   white-space:nowrap;
 }
+/* 空列不占位：按实际有内容的列自适应列宽，长比赛名/奖项不会被空列挤成窄列而突兀换行 */
+.paper.word-classic .work-head > span:empty,.doc-page.word-classic .work-head > span:empty{display:none}
+.paper.word-classic .work-head:has(.wh-mid:empty):has(.wh-right:empty),
+.doc-page.word-classic .work-head:has(.wh-mid:empty):has(.wh-right:empty){grid-template-columns:minmax(0,1fr)}
+.paper.word-classic .work-head:has(.wh-mid:empty):has(.wh-right:not(:empty)),
+.doc-page.word-classic .work-head:has(.wh-mid:empty):has(.wh-right:not(:empty)){grid-template-columns:minmax(0,1fr) auto}
+.paper.word-classic .work-head:has(.wh-mid:not(:empty)):has(.wh-right:empty),
+.doc-page.word-classic .work-head:has(.wh-mid:not(:empty)):has(.wh-right:empty){grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}
 .paper.word-classic ul,.doc-page.word-classic ul{
   margin:2px 0 6px;
   padding-left:16px;
