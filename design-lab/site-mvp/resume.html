@@ -17,9 +17,9 @@
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="stylesheet" href="shared/site.css?v=20261222a">
-<link rel="stylesheet" href="shared/workspace.css?v=20261224a">
-<link rel="stylesheet" href="shared/workspace-v2.css?v=20261224j">
+<link rel="stylesheet" href="shared/site.css?v=20261227d">
+<link rel="stylesheet" href="shared/workspace.css?v=20261227b">
+<link rel="stylesheet" href="shared/workspace-v2.css?v=20261227j">
 <link rel="stylesheet" href="shared/layout-guard.css?v=20261210f">
 <script src="shared/auth-guard.js?v=20261221a"></script>
 </head>
@@ -50,9 +50,18 @@
       <h1 class="v2-page-title">AI 简历</h1>
     </div>
     <div class="v2-page-actions v2-jobs-actions">
-      <button class="v2-act v2-act--primary" type="button" data-action="generate-draft">生成简历 <span class="arrow" aria-hidden="true">↗</span></button>
-      <button class="v2-act" type="button" data-action="save-version">保存版本</button>
-      <button class="v2-act" type="button" data-action="export-docx">导出 Word</button>
+      <button class="v2-btn v2-btn--primary" type="button" data-action="generate-draft">
+        <svg class="btn-ico btn-ico--lift" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v3m0 12v3M3 12h3m12 0h3m-2.6-6.4-2.1 2.1M8.7 15.3l-2.1 2.1m0-11.8 2.1 2.1m6.6 6.6 2.1 2.1"/></svg>
+        <span>生成简历</span>
+      </button>
+      <button class="v2-btn" type="button" data-action="save-version">
+        <svg class="btn-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 21l-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+        <span>保存版本</span>
+      </button>
+      <button class="v2-btn v2-btn--moss" type="button" data-action="export-docx">
+        <svg class="btn-ico btn-ico--down" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        <span>导出 Word</span>
+      </button>
     </div>
   </header>
 
@@ -78,39 +87,105 @@
     <section class="doc-stage" aria-label="简历文档">
       <div class="doc-toolbar">
         <div class="doc-tools">
-          <button class="tool-btn" type="button" aria-pressed="false" data-collapse="left"><span class="tool-caret" aria-hidden="true">‹</span>素材栏</button>
-          <button class="tool-btn" type="button" aria-pressed="false" data-collapse="right">建议栏<span class="tool-caret" aria-hidden="true">›</span></button>
+          <button class="tool-btn" type="button" aria-pressed="false" data-collapse="left">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="9" y1="4" x2="9" y2="20"/></svg>
+            <span class="tool-caret" aria-hidden="true">‹</span>
+            <span>素材栏</span>
+          </button>
+          <div class="doc-view-switch" role="tablist" aria-label="简历预览模式" data-view-switch data-active-mode="docx">
+            <button class="view-pill is-active" type="button" role="tab" aria-selected="true" data-preview-mode="docx">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
+              <span>Word 实景预览</span>
+            </button>
+            <button class="view-pill" type="button" role="tab" aria-selected="false" data-preview-mode="edit">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+              <span>直接编辑文字</span>
+            </button>
+          </div>
         </div>
-        <div class="doc-tools doc-status"><span data-doc-status></span><span class="chip warn" data-doc-chip></span><span class="chip warn" data-doc-overflow hidden>超出 A4 一页</span></div>
+        <div class="doc-tools doc-status">
+          <span data-doc-status></span>
+          <span class="chip warn" data-doc-chip></span>
+          <span class="chip warn" data-doc-overflow hidden>超出 A4 一页</span>
+          <button class="tool-btn" type="button" aria-pressed="false" data-collapse="right">
+            <span>AI 助手</span>
+            <span class="tool-caret" aria-hidden="true">›</span>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="15" y1="4" x2="15" y2="20"/></svg>
+          </button>
+        </div>
       </div>
 
-      <div class="paper word-classic" data-paper aria-busy="true">
+      <div class="docx-stage-host" data-docx-host aria-busy="true">
+        <div class="docx-loading-sheet">
+          <div class="paper-skeleton" role="status" aria-label="正在渲染 Word 实景预览">
+            <i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+          </div>
+        </div>
+      </div>
+
+      <div class="paper word-classic" data-paper hidden>
         <div class="paper-skeleton" role="status" aria-label="正在加载简历">
           <i></i><i></i><i></i><i></i><i></i><i></i><i></i>
         </div>
       </div>
+
+      <p class="doc-stage-hint" data-stage-hint>当前直接渲染导出级 .docx Word 文档（还原真实页边距、字体、制表位与 A4 分页）；可切至「直接编辑文字」手改，或在右侧与 AI 助手对话修改。</p>
     </section>
 
-    <aside class="studio-assist" aria-label="AI 建议">
+    <aside class="studio-assist" aria-label="AI 简历助手与导出">
       <section class="rail-card assist-card">
-        <div class="rail-head">AI 建议 <span class="step" data-suggest-count>0 条</span></div>
-        <div class="rail-body" data-suggestions>
-          <p class="hint">选择岗位后显示改写建议。</p>
+        <div class="assist-tab-bar" role="tablist" aria-label="AI 辅助模式">
+          <button class="assist-tab is-active" type="button" role="tab" aria-selected="true" data-assist-tab="chat">
+            <img class="assist-tab-moo" src="assets/mascot/moo-wave.png" alt="" width="22" height="22">
+            <span>AI 对话改简历</span>
+          </button>
+          <button class="assist-tab" type="button" role="tab" aria-selected="false" data-assist-tab="tips">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.1V18h6v-1.2c0-.8.4-1.6 1-2.1A7 7 0 0 0 12 2z"/></svg>
+            <span>岗位建议</span>
+            <span class="assist-tab-badge" data-suggest-count>0</span>
+          </button>
+          <button class="v2-textbtn assist-undo-btn" type="button" data-action="undo-patch" hidden>撤销</button>
         </div>
-        <div class="rail-body assist-rewrite">
-          <button class="v2-act v2-act--primary" type="button" data-action="ai-rewrite">AI 改写 <span class="arrow" aria-hidden="true">↗</span></button>
-          <p class="hint">按以上建议与岗位重点重写简历，超出 A4 时自动删减次要内容。</p>
+
+        <div class="assist-panel" data-assist-panel="chat">
+          <div class="chat-quick-bar" aria-label="快捷指令">
+            <button class="chat-quick-chip" type="button" data-quick-prompt="请结合目标岗位 JD 和当前 Word 简历预览，全面诊断哪里最需要修改，并直接给出可应用的优化方案。">诊断简历问题</button>
+            <button class="chat-quick-chip" type="button" data-quick-prompt="请帮我把当前简历精简压缩到标准一页 A4 内，删减冗余铺垫，保留核心动作与量化成果。">精简到一页 A4</button>
+            <button class="chat-quick-chip" type="button" data-quick-prompt="请对照目标岗位 JD 的核心职责与关键词，改写最相关的经历要点，提升岗位匹配度。">贴合岗位 JD</button>
+            <button class="chat-quick-chip" type="button" data-quick-prompt="请把现有经历要点优化成更专业的简历句式（能力标签：具体动作 + 方法工具 + 交付结果），不编造任何数据。">强化专业表达</button>
+          </div>
+
+          <div class="chat-stream" data-chat-messages aria-live="polite"></div>
+
+          <form class="chat-composer" data-chat-form>
+            <textarea class="chat-input" rows="2" maxlength="1200" placeholder="直接和 AI 对话改简历，例如：看下哪里写得不好 / 把第一段经历突出数据分析…" data-chat-input></textarea>
+            <div class="chat-composer-foot">
+              <button class="v2-textbtn" type="button" data-action="clear-chat">清空对话</button>
+              <span class="chat-key-hint">Enter 发送</span>
+              <button class="mini-btn primary chat-send-btn" type="submit" data-chat-send>发送 ↗</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="assist-panel" data-assist-panel="tips" hidden>
+          <div class="rail-body" data-suggestions>
+            <p class="hint">选择岗位后显示改写建议。</p>
+          </div>
+          <div class="rail-body assist-rewrite">
+            <button class="v2-act v2-act--primary" type="button" data-action="ai-rewrite">按建议整份改写 <span class="arrow" aria-hidden="true">↗</span></button>
+            <p class="hint">按以上建议与岗位重点整份重写简历，超出 A4 时自动删减次要内容。</p>
+          </div>
         </div>
       </section>
 
       <section class="rail-card">
-        <div class="rail-head">导出</div>
+        <div class="rail-head">Word 模板与导出</div>
         <div class="rail-body">
           <select class="select" aria-label="Word 导出模板" style="width:100%" data-word-template><option value="finance-classic">内置 · 金融商科经典单栏（推荐）</option></select>
           <div class="rail-links">
-            <a class="v2-textbtn" href="/api/resume-builder/sample?template=finance-classic" data-sample-link>下载 Word 模板</a>
+            <a class="v2-textbtn" href="/api/resume-builder/sample?template=finance-classic" data-sample-link>下载空白模板</a>
             <input type="file" accept=".docx" data-template-upload hidden>
-            <button class="v2-textbtn" type="button" data-action="upload-template">上传 .docx 模板</button>
+            <button class="v2-textbtn" type="button" data-action="upload-template">上传自定义 .docx</button>
           </div>
           <label class="check-line">
             <input type="checkbox" data-fact-reviewed>
@@ -130,11 +205,13 @@
 </footer>
 <script src="shared/pdf-readers.js?v=20261224b"></script>
 <script src="shared/resume-drafts.js?v=20261222a"></script>
-<script src="shared/api-client.js?v=20261224b"></script>
+<script src="shared/api-client.js?v=20261227b"></script>
 <script src="shared/citation-view.js?v=20261222a"></script>
+<script src="shared/docx-viewer.js?v=20261227e"></script>
 <script src="shared/site.js?v=20261214a"></script>
-<script src="shared/workspace.js?v=20261224e"></script>
+<script src="shared/workspace.js?v=20261227d"></script>
 <script src="shared/auth-nav.js?v=20261215c"></script>
+<script src="shared/page-guide.js?v=20261227f"></script>
 <script src="shared/fluid.js?v=20261213u"></script>
 </body>
 </html>

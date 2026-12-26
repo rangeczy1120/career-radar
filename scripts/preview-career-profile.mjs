@@ -170,6 +170,28 @@ function mockDeepSeekResponse(data) {
       })),
     };
   }
+  if (data.mode === 'resume_chat') {
+    const items = Array.isArray(data.currentResume?.items) ? data.currentResume.items : [];
+    const targetExp = items.find(it => it.category !== '教育与课程' && it.category !== '技能与证书') || items[0];
+    const overflow = Boolean(data.layoutStatus?.overflow || (data.layoutStatus?.pageCount || 1) > 1);
+    const jobRole = data.targetJob?.role ? `「${data.targetJob.role}」` : '目标岗位';
+    const patches = targetExp ? [{
+      itemIndex: targetExp.itemIndex ?? 0,
+      reason: overflow ? '精简冗余描述，压缩至一页 A4 并保留核心产出' : `强化动词开头与结果导向表述，贴合${jobRole}`,
+      title: targetExp.title,
+      role: targetExp.role || '',
+      period: targetExp.period || '',
+      bullets: (targetExp.bullets || []).slice(0, overflow ? 2 : 3).map((b, i) => {
+        const clean = String(b || '').replace(/^[^：:]{2,14}[：:]\s*/, '').trim();
+        const tag = i === 0 ? '核心方案落地' : '执行与复盘交付';
+        return `${tag}：${clean.slice(0, overflow ? 48 : 88)}`;
+      }),
+    }] : [];
+    return {
+      reply: `已结合${jobRole}要求审阅当前 Word 简历预览：\n• 结构诊断：${overflow ? '当前内容超出一页 A4，建议优先压缩单条字数并保留前 2 条高相关要点。' : '整体单页版式清晰，但部分经历要点缺少前置能力标签，HR 扫读抓重点不够快。'}\n• 修改建议：我已为你整理好可直接应用的优化方案，点击下方「应用到简历」即可实时刷新左侧 Word 预览（支持一键撤销）。`,
+      patches,
+    };
+  }
   if (data.mode === 'organize_resume_projects') {
     return {
       items: (data.items || []).map(item => {

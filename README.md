@@ -1,6 +1,31 @@
+<div align="center">
+
+<img src="design-lab/site-mvp/assets/mascot/moo-wave.png" alt="哞工 · 求职雷达小牛" width="168">
+
 # MOOWORK 哞工 · 个人求职雷达
 
-AI 智能求职平台：覆盖全网岗位探索与实时可投递核验、经历事实库（支持 500 MiB/ZIP 项目原件上传与 AI 自动整理）、AI 简历生成与原生 Word 模板导出、不可变简历版本管理及申请记录追踪。
+**把真实经历，变成下一次机会。**
+
+经历有据 · 岗位有源 · 简历有版本
+
+[![在线体验](https://img.shields.io/badge/在线体验-career--radar--workbench.netlify.app-14352A?style=for-the-badge&logo=netlify&logoColor=C9F24A)](https://career-radar-workbench.netlify.app)
+
+</div>
+
+---
+
+## 认识哞工
+
+哞工是 MOOWORK 的求职雷达小牛，会在每个工作台的右下角陪着你：初次进入新页面时主动讲解功能，之后定期冒出打气的小话，点一下就能再看一遍本页的引导。
+
+<table align="center">
+  <tr>
+    <td align="center"><img src="design-lab/site-mvp/assets/mascot/moo-wave.png" width="132" alt="挥手引导"><br><sub><b>挥手引导</b><br>带你认清本页功能</sub></td>
+    <td align="center"><img src="design-lab/site-mvp/assets/mascot/moo-thinking.png" width="132" alt="思考中"><br><sub><b>思考中</b><br>对照 JD 琢磨修改方案</sub></td>
+    <td align="center"><img src="design-lab/site-mvp/assets/mascot/moo-resume.png" width="132" alt="递简历"><br><sub><b>递简历</b><br>排版和改写交给我</sub></td>
+    <td align="center"><img src="design-lab/site-mvp/assets/mascot/moo-cheer.png" width="132" alt="开心点赞"><br><sub><b>开心点赞</b><br>应用修改后为你喝彩</sub></td>
+  </tr>
+</table>
 
 ## 在线体验（免配置 API Key）
 
@@ -8,14 +33,40 @@ AI 智能求职平台：覆盖全网岗位探索与实时可投递核验、经�
 - 线上版本已内置完整 AI 服务与独立数据隔离，打开即可体验（站点访问密码请联系项目维护者获取）。
 - 如需下载到本地运行，双击根目录 `start-preview.bat` 即可启动（详见 [组员本地启动说明](docs/local-startup.md)；本地启用真实 DeepSeek 需自行复制 `.env.example` 为 `.env` 并填入自己的 `DEEPSEEK_API_KEY`）。
 
-## 已实现
+## 五大工作台
 
-- 城市、赛道、关键词、收藏和状态筛选，支持按截止日期、核验日期、匹配度排序。
-- 岗位详情展示站点已收录的 JD、资格、投递地址、来源、匹配分、修改与学习建议。来源明确的薪资按原口径显示。
-- 保存个人 PDF 简历，提取姓名、联系方式、教育、校园活动、技能证书，以及项目和比赛。疑似重复项目进入复核。用于岗位匹配的摘要可独立编辑。
-- 项目和比赛共用资料库，支持重命名、原件、公开 GitHub 文件、原文预览及按项目导出。DeepSeek 可整理可读原文，保留人工编辑的简介字段。
+| 工作台 | 做什么 |
+| :-- | :-- |
+| **经历库** | 导入旧简历、上传最大 500 MiB 的项目原件或 ZIP，AI 自动整理成可核对的事实，确认后才会用于求职。 |
+| **岗位探索** | 按关键词与城市全网搜岗，自动核验岗位是否仍可投递，剔除已下线或 404 的岗位。 |
+| **AI 简历** | 按目标 JD 生成并压进一页 A4，中间直接渲染导出级 Word 实景预览，右侧与 AI 对话修改简历。 |
+| **简历管理** | 每次保存都是不可变版本，可回看、对比、复制与导出。 |
+| **申请记录** | 投递档案、笔面试日历、待办与关键节点。 |
+
+## 亮点能力
+
+### Word 实景预览
+
+- 新增 `POST /api/resume-builder/preview-docx`，与最终导出走完全相同的模板填充流程，随时可预览，无需先勾选核对框。
+- 前端自带 OOXML 渲染器 [`docx-viewer.js`](design-lab/site-mvp/shared/docx-viewer.js)，按 A4 真实页边距、字体、段落边框、制表位和分页渲染 `.docx`，含用户上传的自定义模板；兼容「下划线加长空格」画通栏横线、长空格对齐日期等常见 Word 写法。
+- 预览中可在「Word 实景预览」与「直接编辑文字」之间切换，切回时自动重新渲染并检测是否超出一页。
+
+### AI 对话改简历
+
+- 新增 `POST /api/resume-builder/chat`，把目标岗位 JD、当前简历全文、是否超出 A4 和已确认事实一并交给 DeepSeek。
+- 严格基于已确认事实：回复中出现的新数字会在卡片上提示用户核实，不编造数据。
+- 每条建议以修改前后对比卡片呈现，支持「应用到简历」「全部应用」与「撤销」。
+
+### 哞工向导
+
+- 五个工作台各有一套聚光灯式功能讲解，由哞工站在气泡外讲解，随步骤切换表情。
+- 首次进入新页面时有明显的欢迎提示；之后在角落定期做小动作并说一句鼓励的话。
+- 首页是产品全景展示，只保留轻量的「向下划动探索」提示和鼓励语，不打断浏览。
+
+### 其他
+
 - 经历事实库支持迁移旧素材、管理事实及证据、AI 提取和访谈、冲突提示、导入导出和清空前备份。可导入[合成示例](examples/career-profile.synthetic.json)。
-- DeepSeek 读取 JD，结合选中项目的简介与切题原文撰写经历。草稿可查看参考资料并编辑，项目和比赛分别排序，沿用上传的 Word 模板导出 DOCX。
+- DeepSeek 读取 JD，结合选中项目的简介与切题原文撰写经历，项目和比赛分别排序，沿用上传的 Word 模板导出 DOCX。
 - 私有账号资料与密钥设置，岗位数据读取和增量更新 MCP。每日检索由 Sites 关联的云任务执行。
 
 部分 JD 来源仅提供摘要。岗位公开状态和资格以来源核验为准。扫描件需要先做 OCR，当前资料库支持保留原件。
@@ -47,3 +98,9 @@ node scripts/smoke-career-profile.mjs
 - [独立迁移](MIGRATION.md)
 
 仓库使用合成岗位与素材。GitHub 历史保留原有提交顺序、时间和拓扑，涉及个人资料和业务数据的对象、提交者信息和 Sites 项目标识已替换。各 GitHub 提交哈希据此重新计算。原始提交身份与历史可在本地私有 Git bundle 中核对。
+
+<div align="center">
+<img src="design-lab/site-mvp/assets/mascot/moo-cheer.png" alt="哞工为你加油" width="96">
+<br>
+<sub>哞～每一段认真走过的经历，都会发光的。</sub>
+</div>
