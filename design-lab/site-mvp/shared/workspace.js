@@ -126,6 +126,8 @@
     if (!studio) return;
 
     const paper = $('[data-paper]');
+    const docxHost = $('[data-docx-host]');
+    const stageHint = $('[data-stage-hint]');
     const jobSelect = $('[data-job-select]');
     const jobMark = $('[data-job-mark]');
     const jobLine = $('[data-job-line]');
@@ -149,6 +151,21 @@
     const factReviewedBox = $('[data-fact-reviewed]');
     const progressBar = $('[data-progress-bar]');
     const progressText = $('[data-progress-text]');
+    const chatForm = $('[data-chat-form]');
+    const chatInput = $('[data-chat-input]');
+    const chatStream = $('[data-chat-messages]');
+    const chatSendBtn = $('[data-chat-send]');
+    const undoBtn = $('[data-action="undo-patch"]');
+
+    const SECTION_CATEGORIES = [
+      ['教育背景', ['教育与课程']],
+      ['实习经历', ['实习与工作']],
+      ['项目经历', ['项目经历', '科研与竞赛']],
+      ['比赛经历', ['比赛经历']],
+      ['学工／校园活动', ['校园与志愿']],
+      ['技能与证书', ['技能与证书']],
+      ['其他信息', ['其他']],
+    ];
 
     const state = {
       jobs: [],
@@ -158,14 +175,53 @@
       selectedMaterials: new Set(),
       expandedTipGroups: new Set(),
       templateId: 'finance-classic',
+      previewMode: 'docx', // 'docx' 实景 Word 预览 | 'edit' 直接编辑文字
+      docxPageCount: 1,
+      docxOverflow: false,
+      assistTab: 'chat',
+      chatBusy: false,
+      chatByJob: {},
+      undoStack: [],
       name: '',
       contact: '',
       target: '',
-      draft: null, // result from POST /api/resume-builder/draft
+      draft: null, // result from POST /api/resume-builder/draft (or directOnly local editable draft)
       items: [],   // flat editable items for /export
       busy: false,
       pendingTrim: null, // AI 草稿超出一页 A4 时待触发的自动精简请求
     };
+
+    function groupItemsIntoSections(items) {
+      return SECTION_CATEGORIES.map(([title, cats]) => ({
+        title,
+        items: (items || []).filter(it => cats.includes(it.category)),
+      })).filter(sec => sec.items.length > 0);
+    }
+
+    function syncDraftSectionsFromItems() {
+      if (state.draft && state.items.length) {
+        state.draft.sections = groupItemsIntoSections(state.items);
+      }
+    }
+
+    function activePreviewItems() {
+      return (state.draft && state.items.length)
+        ? state.items
+        : buildDirectExportItems(state.resume, state.selectedMaterials);
+    }
+
+    function ensureEditableState() {
+      if (state.draft && state.items.length) return true;
+      const base = buildDirectExportItems(state.resume, state.selectedMaterials);
+      if (!base.length) return false;
+      state.items = JSON.parse(JSON.stringify(base));
+      state.draft = {
+        sections: groupItemsIntoSections(state.items),
+        focus: [],
+        directOnly: true,
+      };
+      return true;
+    }
 
     const currentJob = () => state.jobs.find(j => j.id === state.selectedJobId) || null;
     function isMaterialEligible(item) {
@@ -254,7 +310,8 @@
     function saveDraftForCurrentJob() {
       const job = currentJob();
       if (!job || !state.draft || !state.items.length) return false;
-      readInlineEditsFromPaper();
+      if (state.previewMode === 'edit') readInlineEditsFromPaper();
+      syncDraftSectionsFromItems();
       const saved = api.saveResumeDraft(job.id, {
         jobId: job.id,
         name: state.name,
@@ -264,6 +321,7 @@
         sections: state.draft.sections,
         items: state.items,
         focus: state.draft.focus || [],
+        directOnly: Boolean(state.draft.directOnly),
         profileRevision: state.draft.profileRevision,
         basicsRevision: state.draft.basicsRevision,
         updatedAt: new Date().toISOString(),
@@ -275,13 +333,14 @@
       const saved = api.readResumeDraft(jobId);
       if (!saved) return false;
       try {
+        state.items = JSON.parse(JSON.stringify(saved.items));
         state.draft = {
-          sections: saved.sections,
+          sections: groupItemsIntoSections(state.items),
           focus: saved.focus || [],
+          directOnly: Boolean(saved.directOnly),
           profileRevision: saved.profileRevision,
           basicsRevision: saved.basicsRevision,
         };
-        state.items = saved.items;
         if (typeof saved.name === 'string') state.name = saved.name;
         if (typeof saved.contact === 'string') state.contact = saved.contact;
         if (typeof saved.target === 'string' && saved.target) state.target = saved.target;
@@ -388,7 +447,7 @@
       }
       if (!html) html = '<p class="hint">选择岗位后显示改写建议。</p>';
       suggestionsBox.innerHTML = html;
-      if (suggestCountEl) suggestCountEl.textContent = `${focus.length + tips.length} 条`;
+      if (suggestCountEl) suggestCountEl.textContent = `${focus.length + tips.length}`;
     }
 
     // 依据栏 · 引用整理状态（展开/收起长引用原文）
@@ -480,29 +539,97 @@
       return sections;
     }
 
-    function applyTemplatePreview() {
-      if (!paper) return;
-      paper.setAttribute('data-paper-template', state.templateId || 'finance-classic');
+    function applyTemplatePreview({ refreshDocx = true } = {}) {
+      if (paper) paper.setAttribute('data-paper-template', state.templateId || 'finance-classic');
+      if (refreshDocx) refreshDocxPreview();
     }
 
-    function renderPaper() {
+    let docxAbortCtrl = null;
+    let docxSeq = 0;
+
+    function syncOverflowBadge(overflow, pageCount = 1) {
+      const chip = $('[data-doc-overflow]');
+      if (!chip) return;
+      chip.hidden = !overflow;
+      chip.textContent = pageCount > 1 ? `超出 A4（共 ${pageCount} 页）` : '超出 A4 一页';
+    }
+
+    async function refreshDocxPreview() {
+      if (!docxHost || !window.DocxViewer || !state.resume) return { pageCount: 1, overflow: false };
+      if (docxAbortCtrl) docxAbortCtrl.abort();
+      const ctrl = new AbortController();
+      docxAbortCtrl = ctrl;
+      const seq = ++docxSeq;
+      docxHost.setAttribute('aria-busy', 'true');
+      try {
+        const items = activePreviewItems();
+        const { blob } = await api.previewResumeDocx({
+          template: state.templateId || 'finance-classic',
+          name: cleanStr(state.name || ''),
+          contact: cleanStr(state.contact || ''),
+          target: cleanStr(state.target || ''),
+          items,
+        }, ctrl.signal);
+        if (seq !== docxSeq) return { pageCount: state.docxPageCount, overflow: state.docxOverflow };
+        const res = await window.DocxViewer.renderDocx(blob, docxHost);
+        state.docxPageCount = res.pageCount || 1;
+        state.docxOverflow = Boolean(res.overflow);
+        docxHost.setAttribute('aria-busy', 'false');
+        if (state.previewMode === 'docx') syncOverflowBadge(state.docxOverflow, state.docxPageCount);
+        return res;
+      } catch (err) {
+        if (ctrl.signal.aborted || seq !== docxSeq) return { pageCount: state.docxPageCount, overflow: state.docxOverflow };
+        docxHost.setAttribute('aria-busy', 'false');
+        docxHost.innerHTML = `<div class="docx-loading-sheet"><div class="paper-empty"><strong>Word 实景预览加载失败</strong><p>${esc(err.message || '请切换到「直接编辑文字」或稍后重试。')}</p></div></div>`;
+        return { pageCount: 1, overflow: false };
+      }
+    }
+
+    function setPreviewMode(mode) {
+      const next = mode === 'edit' ? 'edit' : 'docx';
+      if (state.previewMode === 'edit' && next === 'docx') {
+        readInlineEditsFromPaper();
+      }
+      state.previewMode = next;
+      const viewSwitchEl = $('[data-view-switch]');
+      if (viewSwitchEl) viewSwitchEl.dataset.activeMode = next;
+      $$('[data-preview-mode]').forEach(btn => {
+        const on = btn.dataset.previewMode === next;
+        btn.classList.toggle('is-active', on);
+        btn.setAttribute('aria-selected', String(on));
+      });
+      if (docxHost) docxHost.hidden = next !== 'docx';
+      if (paper) paper.hidden = next !== 'edit';
+      if (stageHint) {
+        stageHint.textContent = next === 'docx'
+          ? '当前直接渲染导出级 .docx Word 文档（还原真实页边距、字体、制表位与 A4 分页）；可切至「直接编辑文字」手改，或在右侧与 AI 助手对话修改。'
+          : '直接编辑模式：点击姓名、联系方式、经历标题、角色、时间或任一要点即可修改；切回「Word 实景预览」即可查看真实 Word 排版。';
+      }
+      if (next === 'docx') {
+        refreshDocxPreview();
+      } else {
+        renderPaper({ skipDocx: true });
+      }
+    }
+
+    function renderPaper({ skipDocx = false } = {}) {
       if (!paper) return;
       paper.classList.add('word-classic');
-      applyTemplatePreview();
-      const sections = state.draft ? state.draft.sections : buildPreviewSectionsBeforeDraft();
-      let flatIdx = 0;
+      applyTemplatePreview({ refreshDocx: false });
+      const items = activePreviewItems();
+      const sections = groupItemsIntoSections(items);
+      const indexMap = new Map(items.map((it, idx) => [it, idx]));
       const sectionsHtml = sections.map(sec => `
         <h3>${esc(sec.title)}</h3>
         ${(sec.items || []).map(item => {
-          const idx = state.draft ? flatIdx++ : -1;
-          const editable = state.draft ? 'contenteditable="true"' : '';
+          const idx = indexMap.has(item) ? indexMap.get(item) : -1;
           return `
             <div class="work-head" ${idx >= 0 ? `data-edit-item="${idx}"` : ''}>
-              <b ${editable} data-edit-field="title">${esc(cleanStr(item.title))}</b>
-              <span class="wh-mid" ${editable} data-edit-field="role">${esc(cleanStr(item.role || ''))}</span>
-              <span class="wh-right" ${editable} data-edit-field="period">${esc(cleanStr(item.period || ''))}</span>
+              <b contenteditable="true" data-edit-field="title">${esc(cleanStr(item.title))}</b>
+              <span class="wh-mid" contenteditable="true" data-edit-field="role">${esc(cleanStr(item.role || ''))}</span>
+              <span class="wh-right" contenteditable="true" data-edit-field="period">${esc(cleanStr(item.period || ''))}</span>
             </div>
-            ${(item.bullets || []).length ? `<ul ${idx >= 0 ? `data-edit-bullets="${idx}"` : ''}>${item.bullets.map((b, bi) => `<li ${editable} data-bullet-idx="${bi}">${formatPointHtml(b)}</li>`).join('')}</ul>` : ''}
+            ${(item.bullets || []).length ? `<ul ${idx >= 0 ? `data-edit-bullets="${idx}"` : ''}>${item.bullets.map((b, bi) => `<li contenteditable="true" data-bullet-idx="${bi}">${formatPointHtml(b)}</li>`).join('')}</ul>` : ''}
           `;
         }).join('')}
       `).join('');
@@ -512,42 +639,381 @@
           <h2 contenteditable="true" data-paper-name>${esc(cleanStr(state.name || '点击填写姓名'))}</h2>
           <div class="paper-contact" contenteditable="true" data-paper-contact>${esc(cleanStr(state.contact || '电话：待填写 | 邮箱：待填写')).replace(/\n/g, '<br>')}</div>
         </div>
-        <p class="paper-role">目标岗位：<span contenteditable="true" data-paper-target>${esc(cleanStr(state.target || '请选择目标岗位'))}</span></p>
+        <p class="paper-role">求职意向：<span contenteditable="true" data-paper-target>${esc(cleanStr(state.target || '请选择目标岗位'))}</span></p>
         ${sectionsHtml || '<div class="paper-empty"><strong>暂无内容</strong><p>请先到「经历库」导入或添加经历。</p></div>'}
       `;
+      paper.setAttribute('aria-busy', 'false');
       renderCitations();
-      requestAnimationFrame(syncPaperOverflow);
+      if (state.previewMode === 'edit') requestAnimationFrame(syncPaperOverflow);
+      if (!skipDocx) refreshDocxPreview();
     }
 
-    // 简历预览固定为 A4 比例：内容超出时打上 data-overflow 并提示（AI 重新生成时按岗位需求删减内容）
+    // 直接编辑视图下的溢出提示；Word 实景视图下以真实 .docx 分页数为准
     function syncPaperOverflow() {
-      if (!paper) return;
-      const overflow = paper.scrollHeight > paper.clientHeight + 2;
+      if (!paper || state.previewMode !== 'edit') return;
+      const overflow = paper.scrollHeight > paper.clientHeight + 4;
       paper.dataset.overflow = String(overflow);
-      const chip = $('[data-doc-overflow]');
-      if (chip) chip.hidden = !overflow;
+      syncOverflowBadge(overflow, overflow ? 2 : 1);
     }
 
     function readInlineEditsFromPaper() {
+      if (!paper || paper.hidden && !paper.querySelector('[data-paper-name]')) return;
       const nameEl = $('[data-paper-name]', paper);
       const contactEl = $('[data-paper-contact]', paper);
       const targetEl = $('[data-paper-target]', paper);
       if (nameEl) state.name = nameEl.textContent.trim();
       if (contactEl) state.contact = contactEl.innerText.trim();
       if (targetEl) state.target = targetEl.textContent.trim();
-      if (state.draft) {
-        $$('[data-edit-item]', paper).forEach(head => {
-          const idx = Number(head.dataset.editItem);
-          const item = state.items[idx];
-          if (!item) return;
-          const t = $('[data-edit-field="title"]', head)?.textContent.trim();
-          if (t) item.title = t;
-          const ul = $(`[data-edit-bullets="${idx}"]`, paper);
-          if (ul) {
-            const bullets = $$('li', ul).map(li => li.textContent.trim()).filter(Boolean);
-            if (bullets.length) item.bullets = bullets;
-          }
+      const heads = $$('[data-edit-item]', paper);
+      if (!heads.length) return;
+      if (!ensureEditableState()) return;
+      heads.forEach(head => {
+        const idx = Number(head.dataset.editItem);
+        const item = state.items[idx];
+        if (!item) return;
+        const t = $('[data-edit-field="title"]', head)?.textContent.trim();
+        const r = $('[data-edit-field="role"]', head)?.textContent.trim();
+        const p = $('[data-edit-field="period"]', head)?.textContent.trim();
+        if (t) item.title = t;
+        if (r !== undefined) item.role = r;
+        if (p !== undefined) item.period = p;
+        const ul = $(`[data-edit-bullets="${idx}"]`, paper);
+        if (ul) {
+          const bullets = $$('li', ul).map(li => li.textContent.trim()).filter(Boolean);
+          if (bullets.length) item.bullets = bullets;
+        }
+      });
+      syncDraftSectionsFromItems();
+    }
+
+    /* ---------- 右栏 AI 对话改简历助手 ---------- */
+    const CHAT_STORAGE_PREFIX = 'moowork-resume-chat-v1';
+    const chatJobKey = () => state.selectedJobId || '__default__';
+
+    function loadChatHistoryFromSession() {
+      try {
+        const raw = sessionStorage.getItem(`${CHAT_STORAGE_PREFIX}-${api.getScope()}`);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object') state.chatByJob = parsed;
+        }
+      } catch {}
+    }
+
+    function persistChatHistoryToSession() {
+      try {
+        sessionStorage.setItem(`${CHAT_STORAGE_PREFIX}-${api.getScope()}`, JSON.stringify(state.chatByJob));
+      } catch {}
+    }
+
+    function currentChatList() {
+      const key = chatJobKey();
+      if (!Array.isArray(state.chatByJob[key])) state.chatByJob[key] = [];
+      return state.chatByJob[key];
+    }
+
+    function syncUndoButton() {
+      if (!undoBtn) return;
+      const count = state.undoStack.length;
+      undoBtn.hidden = count === 0;
+      undoBtn.textContent = count > 1 ? `撤销(${count})` : '撤销';
+      undoBtn.title = '撤销上次应用到简历的修改';
+    }
+
+    function setAssistTab(tab) {
+      const next = tab === 'tips' ? 'tips' : 'chat';
+      state.assistTab = next;
+      $$('[data-assist-tab]').forEach(btn => {
+        const on = btn.dataset.assistTab === next;
+        btn.classList.toggle('is-active', on);
+        btn.setAttribute('aria-selected', String(on));
+      });
+      $$('[data-assist-panel]').forEach(panel => {
+        panel.hidden = panel.dataset.assistPanel !== next;
+      });
+    }
+
+    const MOO_AVATAR = {
+      wave: 'assets/mascot/moo-wave.png',
+      thinking: 'assets/mascot/moo-thinking.png',
+      cheer: 'assets/mascot/moo-cheer.png',
+      resume: 'assets/mascot/moo-resume.png',
+    };
+
+    function renderChatMessages() {
+      if (!chatStream) return;
+      syncUndoButton();
+      const list = currentChatList();
+      const job = currentJob();
+      const welcome = `<div class="chat-msg chat-msg--ai">
+        <div class="chat-ai-row">
+          <img class="chat-moo-avatar" src="${MOO_AVATAR.wave}" alt="哞工助手" width="38" height="38">
+          <div class="chat-bubble">你好，我是哞工！我能直接读取左侧正在预览的 Word 简历${job ? `与「${esc(job.company)} · ${esc(job.title)}」岗位 JD` : ''}。\n点上方快捷按钮，或直接告诉我哪里想改（如“诊断当前简历”、“把第一段项目改得更有说服力”），我会给出对比方案供你一键应用。</div>
+        </div>
+      </div>`;
+
+      const itemsNow = activePreviewItems();
+      const rows = list.map(msg => {
+        if (msg.role === 'user') {
+          return `<div class="chat-msg chat-msg--user"><div class="chat-bubble">${esc(msg.content)}</div></div>`;
+        }
+        const patches = Array.isArray(msg.patches) ? msg.patches : [];
+        const unappliedCount = patches.filter(p => !p.applied).length;
+        const anyApplied = patches.some(p => p.applied);
+        const avatarSrc = msg.error
+          ? MOO_AVATAR.thinking
+          : anyApplied
+            ? MOO_AVATAR.cheer
+            : patches.length
+              ? MOO_AVATAR.resume
+              : MOO_AVATAR.wave;
+        const patchesHtml = patches.length ? `
+          <div class="chat-patches">
+            ${patches.length > 1 ? `
+              <div class="chat-patch-head-bar">
+                <span>共 ${patches.length} 处可直接应用的修改</span>
+                ${unappliedCount > 1 ? `<button class="v2-textbtn" type="button" data-apply-all="${esc(msg.id)}">全部应用（${unappliedCount}）</button>` : ''}
+              </div>` : ''}
+            ${patches.map((p, pIdx) => {
+              const beforeItem = p.before || itemsNow[p.itemIndex] || {};
+              const oldBullets = Array.isArray(beforeItem.bullets) ? beforeItem.bullets : [];
+              const metaParts = [p.role, p.period].filter(Boolean);
+              return `<div class="chat-patch-card${p.applied ? ' is-applied' : ''}">
+                <div class="chat-patch-top">
+                  <p class="chat-patch-title">${esc(p.title || p.itemTitle || beforeItem.title || '经历条目')}</p>
+                  <span class="chip ${p.applied ? 'ok' : 'info'}">${p.applied ? '已应用' : '待应用'}</span>
+                </div>
+                ${p.reason ? `<p class="chat-patch-reason">${esc(p.reason)}</p>` : ''}
+                ${p.unverifiedMetrics?.length ? `<p class="chat-patch-warn">请核实数字是否准确：${esc(p.unverifiedMetrics.join('、'))}</p>` : ''}
+                <div class="chat-diff-box">
+                  ${metaParts.length ? `<div class="chat-diff-meta">${esc(metaParts.join(' · '))}</div>` : ''}
+                  ${(p.bullets || []).map(b => `<p class="chat-diff-add">${formatPointHtml(b)}</p>`).join('')}
+                </div>
+                ${oldBullets.length ? `
+                  <details class="chat-diff-old">
+                    <summary>查看修改前原文（${oldBullets.length} 条）</summary>
+                    <ul>${oldBullets.map(b => `<li>${esc(cleanStr(b))}</li>`).join('')}</ul>
+                  </details>` : ''}
+                <div class="chat-patch-actions">
+                  ${p.applied
+                    ? `<button class="v2-textbtn" type="button" data-action="undo-patch">撤销</button><span class="chip ok">已同步至简历 ✓</span>`
+                    : `<button class="mini-btn primary" type="button" data-apply-patch="${esc(msg.id)}:${pIdx}">应用到简历</button>`}
+                </div>
+              </div>`;
+            }).join('')}
+          </div>` : '';
+
+        return `<div class="chat-msg chat-msg--ai${msg.error ? ' is-error' : ''}">
+          <div class="chat-ai-row">
+            <img class="chat-moo-avatar" src="${avatarSrc}" alt="哞工助手" width="38" height="38">
+            <div class="chat-bubble">${esc(msg.content)}</div>
+          </div>
+          ${patchesHtml}
+        </div>`;
+      }).join('');
+
+      const thinking = state.chatBusy
+        ? `<div class="chat-msg chat-msg--ai">
+            <div class="chat-ai-row">
+              <img class="chat-moo-avatar is-thinking" src="${MOO_AVATAR.thinking}" alt="哞工正在思考" width="38" height="38">
+              <div class="chat-bubble"><span class="chat-thinking">哞工正在对照岗位要求与 Word 简历思考修改方案…</span></div>
+            </div>
+          </div>`
+        : '';
+
+      chatStream.innerHTML = welcome + rows + thinking;
+      chatStream.scrollTop = chatStream.scrollHeight;
+      $$('.chat-quick-chip').forEach(btn => { btn.disabled = state.chatBusy; });
+      if (chatSendBtn) chatSendBtn.disabled = state.chatBusy;
+    }
+
+    function applySinglePatchObject(patch, msgId, patchIdx, { pushUndo = true } = {}) {
+      if (!ensureEditableState()) {
+        showToast('当前暂无可修改的简历条目，请先添加经历素材。');
+        return false;
+      }
+      let targetIdx = Number(patch.itemIndex);
+      if (patch.itemId) {
+        const byId = state.items.findIndex(it => it.id === patch.itemId);
+        if (byId >= 0) targetIdx = byId;
+      }
+      if (!Number.isInteger(targetIdx) || targetIdx < 0 || targetIdx >= state.items.length) {
+        const byTitle = state.items.findIndex(it => cleanStr(it.title) === cleanStr(patch.itemTitle));
+        if (byTitle >= 0) targetIdx = byTitle;
+      }
+      const target = state.items[targetIdx];
+      if (!target) {
+        showToast('未找到对应的简历条目，可能已被删除或重新生成。');
+        return false;
+      }
+      if (pushUndo) {
+        state.undoStack.push({
+          jobKey: chatJobKey(),
+          items: JSON.parse(JSON.stringify(state.items)),
+          appliedRefs: [{ msgId, patchIdx }],
         });
+        if (state.undoStack.length > 15) state.undoStack.shift();
+      }
+      if (!patch.before) {
+        patch.before = {
+          title: target.title,
+          role: target.role || '',
+          period: target.period || '',
+          bullets: [...(target.bullets || [])],
+        };
+      }
+      if (patch.title) target.title = cleanStr(patch.title).slice(0, 115);
+      if (typeof patch.role === 'string') target.role = cleanStr(patch.role).slice(0, 48);
+      if (typeof patch.period === 'string') target.period = cleanStr(patch.period).slice(0, 48);
+      if (Array.isArray(patch.bullets) && patch.bullets.length) {
+        target.bullets = patch.bullets.map(b => cleanStr(b).slice(0, 440)).filter(Boolean);
+        if (Array.isArray(target.citationList)) {
+          const maxB = target.bullets.length;
+          target.citationList = target.citationList.map(ref => ({
+            ...ref,
+            ...(Array.isArray(ref.bullets) ? { bullets: ref.bullets.filter(n => n >= 1 && n <= maxB) } : {}),
+          }));
+        }
+      }
+      patch.applied = true;
+      return true;
+    }
+
+    function handleApplyPatch(msgId, patchIdx) {
+      if (state.previewMode === 'edit') readInlineEditsFromPaper();
+      const msg = currentChatList().find(m => m.id === msgId);
+      const patch = msg?.patches?.[patchIdx];
+      if (!patch || patch.applied) return;
+      if (!applySinglePatchObject(patch, msgId, patchIdx, { pushUndo: true })) return;
+      syncDraftSectionsFromItems();
+      persistChatHistoryToSession();
+      renderPaper();
+      renderChatMessages();
+      scheduleDraftAutosave();
+      showToast(`已应用「${patch.title || patch.itemTitle}」修改，Word 实景预览已同步更新。`);
+    }
+
+    function handleApplyAllPatches(msgId) {
+      if (state.previewMode === 'edit') readInlineEditsFromPaper();
+      const msg = currentChatList().find(m => m.id === msgId);
+      const patches = (msg?.patches || []).map((p, idx) => ({ p, idx })).filter(({ p }) => !p.applied);
+      if (!patches.length) return;
+      if (!ensureEditableState()) {
+        showToast('当前暂无可修改的简历条目。');
+        return;
+      }
+      const backupItems = JSON.parse(JSON.stringify(state.items));
+      const appliedRefs = [];
+      for (const { p, idx } of patches) {
+        if (applySinglePatchObject(p, msgId, idx, { pushUndo: false })) {
+          appliedRefs.push({ msgId, patchIdx: idx });
+        }
+      }
+      if (!appliedRefs.length) return;
+      state.undoStack.push({ jobKey: chatJobKey(), items: backupItems, appliedRefs });
+      if (state.undoStack.length > 15) state.undoStack.shift();
+      syncDraftSectionsFromItems();
+      persistChatHistoryToSession();
+      renderPaper();
+      renderChatMessages();
+      scheduleDraftAutosave();
+      showToast(`已一键应用 ${appliedRefs.length} 处修改，Word 预览已实时更新。`);
+    }
+
+    function handleUndoPatch() {
+      const last = state.undoStack.pop();
+      if (!last) return;
+      if (ensureEditableState() || state.draft) {
+        state.items = last.items;
+        syncDraftSectionsFromItems();
+      }
+      const list = state.chatByJob[last.jobKey] || [];
+      for (const ref of (last.appliedRefs || [])) {
+        const msg = list.find(m => m.id === ref.msgId);
+        if (msg?.patches?.[ref.patchIdx]) msg.patches[ref.patchIdx].applied = false;
+      }
+      persistChatHistoryToSession();
+      renderPaper();
+      renderChatMessages();
+      scheduleDraftAutosave();
+      showToast('已撤销上次修改，Word 预览已恢复。');
+    }
+
+    async function handleSendChat(rawText) {
+      if (state.chatBusy) return;
+      const text = String(rawText ?? chatInput?.value ?? '').trim();
+      if (!text) {
+        chatInput?.focus();
+        return;
+      }
+      if (state.previewMode === 'edit') readInlineEditsFromPaper();
+      const items = activePreviewItems();
+      if (!items.length) {
+        showToast('当前简历还没有经历内容，请先上传简历或在左侧勾选经历素材。');
+        return;
+      }
+      const list = currentChatList();
+      const historyForApi = list
+        .filter(m => !m.error && (m.role === 'user' || m.role === 'assistant'))
+        .slice(-6)
+        .map(m => ({ role: m.role, content: m.content }));
+
+      const userMsg = { id: 'u-' + Date.now(), role: 'user', content: text };
+      list.push(userMsg);
+      if (chatInput && rawText === undefined) chatInput.value = '';
+      state.chatBusy = true;
+      setAssistTab('chat');
+      renderChatMessages();
+
+      const overflowNow = state.previewMode === 'docx'
+        ? state.docxOverflow
+        : Boolean(paper && paper.scrollHeight > paper.clientHeight + 4);
+
+      try {
+        const res = await api.chatResume({
+          job: currentJob()?.id || '',
+          message: text,
+          history: historyForApi,
+          materials: [...state.selectedMaterials],
+          currentResume: {
+            name: cleanStr(state.name || ''),
+            contact: cleanStr(state.contact || ''),
+            target: cleanStr(state.target || ''),
+            template: state.templateId || 'finance-classic',
+            overflow: overflowNow,
+            pageCount: state.docxPageCount || (overflowNow ? 2 : 1),
+            items,
+          },
+        });
+        const snapshotMap = new Map(items.map((it, idx) => [idx, {
+          title: it.title,
+          role: it.role || '',
+          period: it.period || '',
+          bullets: [...(it.bullets || [])],
+        }]));
+        const patches = (Array.isArray(res.patches) ? res.patches : []).map(p => ({
+          ...p,
+          applied: false,
+          before: snapshotMap.get(Number(p.itemIndex)) || null,
+        }));
+        list.push({
+          id: 'a-' + Date.now(),
+          role: 'assistant',
+          content: res.reply || '已为你整理如下简历优化建议：',
+          patches,
+        });
+        persistChatHistoryToSession();
+      } catch (err) {
+        list.push({
+          id: 'e-' + Date.now(),
+          role: 'assistant',
+          error: true,
+          content: err.message || 'AI 助手暂时无法响应，请稍后重试。',
+          patches: [],
+        });
+      } finally {
+        state.chatBusy = false;
+        renderChatMessages();
       }
     }
 
@@ -585,13 +1051,17 @@
         });
         state.draft = result;
         state.items = (result.sections || []).flatMap(sec => sec.items || []);
-        renderPaper();
+        syncDraftSectionsFromItems();
+        renderPaper({ skipDocx: true });
         renderSuggestions();
         saveDraftForCurrentJob();
-        // 等布局完成再判断：简历预览固定为一页 A4，超出时自动让 AI 按岗位相关性再精简一次
+        // 等实景 Word 渲染完成并按真实 .docx 分页判断是否超出一页 A4
+        const docxRes = await refreshDocxPreview();
         await nextPaint();
-        const overflow = Boolean(paper && paper.scrollHeight > paper.clientHeight + 2);
-        updateStatus('草稿已就绪并自动保存 · 点击文字可直接编辑', '岗位定制', 'ok');
+        const overflow = state.previewMode === 'docx'
+          ? Boolean(docxRes?.overflow)
+          : Boolean(paper && paper.scrollHeight > paper.clientHeight + 4);
+        updateStatus('草稿已就绪并自动保存 · 可在右侧对话微调或直接编辑', '岗位定制', 'ok');
         if (overflow && !trim) {
           state.pendingTrim = { rewrite };
           showToast('AI 正在删减次要内容，把简历压缩到一页 A4…', { sticky: true });
@@ -617,14 +1087,15 @@
 
     async function handleExportDocx() {
       if (state.busy) { showToast('正在处理中，请稍候。'); return; }
-      readInlineEditsFromPaper();
-      const hasDraft = Boolean(state.draft && state.items.length);
-      const exportItems = hasDraft ? state.items : buildDirectExportItems(state.resume, state.selectedMaterials);
+      if (state.previewMode === 'edit') readInlineEditsFromPaper();
+      const hasAnyItems = Boolean(state.draft && state.items.length);
+      const hasOfficialDraft = Boolean(hasAnyItems && !state.draft.directOnly);
+      const exportItems = hasAnyItems ? state.items : buildDirectExportItems(state.resume, state.selectedMaterials);
       if (!exportItems.length) {
         showToast('当前没有可导出的简历正文，请先上传 PDF 或勾选经历素材。');
         return;
       }
-      if (hasDraft && state.draft.profileRevision !== undefined && factReviewedBox && !factReviewedBox.checked) {
+      if (hasOfficialDraft && state.draft.profileRevision !== undefined && factReviewedBox && !factReviewedBox.checked) {
         showToast('请先勾选「我已核对内容无误」。');
         factReviewedBox.focus();
         return;
@@ -638,7 +1109,7 @@
           contact: cleanStr(state.contact || ''),
           target: cleanStr(state.target || ''),
           items: exportItems,
-          ...(hasDraft
+          ...(hasOfficialDraft
             ? {
                 ...(state.draft.basicsRevision !== undefined && { basicsRevision: state.draft.basicsRevision }),
                 ...(state.draft.profileRevision !== undefined && { profileRevision: state.draft.profileRevision, factReviewAccepted: true }),
@@ -657,9 +1128,9 @@
 
     async function handleSaveVersion() {
       if (state.busy) { showToast('正在处理中，请稍候。'); return; }
-      readInlineEditsFromPaper();
+      if (state.previewMode === 'edit') readInlineEditsFromPaper();
       const job = currentJob();
-      const hasDraft = Boolean(state.draft && state.items.length);
+      const hasDraft = Boolean(state.draft && !state.draft.directOnly && state.items.length);
       if (hasDraft) {
         // 已生成 AI 草稿：保存为服务端不可变版本快照（服务端校验事实引用并冻结 Word）
         state.busy = true;
@@ -685,8 +1156,10 @@
         }
         return;
       }
-      // 尚未生成 AI 草稿：仅保存本机素材预览快照（不可作为可导出版本，服务端需真实草稿）
-      const sections = buildPreviewSectionsBeforeDraft();
+      // 尚未生成 AI 定制草稿：仅保存本机素材/对话编辑预览快照
+      const sections = (state.draft && state.items.length)
+        ? groupItemsIntoSections(state.items)
+        : buildPreviewSectionsBeforeDraft();
       const tplName = state.builder?.templates?.find(t => t.id === state.templateId)?.name || '专业单页';
       const now = api.nowTimeLabel();
       const snapshot = {
@@ -745,6 +1218,7 @@
       state.selectedJobId = jobSelect.value;
       state.draft = null;
       state.items = [];
+      state.undoStack = [];
       renderJobMeta();
       if (restoreDraftForJob(state.selectedJobId)) {
         renderPaper();
@@ -752,9 +1226,10 @@
         updateStatus('已恢复该岗位最近草稿', '已恢复', 'ok');
         showToast('已恢复该岗位最近保存的草稿。');
       } else {
-        updateStatus('当前为基础简历预览；该岗位暂无草稿，请点击「生成简历」', '待生成', 'warn');
-        showToast('已切换目标岗位，请点击「生成简历」重新生成。');
+        updateStatus('当前为导出 Word 实景预览；可点击「生成简历」或右侧对话微调', '待生成', 'warn');
+        showToast('已切换目标岗位，右侧 AI 助手已同步切换岗位上下文。');
       }
+      renderChatMessages();
       syncResumeUrl();
     });
 
@@ -820,12 +1295,28 @@
       }
     });
 
+    let inlineDocxTimer;
     paper?.addEventListener('input', () => {
       readInlineEditsFromPaper();
       requestAnimationFrame(syncPaperOverflow);
       if (state.draft) scheduleDraftAutosave();
+      clearTimeout(inlineDocxTimer);
+      inlineDocxTimer = setTimeout(() => {
+        if (state.previewMode === 'docx') refreshDocxPreview();
+      }, 650);
     });
     window.addEventListener('resize', () => requestAnimationFrame(syncPaperOverflow));
+
+    chatForm?.addEventListener('submit', event => {
+      event.preventDefault();
+      handleSendChat();
+    });
+    chatInput?.addEventListener('keydown', event => {
+      if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+        event.preventDefault();
+        handleSendChat();
+      }
+    });
 
     pdfInput?.addEventListener('change', async () => {
       const file = pdfInput.files?.[0];
@@ -869,6 +1360,43 @@
     });
 
     document.addEventListener('click', async event => {
+      const modeBtn = event.target.closest('[data-preview-mode]');
+      if (modeBtn) {
+        setPreviewMode(modeBtn.dataset.previewMode);
+        return;
+      }
+      const tabBtn = event.target.closest('[data-assist-tab]');
+      if (tabBtn) {
+        setAssistTab(tabBtn.dataset.assistTab);
+        return;
+      }
+      const quickChip = event.target.closest('[data-quick-prompt]');
+      if (quickChip) {
+        handleSendChat(quickChip.dataset.quickPrompt);
+        return;
+      }
+      const applyBtn = event.target.closest('[data-apply-patch]');
+      if (applyBtn) {
+        const [msgId, idxStr] = applyBtn.dataset.applyPatch.split(':');
+        handleApplyPatch(msgId, Number(idxStr));
+        return;
+      }
+      const applyAllBtn = event.target.closest('[data-apply-all]');
+      if (applyAllBtn) {
+        handleApplyAllPatches(applyAllBtn.dataset.applyAll);
+        return;
+      }
+      if (event.target.closest('[data-action="undo-patch"]')) {
+        handleUndoPatch();
+        return;
+      }
+      if (event.target.closest('[data-action="clear-chat"]')) {
+        state.chatByJob[chatJobKey()] = [];
+        persistChatHistoryToSession();
+        renderChatMessages();
+        showToast('已清空当前岗位的对话记录。');
+        return;
+      }
       const tipMore = event.target.closest('[data-tip-more]');
       if (tipMore) {
         const key = tipMore.dataset.tipMore;
@@ -1000,14 +1528,16 @@
               if (sampleLink) sampleLink.href = sampleHref(state.templateId);
             }
             if (savedVer.items?.length) {
+              state.items = JSON.parse(JSON.stringify(savedVer.items));
               state.draft = {
-                sections: savedVer.sections,
+                sections: groupItemsIntoSections(state.items),
                 profileRevision: savedVer.draftMeta?.profileRevision,
                 basicsRevision: savedVer.draftMeta?.basicsRevision,
               };
-              state.items = JSON.parse(JSON.stringify(savedVer.items));
             }
+            loadChatHistoryFromSession();
             renderPaper();
+            renderChatMessages();
             updateStatus(`已载入历史版本「${savedVer.title}」`, '已载入版本', 'ok');
             return;
           }
@@ -1015,15 +1545,17 @@
 
         state.selectedJobId = (paramJob && state.jobs.some(j => j.id === paramJob)) ? paramJob : (state.jobs[0]?.id || '');
         if (jobSelect) jobSelect.value = state.selectedJobId;
+        loadChatHistoryFromSession();
         renderJobMeta();
-        // F-06：进入页面时恢复该岗位最近的自动保存草稿；无草稿则显示基础简历预览
+        // F-06：进入页面时恢复该岗位最近的自动保存草稿；无草稿则直接显示导出级 Word 实景预览
         if (restoreDraftForJob(state.selectedJobId)) {
           renderPaper();
           renderSuggestions();
-          updateStatus('已恢复最近草稿 · 点击文字可直接编辑', '已恢复', 'ok');
+          updateStatus('已恢复最近草稿 · 正在显示导出 Word 实景版式', '已恢复', 'ok');
         } else {
-          updateStatus('当前为基础简历预览；生成后成为岗位定制草稿', '基础预览', 'warn');
+          updateStatus('Word 实景预览已就绪 · 可生成岗位定制版或在右侧对话修改', '实景预览', 'ok');
         }
+        renderChatMessages();
         if (paramJob) syncResumeUrl();
       } catch (err) {
         updateStatus('加载失败', '加载失败', 'err');

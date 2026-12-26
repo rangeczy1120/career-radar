@@ -66,6 +66,7 @@
     default: 15000,
     discover: 60000, // POST /api/jobs/discover 实测 20-40s
     draft: 45000, // POST /api/resume-builder/draft 实测 2-4s
+    chat: 45000, // POST /api/resume-builder/chat 对话诊断与改写
     organize: 40000, // POST /api/career-profile/organize-from-resume 实测 1-2s
     export: 30000, // POST /api/resume-builder/export
   };
@@ -296,6 +297,33 @@
   const getBuilder = () => requestJson('/api/resume-builder');
   const saveDeepSeekKey = key => postJson('/api/resume-builder/settings/deepseek', { key });
   const draftResume = payload => postJson('/api/resume-builder/draft', payload, TIMEOUTS.draft);
+  const chatResume = payload => postJson('/api/resume-builder/chat', payload, TIMEOUTS.chat, false);
+  async function previewResumeDocx(payload, signal) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(new DOMException('预览生成超时', 'TimeoutError')), 15000);
+    if (signal) signal.addEventListener('abort', () => ctrl.abort(), { once: true });
+    try {
+      const res = await fetch('/api/resume-builder/preview-docx', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(payload),
+        signal: ctrl.signal,
+      });
+      if (!res.ok) {
+        let msg = '生成 Word 预览失败';
+        try { msg = (await res.json()).error || msg; } catch {}
+        throw new Error(msg);
+      }
+      return {
+        blob: await res.blob(),
+        isSample: res.headers.get('x-preview-sample') === '1',
+      };
+    } catch (err) {
+      throw toUserError(err);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
   async function uploadWordTemplate(file) {
     return requestJson('/api/resume-builder/upload?name=' + encodeURIComponent(file.name), {
       method: 'POST',
@@ -448,7 +476,7 @@
     getResume, putResumeForm, deleteResumeFile, resetDevice,
     getCareerProfile, postCareerProfile, ensureCareerProfile,
     getProjectSources, getProjectSourceDetail, projectSourceDownloadUrl, uploadProjectSource,
-    getBuilder, saveDeepSeekKey, draftResume, exportResume, uploadWordTemplate,
+    getBuilder, saveDeepSeekKey, draftResume, chatResume, previewResumeDocx, exportResume, uploadWordTemplate,
     listResumeVersions, getResumeVersion, saveResumeVersion, deleteResumeVersion, exportResumeVersion,
     readResumeDraft, saveResumeDraft, clearResumeDraft,
     listApplications, getApplication, createApplication, updateApplication, appendApplicationEvent,

@@ -17,8 +17,8 @@
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="stylesheet" href="shared/site.css?v=20261222a">
-<link rel="stylesheet" href="shared/workspace-v2.css?v=20261224j">
+<link rel="stylesheet" href="shared/site.css?v=20261227d">
+<link rel="stylesheet" href="shared/workspace-v2.css?v=20261227l">
 <link rel="stylesheet" href="shared/layout-guard.css?v=20261210f">
 <script src="shared/auth-guard.js?v=20261221a"></script>
 </head>
@@ -51,9 +51,18 @@
     <div class="v2-page-actions v2-jobs-actions">
       <input type="file" accept=".zip,.pdf,.docx,.pptx,.md,.txt,.json" data-material-file hidden>
       <input type="file" accept=".pdf,.docx" data-resume-import hidden>
-      <button class="v2-act v2-act--primary" type="button" data-action="import-resume" title="上传整份 PDF/DOCX 简历，自动读取姓名、教育、实习与项目经历">从简历导入 <span class="arrow" aria-hidden="true">↗</span></button>
-      <button class="v2-act" type="button" data-action="new" title="手动录入一段项目、实习或校园经历">新建经历</button>
-      <button class="v2-act" type="button" data-action="upload-material" title="把项目文档或 ZIP 压缩包（≤500 MiB）挂载到选中的项目经历，读取文字并自动整理进项目简介">上传项目原件</button>
+      <button class="v2-btn v2-btn--primary" type="button" data-action="import-resume" title="上传整份 PDF/DOCX 简历，自动读取姓名、教育、实习与项目经历">
+        <svg class="btn-ico btn-ico--lift" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        <span>从简历导入</span>
+      </button>
+      <button class="v2-btn" type="button" data-action="new" title="手动录入一段项目、实习或校园经历">
+        <svg class="btn-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        <span>新建经历</span>
+      </button>
+      <button class="v2-btn v2-btn--moss" type="button" data-action="upload-material" title="把项目文档或 ZIP 压缩包（≤500 MiB）挂载到选中的项目经历，读取文字并自动整理进项目简介">
+        <svg class="btn-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><polyline points="9 15 12 12 15 15"/></svg>
+        <span>上传项目原件</span>
+      </button>
     </div>
   </header>
 
@@ -123,9 +132,10 @@
 </svg>
 
 <script src="shared/pdf-readers.js?v=20261224b"></script>
-<script src="shared/api-client.js?v=20261224b"></script>
+<script src="shared/api-client.js?v=20261227a"></script>
 <script src="shared/workspace-v2.js?v=20261224l"></script>
 <script src="shared/auth-nav.js?v=20261215c"></script>
+<script src="shared/page-guide.js?v=20261227f"></script>
 <script src="shared/fluid.js?v=20261213u"></script>
 </body>
 </html>
