@@ -411,6 +411,7 @@
     layer.hidden = true;
     layer.innerHTML = `
       <div class="guide-backdrop" data-guide-close></div>
+      <div class="guide-dim" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
       <div class="guide-spot" data-guide-spot aria-hidden="true"></div>
       <div class="guide-stage" data-guide-card role="dialog" aria-modal="true" aria-label="${config.name}功能引导">
         <div class="guide-mascot-stand" aria-hidden="true">
@@ -446,6 +447,7 @@
     document.body.appendChild(layer);
 
     const spotEl = layer.querySelector('[data-guide-spot]');
+    const dimEls = [...layer.querySelectorAll('.guide-dim i')];
     const cardEl = layer.querySelector('[data-guide-card]');
     const mooEl = layer.querySelector('[data-guide-moo]');
     const counterEl = layer.querySelector('[data-guide-counter]');
@@ -471,6 +473,30 @@
       }
     }
 
+    function setDimPanels(sLeft, sTop, sWidth, sHeight) {
+      if (!dimEls.length) return;
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      if (sLeft < 0) {
+        // 无高亮目标：全屏暗化
+        dimEls[0].style.cssText = 'left:0;top:0;width:100vw;height:100vh';
+        for (let i = 1; i < 4; i++) dimEls[i].style.cssText = 'left:0;top:0;width:0;height:0';
+        return;
+      }
+      const right = Math.min(vw, sLeft + sWidth);
+      const bottom = Math.min(vh, sTop + sHeight);
+      const topH = Math.max(0, sTop);
+      const bottomH = Math.max(0, vh - bottom);
+      const sideH = Math.max(0, bottom - Math.max(0, sTop));
+      const leftW = Math.max(0, sLeft);
+      const rightW = Math.max(0, vw - right);
+      const topY = Math.max(0, sTop);
+      dimEls[0].style.cssText = `left:0;top:0;width:${vw}px;height:${topH}px`;
+      dimEls[1].style.cssText = `left:0;top:${bottom}px;width:${vw}px;height:${bottomH}px`;
+      dimEls[2].style.cssText = `left:0;top:${topY}px;width:${leftW}px;height:${sideH}px`;
+      dimEls[3].style.cssText = `left:${right}px;top:${topY}px;width:${rightW}px;height:${sideH}px`;
+    }
+
     function positionSpotlightAndCard() {
       if (!active) return;
       const vw = window.innerWidth;
@@ -489,6 +515,7 @@
         spotEl.style.top = sTop + 'px';
         spotEl.style.width = sWidth + 'px';
         spotEl.style.height = sHeight + 'px';
+        setDimPanels(sLeft, sTop, sWidth, sHeight);
 
         // 动态计算「萌宠 + 对话气泡」整体最佳落点（避开高亮区域且不超出视窗）
         const isNarrow = vw < 640;
@@ -528,6 +555,7 @@
         cardEl.style.top = Math.round(top) + 'px';
       } else {
         spotEl.hidden = true;
+        setDimPanels(-1, 0, 0, 0);
         const cardW = vw < 640 ? Math.min(390, vw - 24) : Math.min(556, vw - 24);
         cardEl.style.width = cardW + 'px';
         cardEl.style.left = Math.round((vw - cardW) / 2) + 'px';
@@ -535,8 +563,37 @@
       }
     }
 
-    let stepTimer = 0;
-    let isScrollingToStep = false;
+    function setTracking(on) {
+      layer.classList.toggle('is-tracking', Boolean(on));
+    }
+
+    // 平滑滚动到目标，同时逐帧同步聚光灯位置（滚动期间关闭 CSS 过渡，避免“先卡住再跳”）
+    function scrollToTargetAndTrack(target, done) {
+      const rect = target.getBoundingClientRect();
+      const targetTop = window.scrollY + rect.top - Math.max(90, (window.innerHeight - Math.min(rect.height, window.innerHeight * 0.6)) / 2);
+      const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+      const from = window.scrollY;
+      const to = Math.max(0, Math.min(maxScroll, targetTop));
+      const distance = to - from;
+      if (Math.abs(distance) < 4) { done(); return; }
+      const duration = Math.min(360, Math.max(180, Math.abs(distance) * 0.28));
+      const startAt = performance.now();
+      setTracking(true);
+      const tick = now => {
+        if (!active) { setTracking(false); return; }
+        const t = Math.min(1, (now - startAt) / duration);
+        const eased = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+        window.scrollTo(0, from + distance * eased);
+        positionSpotlightAndCard();
+        if (t < 1) requestAnimationFrame(tick);
+        else {
+          setTracking(false);
+          positionSpotlightAndCard();
+          done();
+        }
+      };
+      requestAnimationFrame(tick);
+    }
 
     function applyStepContent(step) {
       counterEl.textContent = `${currentIdx + 1} / ${steps.length}`;
@@ -556,6 +613,7 @@
       `).join('');
     }
 
+    let stepTimer = 0;
     function renderStep(idx, { immediate = false } = {}) {
       if (!steps.length) return;
       clearTimeout(stepTimer);
@@ -567,34 +625,21 @@
       }
 
       activeTarget = document.querySelector(step.selector);
+      applyStepContent(step);
 
-      // 切步时轻柔淡出正文再更新，避免瞬间生硬跳变晃眼
-      const commitStep = () => {
-        applyStepContent(step);
-        cardEl.classList.remove('is-switching');
-
-        if (activeTarget) {
-          const rect = activeTarget.getBoundingClientRect();
-          const inView = rect.top >= 78 && rect.bottom <= window.innerHeight - 28;
-          if (!inView) {
-            isScrollingToStep = true;
-            activeTarget.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
-            // 等页面平滑滚动基本到位后再一次性平稳移动聚光灯与卡片，杜绝滚动途中反复抖动
-            stepTimer = setTimeout(() => {
-              isScrollingToStep = false;
-              positionSpotlightAndCard();
-            }, 380);
-            return;
-          }
-        }
+      if (!activeTarget) {
+        positionSpotlightAndCard();
+        return;
+      }
+      const rect = activeTarget.getBoundingClientRect();
+      const inView = rect.top >= 78 && rect.bottom <= window.innerHeight - 28;
+      if (inView) {
+        // 目标已在视口内：直接按 CSS 过渡平滑滑到新位置
+        setTracking(false);
         requestAnimationFrame(positionSpotlightAndCard);
-      };
-
-      if (immediate) {
-        commitStep();
       } else {
-        cardEl.classList.add('is-switching');
-        stepTimer = setTimeout(commitStep, 140);
+        // 需要滚动：逐帧跟踪目标位置，滚动结束即就位
+        scrollToTargetAndTrack(activeTarget, () => {});
       }
     }
 
@@ -646,8 +691,15 @@
     });
 
     let rafPos = 0;
-    const scheduleReposition = () => {
-      if (!active || isScrollingToStep) return;
+    let scrollIdleTimer = 0;
+    const scheduleReposition = (event) => {
+      if (!active) return;
+      const isScroll = !event || event.type === 'scroll';
+      if (isScroll) {
+        setTracking(true);
+        clearTimeout(scrollIdleTimer);
+        scrollIdleTimer = setTimeout(() => setTracking(false), 130);
+      }
       cancelAnimationFrame(rafPos);
       rafPos = requestAnimationFrame(positionSpotlightAndCard);
     };
