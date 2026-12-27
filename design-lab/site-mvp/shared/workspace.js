@@ -1856,7 +1856,7 @@
         if (overflow && !trim) {
           // 不再自动删减内容：保留你的全部原句，只提示超页，由你决定是否精简
           const pages = docxRes?.pageCount || 2;
-          showToast(`简历已生成（内容按原句保留，未改写），但当前超出 A4 一页（共 ${pages} 页）。可点击「精简到一页 A4」或直接编辑删减。`, { duration: 6500 });
+          showToast(`简历已生成，但当前超出 A4 一页（共 ${pages} 页）。可点击「精简到一页 A4」或直接编辑删减。`, { duration: 6500 });
         } else if (trim) {
           showToast(overflow
             ? '已按你的要求精简，但仍超出 A4 一页，可继续手动删减次要内容。'
@@ -1864,7 +1864,7 @@
         } else if (rewrite) {
           showToast('简历已生成，预览已更新。');
         } else {
-          showToast('简历已生成（原句照搬，未改写你的内容），可直接编辑正文、导出 Word 或保存版本。', { duration: 5000 });
+          showToast('简历已生成，可直接编辑正文、导出 Word 或保存版本。', { duration: 5000 });
         }
       } catch (err) {
         updateStatus('', '生成失败', 'err');
