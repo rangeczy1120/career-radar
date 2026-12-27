@@ -212,12 +212,12 @@ export function mockResumeChat(data) {
   // 5) 精简 / 压缩
   if (asksCompress) {
     const targets = mentionedItems(message, items);
-    const pool = (targets.length ? targets : items).filter(item => item.category !== '教育与课程' && item.category !== '其他');
+    const pool = (targets.length ? targets : items).filter(item => item.category !== '教育与课程');
     const patches = [];
     for (const item of pool) {
       const bullets = (item.bullets || []).map(line => cleanText(line));
       if (!bullets.length) continue;
-      const next = bullets.slice(0, 3).map(line => compressBullet(line, 60)).filter(Boolean);
+      const next = bullets.slice(0, 2).map(line => compressBullet(line, 45)).filter(Boolean);
       if (next.length !== bullets.length || next.some((line, i) => line !== bullets[i])) {
         patches.push({
           itemIndex: item.itemIndex ?? 0,
@@ -228,7 +228,7 @@ export function mockResumeChat(data) {
     }
     if (patches.length) {
       return {
-        reply: `${overflow ? `当前简历共 ${pageCount} 页，已超出 A4 一页。` : '当前简历已在一页 A4 内，我也按你的要求准备了进一步精简方案。'}将为 ${patches.length} 个条目压缩要点（每条保留不超过 3 条、尽量控制在 60 字内），点击「应用到简历」后才会更新预览（支持撤销）。`,
+        reply: `${overflow ? `当前简历共 ${pageCount} 页，已超出 A4 一页。` : '当前简历已在一页 A4 内，我也按你的要求准备了进一步精简方案。'}将为 ${patches.length} 个条目压缩要点（每条保留不超过 2 条、尽量控制在 45 字内），点击「应用到简历」后才会更新预览（支持撤销）。`,
         patches,
       };
     }
