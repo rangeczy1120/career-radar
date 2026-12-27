@@ -76,6 +76,7 @@ function binaryText(bytes) {
 
 const fromBase64 = text => Uint8Array.from(atob(text), char => char.charCodeAt(0));
 const sanitizeName = value => [...value.replace(/[\x00-\x1f\x7f/\\]/g, '_').trim()].slice(0, 105).join('');
+const cleanFileNamePart = value => String(value || '').replace(/[/\\|｜]+/g, ' ').replace(/\s+/g, ' ').trim();
 
 const deepSeekPath = resumePath => 'deepseek-settings/' + resumePath.split('/').at(-1);
 
@@ -1353,7 +1354,7 @@ export async function resumeBuilderEndpoint(env, request, url, findJob) {
       } else {
         bytes = fillNativeWord(source, data.layout, identity);
       }
-      return attachment(bytes, [data.name.trim(), data.target.trim(), '投递简历'].filter(Boolean).join(' - '));
+      return attachment(bytes, [cleanFileNamePart(data.name), cleanFileNamePart(data.target), '投递简历'].filter(Boolean).join(' - '));
     }
     if (resource === '/remove') {
       const { items, etag } = await readTemplates(bucket, storageKey);

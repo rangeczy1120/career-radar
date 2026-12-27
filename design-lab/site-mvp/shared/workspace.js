@@ -1885,8 +1885,22 @@
         return;
       }
       if (hasOfficialDraft && state.draft.profileRevision !== undefined && factReviewedBox && !factReviewedBox.checked) {
-        showToast('请先勾选「我已核对内容无误」。');
-        factReviewedBox.focus();
+        // 导出前必须核对：若右侧栏被收起先展开，再滚动到勾选项并高亮提示
+        if (!factReviewedBox.offsetParent && studio.classList.contains('hide-right')) {
+          studio.classList.remove('hide-right');
+          const rightToggle = $('[data-collapse="right"]');
+          if (rightToggle) rightToggle.setAttribute('aria-pressed', 'false');
+        }
+        const checkLine = factReviewedBox.closest('.check-line');
+        try { factReviewedBox.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch {}
+        factReviewedBox.focus({ preventScroll: true });
+        if (checkLine) {
+          checkLine.classList.remove('is-attention');
+          void checkLine.offsetWidth;
+          checkLine.classList.add('is-attention');
+          setTimeout(() => checkLine.classList.remove('is-attention'), 2600);
+        }
+        showToast('导出前请先勾选右侧「我已核对内容无误」（已定位到该选项）。', { duration: 4200 });
         return;
       }
       state.busy = true;
