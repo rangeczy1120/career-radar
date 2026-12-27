@@ -243,13 +243,13 @@
       undoStack: [],
       baseline: null, // { jobKey, items, name, contact, target } 最近一次生成/打开时的快照（一键重置）
       gapAnalysis: null, // { jobKey, loading, error, data, selected:Set, applied:Set } 岗位差距分析与逐项采纳
+      draftHistory: null, // { [jobId]: [snapshot...] } 最近草稿版本（本机按账号+岗位隔离）
       name: '',
       contact: '',
       target: '',
       draft: null, // result from POST /api/resume-builder/draft (or directOnly local editable draft)
       items: [],   // flat editable items for /export
       busy: false,
-      pendingTrim: null, // AI 草稿超出一页 A4 时待触发的自动精简请求
     };
 
     function groupItemsIntoSections(items) {
@@ -416,6 +416,8 @@
           if (sampleLink) sampleLink.href = sampleHref(useTpl);
         }
         captureBaseline(jobId);
+        if (!currentHistoryList().length) pushDraftHistory('打开的草稿');
+        else syncDraftHistoryUi();
         return true;
       } catch {
         api.clearResumeDraft(jobId);
@@ -601,6 +603,7 @@
       renderPaper();
       renderChatMessages();
       renderSuggestions();
+      pushDraftHistory(`岗位差距修改 ${appliedIds.length} 项`);
       scheduleDraftAutosave();
       showToast(`已应用所选 ${appliedIds.length} 项岗位差距修改，Word 预览已同步更新（可撤销）。`);
     }
@@ -899,6 +902,177 @@
       syncDraftSectionsFromItems();
     }
 
+    /* ---------- 草稿版本历史：查看最近草稿版本与回退 ---------- */
+    let draftHistoryModal = null;
+    let draftHistoryTimer = null;
+    function draftHistoryAll() {
+      if (!state.draftHistory || typeof state.draftHistory !== 'object') {
+        state.draftHistory = api.readDraftHistory() || {};
+      }
+      return state.draftHistory;
+    }
+    function currentHistoryList() {
+      const key = chatJobKey();
+      const all = draftHistoryAll();
+      if (!Array.isArray(all[key])) all[key] = [];
+      return all[key];
+    }
+    function persistDraftHistory() {
+      api.writeDraftHistory(draftHistoryAll());
+      syncDraftHistoryUi();
+    }
+    function snapshotStateNow() {
+      return {
+        name: state.name || '', contact: state.contact || '', target: state.target || '',
+        templateId: state.templateId || 'finance-classic', items: cloneData(state.items || []),
+      };
+    }
+    const snapshotSameAs = (a, b) => JSON.stringify({ i: a.items, n: a.name, c: a.contact, t: a.target, tpl: a.templateId }) ===
+      JSON.stringify({ i: b.items, n: b.name, c: b.contact, t: b.target, tpl: b.templateId });
+    function pushDraftHistory(label = '编辑草稿') {
+      if (!state.draft || !state.items.length) return false;
+      const snap = snapshotStateNow();
+      const list = currentHistoryList();
+      if (list[0] && snapshotSameAs(list[0], snap)) return false;
+      list.unshift({
+        id: 'dh-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7),
+        savedAt: new Date().toISOString(), label: String(label || '编辑草稿').slice(0, 40), ...snap,
+      });
+      if (list.length > 12) list.length = 12;
+      // 当前文档作用域记录上次已自动备份的历史长度，避免旧键无限增长
+      persistDraftHistory();
+      return true;
+    }
+    function describeHistorySnapshot(snap) {
+      const items = Array.isArray(snap.items) ? snap.items : [];
+      return `${items.length} 个条目 · ${items.reduce((sum, it) => sum + (Array.isArray(it.bullets) ? it.bullets.length : 0), 0)} 条要点`;
+    }
+    function historyTime(iso) {
+      const d = new Date(iso);
+      if (Number.isNaN(d.getTime())) return '';
+      const pad = n => String(n).padStart(2, '0');
+      return `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+    function applySnapshotToState(snap) {
+      state.items = cloneData(snap.items || []);
+      state.name = snap.name || '';
+      state.contact = snap.contact || '';
+      state.target = snap.target || '';
+      if (snap.templateId && templateSelect && [...templateSelect.options].some(o => o.value === snap.templateId)) {
+        state.templateId = snap.templateId;
+        templateSelect.value = snap.templateId;
+        if (sampleLink) sampleLink.href = sampleHref(snap.templateId);
+      }
+      if (!state.draft) state.draft = { sections: [], focus: [], directOnly: true };
+      syncDraftSectionsFromItems();
+    }
+    function syncDraftHistoryUi() {
+      const count = currentHistoryList().length;
+      $$('[data-draft-history-count]').forEach(el => { el.textContent = String(count); });
+      if (draftHistoryModal && !draftHistoryModal.hidden) renderDraftHistoryModal();
+    }
+    function ensureDraftHistoryModal() {
+      if (draftHistoryModal) return draftHistoryModal;
+      const wrap = document.createElement('div');
+      wrap.className = 'dh-overlay';
+      wrap.hidden = true;
+      wrap.setAttribute('data-draft-history', '');
+      wrap.innerHTML = `<div class="dh-panel" role="dialog" aria-modal="true" aria-label="最近草稿版本">
+        <div class="dh-head">
+          <div>
+            <p class="dh-title">最近草稿版本</p>
+            <p class="dh-sub">仅保存在本机，按目标岗位区分；回退不会影响已保存的简历版本与经历库。</p>
+          </div>
+          <button class="v2-textbtn" type="button" data-action="close-draft-history">关闭</button>
+        </div>
+        <div class="dh-list" data-dh-list></div>
+      </div>`;
+      wrap.addEventListener('click', event => { if (event.target === wrap) closeDraftHistoryModal(); });
+      document.body.append(wrap);
+      draftHistoryModal = wrap;
+      return wrap;
+    }
+    function renderDraftHistoryModal() {
+      const modal = ensureDraftHistoryModal();
+      const listBox = $('[data-dh-list]', modal);
+      if (!listBox) return;
+      const list = currentHistoryList();
+      const job = currentJob();
+      if (!list.length) {
+        listBox.innerHTML = `<p class="hint">${state.draft && state.items.length ? '当前还没有草稿历史快照；生成或修改简历后会自动记录最近版本。' : '当前岗位还没有草稿。先点击「生成简历」开始，之后每次生成、修改、重置都会自动记录最近版本。'}</p>`;
+        return;
+      }
+      const currentSnap = state.draft && state.items.length ? snapshotStateNow() : null;
+      listBox.innerHTML = `<p class="dh-meta">${esc(job ? (job.company + ' · ' + job.title) : '当前岗位')} · 共 ${list.length} 个最近版本（最多保留 12 个）</p>` +
+        list.map((snap, idx) => {
+          const isCurrent = idx === 0 && currentSnap && snapshotSameAs(snap, currentSnap);
+          const items = Array.isArray(snap.items) ? snap.items : [];
+          const detail = items.map(it => `<li><span>${esc(cleanStr(it.title) || '（无标题）')}</span><small>${(it.bullets || []).length} 条要点</small></li>`).join('');
+          return `<div class="dh-item${isCurrent ? ' is-current' : ''}">
+            <div class="dh-item-top">
+              <div>
+                <p class="dh-item-title">${esc(snap.label || '草稿')}${isCurrent ? '<span class="chip ok">当前</span>' : ''}</p>
+                <p class="dh-item-sub">${esc(historyTime(snap.savedAt))} · ${esc(describeHistorySnapshot(snap))}</p>
+              </div>
+              <div class="dh-item-actions">
+                <details class="dh-detail"><summary>查看内容</summary><ul>${detail || '<li>（无条目）</li>'}</ul></details>
+                ${isCurrent ? '' : `<button class="mini-btn primary" type="button" data-rollback-draft="${esc(snap.id)}">回退到此版本</button>`}
+              </div>
+            </div>
+          </div>`;
+        }).join('');
+    }
+    function openDraftHistoryModal() {
+      const modal = ensureDraftHistoryModal();
+      renderDraftHistoryModal();
+      modal.hidden = false;
+    }
+    function closeDraftHistoryModal() {
+      if (draftHistoryModal) draftHistoryModal.hidden = true;
+    }
+    function handleRollbackDraft(snapshotId) {
+      const list = currentHistoryList();
+      const snap = list.find(item => item.id === snapshotId);
+      if (!snap) { showToast('找不到这个草稿版本，可能已被覆盖。'); return; }
+      if (state.busy) { showToast('正在处理中，请稍候。'); return; }
+      if (state.previewMode === 'edit') readInlineEditsFromPaper();
+      if (!ensureEditableState()) { showToast('当前暂无可回退的简历正文。'); return; }
+      const when = historyTime(snap.savedAt);
+      const msg = `确认回退到这个草稿版本？\n\n版本：${snap.label || '草稿'}（${when}）\n将恢复：简历正文（${describeHistorySnapshot(snap)}）与姓名/联系方式/求职目标${snap.templateId && snap.templateId !== state.templateId ? '及 Word 模板' : ''}。\n\n当前草稿会先自动备份为一条历史版本，仍可再次回退或点「撤销」恢复；不会影响已保存的简历版本（简历管理）与经历库素材。`;
+      if (!window.confirm(msg)) return;
+      const patchRefs = [];
+      currentChatList().forEach((m, mi) => (m.patches || []).forEach((p, pi) => { if (p.applied) patchRefs.push({ msgId: m.id, patchIdx: pi }); }));
+      const gap = state.gapAnalysis && state.gapAnalysis.jobKey === chatJobKey() ? state.gapAnalysis : null;
+      const gapRefs = [];
+      if (gap) gap.data.gaps.forEach(g => { if (g.applied) gapRefs.push(g.id); });
+      const undoSnapshot = { jobKey: chatJobKey(), ...snapshotStateNow() };
+      // 回退前自动备份（如与最新记录不同）
+      const beforeBackup = snapshotStateNow();
+      if (!(list[0] && snapshotSameAs(list[0], beforeBackup))) {
+        list.unshift({ id: 'dh-' + Date.now() + '-bak', savedAt: new Date().toISOString(), label: '回退前自动备份', ...beforeBackup });
+      }
+      state.undoStack.push({ jobKey: chatJobKey(), items: cloneData(state.items), appliedRefs: patchRefs, gapRefs, isReset: true, snapshot: undoSnapshot });
+      if (state.undoStack.length > 15) state.undoStack.shift();
+      applySnapshotToState(snap);
+      // 已应用的对话补丁 / 岗位差距回到未应用（与当前内容保持一致）
+      currentChatList().forEach(m => (m.patches || []).forEach(p => { p.applied = false; }));
+      if (gap) gap.data.gaps.forEach(g => { if (g.applied) { g.applied = false; if (g.patch) gap.selected.add(g.id); } });
+      // 回退后的状态记录为最新一条
+      const restored = snapshotStateNow();
+      if (!(list[0] && snapshotSameAs(list[0], restored))) {
+        list.unshift({ id: 'dh-' + Date.now() + '-rb', savedAt: new Date().toISOString(), label: `回退到「${snap.label || '草稿'}」`, ...restored });
+      }
+      if (list.length > 12) list.length = 12;
+      persistDraftHistory();
+      persistChatHistoryToSession();
+      renderPaper();
+      renderChatMessages();
+      renderSuggestions();
+      scheduleDraftAutosave();
+      closeDraftHistoryModal();
+      showToast(`已回退到「${snap.label || '草稿'}」（${when}）；当前草稿已自动备份，可再次回退或点「撤销」。`, { duration: 5200 });
+    }
+
     /* ---------- 右栏 AI 对话改简历助手 ---------- */
     const CHAT_STORAGE_PREFIX = 'moowork-resume-chat-v1';
     const chatJobKey = () => state.selectedJobId || '__default__';
@@ -990,9 +1164,10 @@
       const keep = '重置不会影响：已保存的简历版本（简历管理）、经历库素材、右侧对话记录。';
       if (!window.confirm(`确认一键重置？\n\n${scope}\n\n${keep}\n\n重置后仍可点击顶部「撤销」恢复重置前的内容。`)) return;
       const backupItems = cloneData(state.items);
-      // 重置本身也进入撤销栈：撤销可恢复重置前内容并同步补丁状态
+      const resetSnapshot = { jobKey: chatJobKey(), ...snapshotStateNow() };
+      // 重置本身也进入撤销栈：撤销可恢复重置前内容（含姓名/联系方式/目标）并同步补丁状态
       state.undoStack = [{
-        jobKey: chatJobKey(), items: backupItems, appliedRefs: cloneData(appliedRefs), gapRefs: [...gapRefs], isReset: true,
+        jobKey: chatJobKey(), items: backupItems, appliedRefs: cloneData(appliedRefs), gapRefs: [...gapRefs], isReset: true, snapshot: resetSnapshot,
       }];
       state.items = cloneData(base.items);
       state.name = base.name;
@@ -1007,6 +1182,7 @@
       renderPaper();
       renderChatMessages();
       renderSuggestions();
+      pushDraftHistory('一键重置');
       scheduleDraftAutosave();
       showToast('已重置为生成时的简历内容（已保存版本与经历库不受影响）；可点「撤销」恢复重置前内容。', { duration: 5200 });
     }
@@ -1242,6 +1418,7 @@
       chatStream.scrollTop = chatStream.scrollHeight;
       $$('.chat-quick-chip').forEach(btn => { btn.disabled = state.chatBusy; });
       if (chatSendBtn) chatSendBtn.disabled = state.chatBusy;
+      syncDraftHistoryUi();
     }
 
 
@@ -1368,6 +1545,7 @@
       persistChatHistoryToSession();
       renderPaper();
       renderChatMessages();
+      pushDraftHistory('AI 对话修改');
       scheduleDraftAutosave();
       showToast(`已应用「${patch.title || patch.itemTitle}」修改，Word 实景预览已同步更新。`);
     }
@@ -1397,6 +1575,7 @@
       persistChatHistoryToSession();
       renderPaper();
       renderChatMessages();
+      pushDraftHistory(`一键应用 ${appliedRefs.length} 处修改`);
       scheduleDraftAutosave();
       showToast(`已一键应用 ${appliedRefs.length} 处修改，Word 预览已实时更新（可一键撤销）。`);
     }
@@ -1424,6 +1603,7 @@
       persistChatHistoryToSession();
       renderPaper();
       renderChatMessages();
+      pushDraftHistory(`一键应用 ${appliedRefs.length} 处修改`);
       scheduleDraftAutosave();
       showToast(`已一键应用 ${appliedRefs.length} 处修改，Word 预览已实时更新。`);
     }
@@ -1431,7 +1611,9 @@
     function handleUndoPatch() {
       const last = state.undoStack.pop();
       if (!last) return;
-      if (ensureEditableState() || state.draft) {
+      if (last.snapshot && Array.isArray(last.snapshot.items)) {
+        applySnapshotToState(last.snapshot);
+      } else if (ensureEditableState() || state.draft) {
         state.items = last.items;
         syncDraftSectionsFromItems();
       }
@@ -1453,8 +1635,9 @@
       persistChatHistoryToSession();
       renderPaper();
       renderChatMessages();
+      pushDraftHistory(last.isReset ? '撤销重置/回退' : '撤销修改');
       scheduleDraftAutosave();
-      showToast(last.isReset ? '已撤销重置，恢复为重置前的内容。' : '已撤销上次修改，Word 预览已恢复。');
+      showToast(last.isReset ? '已撤销重置/回退，恢复为操作前的内容。' : '已撤销上次修改，Word 预览已恢复。');
     }
 
     async function handleSendChat(rawText) {
@@ -1572,6 +1755,7 @@
         state.items = (result.sections || []).flatMap(sec => sec.items || []);
         syncDraftSectionsFromItems();
         captureBaseline(job.id);
+        pushDraftHistory(trim ? '精简到一页 A4' : rewrite ? '按建议整份改写' : '生成简历');
         renderPaper({ skipDocx: true });
         renderSuggestions();
         saveDraftForCurrentJob();
@@ -1583,25 +1767,23 @@
           : Boolean(paper && paper.scrollHeight > paper.clientHeight + 4);
         updateStatus('草稿已就绪并自动保存 · 可在右侧对话微调或直接编辑', '岗位定制', 'ok');
         if (overflow && !trim) {
-          state.pendingTrim = { rewrite };
-          showToast('AI 正在删减次要内容，把简历压缩到一页 A4…', { sticky: true });
+          // 不再自动删减内容：保留你的全部原句，只提示超页，由你决定是否精简
+          const pages = docxRes?.pageCount || 2;
+          showToast(`简历已生成（内容按原句保留，未改写），但当前超出 A4 一页（共 ${pages} 页）。可点击「精简到一页 A4」或直接编辑删减。`, { duration: 6500 });
         } else if (trim) {
           showToast(overflow
-            ? 'AI 已自动删减，但简历仍超出 A4 一页，请手动删减次要内容。'
-            : 'AI 已删减次要内容，简历已压缩到一页 A4 内。', { duration: 6000 });
+            ? '已按你的要求精简，但仍超出 A4 一页，可继续手动删减次要内容。'
+            : '已按你的要求精简，简历已压缩到一页 A4 内。', { duration: 6000 });
         } else if (rewrite) {
-          showToast('AI 改写完成，简历预览已更新。');
+          showToast('简历已生成，预览已更新。');
         } else {
-          showToast('简历已生成，可直接编辑正文，然后导出 Word 或保存版本。');
+          showToast('简历已生成（原句照搬，未改写你的内容），可直接编辑正文、导出 Word 或保存版本。', { duration: 5000 });
         }
       } catch (err) {
         updateStatus('', '生成失败', 'err');
         showToast(err.message || '生成简历失败。');
       } finally {
         state.busy = false;
-        const pending = state.pendingTrim;
-        state.pendingTrim = null;
-        if (pending) handleGenerateDraft({ rewrite: pending.rewrite, trim: true });
       }
     }
 
@@ -1760,6 +1942,7 @@
       state.templateId = templateSelect.value;
       if (sampleLink) sampleLink.href = sampleHref(state.templateId);
       applyTemplatePreview();
+      pushDraftHistory('切换 Word 模板');
     });
 
     templateUploadInput?.addEventListener('change', async () => {
@@ -1827,6 +2010,8 @@
       inlineDocxTimer = setTimeout(() => {
         if (state.previewMode === 'docx') refreshDocxPreview();
       }, 650);
+      clearTimeout(draftHistoryTimer);
+      draftHistoryTimer = setTimeout(() => { pushDraftHistory('直接编辑'); }, 2500);
     });
     window.addEventListener('resize', () => requestAnimationFrame(syncPaperOverflow));
 
@@ -1920,6 +2105,19 @@
       const applyAllBtn = event.target.closest('[data-apply-all]');
       if (applyAllBtn) {
         handleApplyAllPatches(applyAllBtn.dataset.applyAll);
+        return;
+      }
+      if (event.target.closest('[data-action="toggle-draft-history"]')) {
+        openDraftHistoryModal();
+        return;
+      }
+      if (event.target.closest('[data-action="close-draft-history"]')) {
+        closeDraftHistoryModal();
+        return;
+      }
+      const rollbackBtn = event.target.closest('[data-rollback-draft]');
+      if (rollbackBtn) {
+        handleRollbackDraft(rollbackBtn.dataset.rollbackDraft);
         return;
       }
       if (event.target.closest('[data-action="reset-edits"]')) {
@@ -2084,6 +2282,7 @@
                 basicsRevision: savedVer.draftMeta?.basicsRevision,
               };
               captureBaseline(state.selectedJobId);
+              pushDraftHistory('载入历史版本');
             }
             loadChatHistoryFromSession();
             renderPaper();

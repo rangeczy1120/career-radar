@@ -199,15 +199,10 @@ function mockDeepSeekResponse(data) {
     // 提取式：正文原样照搬素材原句（仅去句首符号/多余空白），不改写、不删词
     const clip = (value, limit) => String(value || '').replace(/\r?\n/g, ' ').replace(/^[•●▪▸◆·]\s*/, '').replace(/\s+/g, ' ').trim().slice(0, limit);
     const achievementLike = text => /(?:\d+(?:\.\d+)?\+?\s*(?:%|万|亿|元|人|名|位|条|份|次|倍|天|周|个|页|篇|场|项|k|K))|(?:获奖|奖项|一等奖|二等奖|三等奖|季军|亚军|冠军|优秀奖|入围|第\s*[1一]|TOP\s*\d|最佳)/i.test(String(text || ''));
-    const keywordOf = text => {
-      const head = String(text || '').split(/[，,。；;：:、\n]/).map(s => s.trim()).find(Boolean) || '';
-      const label = head.replace(/^(?:参与|完成|搭建|实现|推动|组织|策划|开展|主导|牵头|跟进|拆解|输出)/, '').trim();
-      return (label || '实践行动').slice(0, 10);
-    };
     const built = (data.facts || []).map(item => {
       const refs = Array.isArray(item.projectReferences) ? item.projectReferences : [];
       const facts = Array.isArray(item.approvedFacts) ? item.approvedFacts : [];
-      const tail = trim ? 2 : 4;
+      const tail = trim ? 2 : 8;
       // 参考资料可能只有项目概览（background），此时也要能写出带引用的要点
       const raw = refs.length
         ? refs.map(fact => ({ text: clip(fact.text, 400), factIds: [fact.id] }))
@@ -218,12 +213,11 @@ function mockDeepSeekResponse(data) {
               ...(item.evidence ? [{ text: clip(item.evidence, 400) }] : []),
               ...(!item.description && !item.evidence ? [{ text: clip(item.title || '经历描述', 400) }] : []),
             ];
-      // 成就/结果优先排在第一条，其余再写动作与方法（不编造，只重排现有素材）
-      const ordered = [...raw].sort((a, b) => Number(achievementLike(b.text)) - Number(achievementLike(a.text)));
-      const bullets = ordered.slice(0, tail).map(entry => ({
-        keyword: achievementLike(entry.text) ? '关键成果' : keywordOf(entry.text),
-        ...entry,
-      }));
+      // 原句照搬、不加前缀标签；体验类把成就/结果原句稳定前置到第一条，其余保持素材原顺序
+      const ordered = item.category === '其他'
+        ? [...raw]
+        : [...raw].sort((a, b) => Number(achievementLike(b.text)) - Number(achievementLike(a.text)));
+      const bullets = ordered.slice(0, tail).map(entry => ({ keyword: '', ...entry }));
       return { id: item.id, title: item.title, role: item.tags || '', period: '', bullets, other: item.category === '其他', cat: item.category || '' };
     });
     if (trim) {

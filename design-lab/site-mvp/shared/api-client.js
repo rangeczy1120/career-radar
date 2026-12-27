@@ -11,6 +11,7 @@
   const APPS_KEY = 'moowork-applications-v1';
   const TODOS_KEY = 'moowork-todos-v1';
   const DRAFTS_KEY = 'moowork-resume-drafts-v1';
+  const DRAFT_HISTORY_KEY = 'moowork-resume-draft-history-v1';
 
   /* ---------- localStorage 账号作用域隔离（docs/frontend/localstorage-account-scoping.md）
    * 已登录：scope = u<完整用户 ID>，绝不回退读旧无前缀键；
@@ -171,7 +172,7 @@
   }
   async function resetDevice() {
     await postJson('/api/reset-device', { confirm: true });
-    for (const k of [SAVED_KEY, VERSIONS_KEY, APPS_KEY, TODOS_KEY, DRAFTS_KEY]) {
+    for (const k of [SAVED_KEY, VERSIONS_KEY, APPS_KEY, TODOS_KEY, DRAFTS_KEY, DRAFT_HISTORY_KEY]) {
       try { localStorage.removeItem(`${k}-${currentScope}`); } catch {}
       try { localStorage.removeItem(k); } catch {}
     }
@@ -196,6 +197,19 @@
   }
   function clearResumeDraft(jobId) {
     return saveResumeDraft(jobId, null);
+  }
+  /* 草稿版本历史（最近 N 个草稿快照，按账号作用域 + 岗位隔离；用于查看与回退） */
+  function readDraftHistory() {
+    try {
+      const parsed = JSON.parse(scopedGet(DRAFT_HISTORY_KEY, DRAFT_HISTORY_KEY) || '{}');
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+    } catch { return {}; }
+  }
+  function writeDraftHistory(history) {
+    try {
+      scopedSet(DRAFT_HISTORY_KEY, DRAFT_HISTORY_KEY, JSON.stringify(history && typeof history === 'object' ? history : {}));
+      return true;
+    } catch { return false; }
   }
 
   /* ---------- 经历事实库 API ---------- */
@@ -479,7 +493,7 @@
     getProjectSources, getProjectSourceDetail, projectSourceDownloadUrl, uploadProjectSource,
     getBuilder, saveDeepSeekKey, draftResume, chatResume, analyzeResumeGaps, previewResumeDocx, exportResume, uploadWordTemplate,
     listResumeVersions, getResumeVersion, saveResumeVersion, deleteResumeVersion, exportResumeVersion,
-    readResumeDraft, saveResumeDraft, clearResumeDraft,
+    readResumeDraft, saveResumeDraft, clearResumeDraft, readDraftHistory, writeDraftHistory,
     listApplications, getApplication, createApplication, updateApplication, appendApplicationEvent,
     readSavedJobs, writeSavedJobs,
     readVersions, saveVersion, deleteVersion,
