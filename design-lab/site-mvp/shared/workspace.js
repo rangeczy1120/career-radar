@@ -1834,11 +1834,23 @@
       event.preventDefault();
       handleSendChat();
     });
+    // 中文输入法组词期间按 Enter 只应确认候选词，不能误发送：
+    // 部分浏览器（macOS Chrome/Safari 等）确认候选词的 Enter 在 keydown 时 isComposing 已为 false，
+    // 故同时跟踪 composition 状态 + keyCode 229，并在 compositionend 后短时间窗口内拦截 Enter 发送。
+    let chatComposing = false;
+    let chatCompositionEndedAt = 0;
+    chatInput?.addEventListener('compositionstart', () => { chatComposing = true; });
+    chatInput?.addEventListener('compositionend', () => {
+      chatComposing = false;
+      chatCompositionEndedAt = performance.now();
+    });
     chatInput?.addEventListener('keydown', event => {
-      if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
-        event.preventDefault();
-        handleSendChat();
-      }
+      if (event.key !== 'Enter' || event.shiftKey) return;
+      const composing = Boolean(event.isComposing || event.keyCode === 229 || chatComposing);
+      const justEndedComposition = performance.now() - chatCompositionEndedAt < 120;
+      if (composing || justEndedComposition) return; // 交给输入法确认候选词，不发送
+      event.preventDefault();
+      handleSendChat();
     });
 
     pdfInput?.addEventListener('change', async () => {
