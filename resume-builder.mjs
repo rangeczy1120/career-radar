@@ -295,12 +295,57 @@ function groupResume(items, priorities) {
   }).filter(section => section.items.length);
 }
 
+function formatPeriodText(period) {
+  if (!period || typeof period !== 'object') return '';
+  const fmt = value => String(value?.value || '').trim().replace(/-/g, '.');
+  const start = fmt(period.start);
+  const end = period.status === 'ongoing' ? '至今' : fmt(period.end);
+  return start && end ? `${start} – ${end}` : (start || end || '');
+}
+function splitEducationDetails(details) {
+  const raw = String(details || '').trim();
+  if (!raw) return [];
+  return raw.split(/\s*[·•▪]\s*|\r?\n/)
+    .flatMap(part => part.split(/\s+(?=(?:GPA\b|奖学金[：:]|主要科目[：:]|主修课程[：:]|核心课程[：:]|荣誉[：:]|奖项[：:]))/i))
+    .map(part => part.replace(/^[\s·•▪\-]+/, '').replace(/\s+$/, '').trim())
+    .filter(Boolean);
+}
 function defaultResumeBasics(record) {
   const { education, campus, skills } = resumeBasics(record);
-  const items = education.map((item, index) => ({
-    id: 'resume-education-' + index, title: item.school, role: '', period: item.period,
-    bullets: item.details ? [item.details] : [], category: '教育与课程',
-  }));
+  const items = [];
+  const profileEdu = (record.careerProfile?.experiences || [])
+    .filter(exp => exp.type === 'education' && exp.state === 'active');
+  if (profileEdu.length) {
+    profileEdu.slice(0, 5).forEach((exp, index) => {
+      const confirmed = (exp.facts || [])
+        .filter(f => ['user_confirmed', 'evidence_checked'].includes(f.verification?.status))
+        .map(f => String(f.text || '').trim()).filter(Boolean);
+      const fallback = String(exp.brief?.notes || '').split(/\r?\n/)
+        .map(line => line.replace(/^[•●▪▸◆·\-\s]+/, '').trim()).filter(Boolean);
+      const bullets = (confirmed.length ? confirmed : fallback).slice(0, 8);
+      items.push({
+        id: 'resume-education-' + index, category: '教育与课程',
+        title: String(exp.title || '').slice(0, 120),
+        role: (exp.tags || []).join(' · ').slice(0, 48),
+        period: formatPeriodText(exp.period).slice(0, 48),
+        bullets,
+      });
+    });
+  } else {
+    education.forEach((item, index) => {
+      const parts = splitEducationDetails(item.details);
+      const degreePart = parts.find(p => /(?:本科|学士|硕士|博士|研究生|在读|专业|学位)/.test(p) && p.length <= 60) || '';
+      const location = parts.find(p => p !== degreePart && p.length <= 10 && /(?:中国|省|市|广州|深圳|北京|上海|珠海|校区)/.test(p)) || '';
+      let role = degreePart;
+      if (location && role && (location + ' · ' + role).length <= 50) role = location + ' · ' + role;
+      const bullets = parts.filter(p => p !== degreePart && p !== location).slice(0, 8);
+      items.push({
+        id: 'resume-education-' + index, category: '教育与课程',
+        title: item.school, role: role.slice(0, 48), period: item.period || '',
+        bullets: bullets.length ? bullets : (item.details ? [item.details.slice(0, 440)] : []),
+      });
+    });
+  }
   for (const [id, category, title, lines] of [
     ['resume-campus', '校园与志愿', '学生工作与活动', campus],
     ['resume-skills', '技能与证书', '专业能力与资质', skills],

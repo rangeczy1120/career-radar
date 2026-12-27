@@ -164,6 +164,59 @@ function linkProject(profile, candidate, target) {
     ? profile.experiences.map(entry => entry.id === target.id ? { ...entry, ...changes } : entry) : profile.experiences };
 }
 
+// 教育背景：解析结果中的 basics.education 同步为经历库里的「教育背景」记录（可编辑、可用于简历）
+function splitEducationDetails(details) {
+  const raw = String(details || '').trim();
+  if (!raw) return [];
+  return raw.split(/\s*[·•▪]\s*|\r?\n/)
+    .flatMap(part => part.split(/\s+(?=(?:GPA\b|奖学金[：:]|主要科目[：:]|主修课程[：:]|核心课程[：:]|荣誉[：:]|奖项[：:]))/i))
+    .map(part => part.replace(/^[\s·•▪\-]+/, '').trim())
+    .filter(Boolean);
+}
+function syncEducationExperiences(record, profile) {
+  const education = resumeBasics(record).education || [];
+  if (!education.length) return profile.experiences;
+  const experiences = [...profile.experiences];
+  let changed = false;
+  for (const item of education.slice(0, 5)) {
+    const school = text(item.school, 120);
+    if (!school) continue;
+    const parts = splitEducationDetails(item.details).map(line => text(line, 2000)).filter(Boolean);
+    const degree = parts.find(line => /(?:本科|学士|硕士|博士|研究生|在读|专业|学位)/.test(line) && line.length <= 60) || '';
+    const period = item.period ? periodFromResume(item.period) : null;
+    const index = experiences.findIndex(entry => entry.type === 'education' && entry.title === school);
+    const existing = index >= 0 ? experiences[index] : null;
+    const oldFacts = existing?.facts || [];
+    const byText = new Map(oldFacts.map(fact => [String(fact.text || '').trim(), fact]));
+    const facts = parts.map(line => byText.get(line) ? { ...byText.get(line) } : {
+      id: crypto.randomUUID(), revision: 1,
+      kind: /奖学金|获奖|荣誉/.test(line) ? 'outcome' : 'background',
+      text: line, scope: 'unknown', provenance: 'document_extraction', evidenceIds: [], verification: { status: 'pending' },
+    });
+    const oldBrief = existing?.brief || {};
+    const brief = {
+      ...oldBrief,
+      overview: oldBrief.overview || '', contribution: '', methods: '',
+      outcomes: parts.filter(line => /奖学金|获奖|荣誉/.test(line)).join('\n'),
+      notes: parts.map(line => '• ' + line).join('\n'),
+      sourceIds: oldBrief.sourceIds || [], manualFields: oldBrief.manualFields || [],
+      updatedAt: oldBrief.updatedAt || new Date().toISOString(),
+    };
+    const next = {
+      ...(existing || {}),
+      id: existing?.id || crypto.randomUUID(), type: 'education', title: school, state: 'active',
+      ...(degree ? { tags: [degree.slice(0, 80)] } : existing?.tags ? { tags: existing.tags } : {}),
+      ...(period ? { period } : existing?.period ? { period: existing.period } : {}),
+      facts, brief,
+    };
+    if (!existing) { experiences.push(next); changed = true; continue; }
+    const same = JSON.stringify([existing.facts, existing.brief, existing.tags, existing.period]) ===
+      JSON.stringify([next.facts, next.brief, next.tags, next.period]);
+    if (!same) { experiences[index] = next; changed = true; }
+  }
+  return changed ? experiences : profile.experiences;
+}
+
 export function syncUploadedResume(record, snapshot, fileUpdated, revision, force = false) {
   if (!record.file || record.file.updated !== fileUpdated) fail('已上传的简历发生变化，请重新同步。', 409);
   if (!snapshot || snapshot.readable !== true || !Array.isArray(snapshot.projects)) fail('这份 PDF 暂无可读取文字。可上传带文本层的版本。', 422);
@@ -225,6 +278,7 @@ export function syncUploadedResume(record, snapshot, fileUpdated, revision, forc
     if (result.created) created++;
     else linked++;
   }
+  profile.experiences = syncEducationExperiences(record, profile);
   if (profile.experiences !== before.experiences) replaceProfile(record, profile);
   const rawCoverage = snapshot.coverage && typeof snapshot.coverage === 'object' ? snapshot.coverage : null;
   const unassigned = rawCoverage && Array.isArray(rawCoverage.unassigned)
