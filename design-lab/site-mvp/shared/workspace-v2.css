@@ -1334,14 +1334,14 @@ body.is-resizing-assist{cursor:col-resize;user-select:none}
 .guide-layer{position:fixed;inset:0;z-index:200;pointer-events:auto}
 .guide-layer[hidden]{display:none!important}
 .guide-backdrop{position:fixed;inset:0;background:transparent;z-index:1}
-.guide-spot{position:fixed;z-index:2;border:2px solid #D7E6BE;border-radius:12px;box-shadow:0 0 0 4px rgb(183 201 156 / 30%),0 0 22px rgb(201 242 74 / 38%);pointer-events:none;will-change:left,top,width,height;transition:left .34s cubic-bezier(.22,1,.36,1),top .34s cubic-bezier(.22,1,.36,1),width .34s cubic-bezier(.22,1,.36,1),height .34s cubic-bezier(.22,1,.36,1)}
+.guide-spot{position:fixed;z-index:2;border:2px solid #D7E6BE;border-radius:12px;box-shadow:0 0 0 4px rgb(183 201 156 / 30%),0 0 22px rgb(201 242 74 / 38%);pointer-events:none;will-change:left,top,width,height;transition:left .56s cubic-bezier(.22,1,.36,1),top .56s cubic-bezier(.22,1,.36,1),width .56s cubic-bezier(.22,1,.36,1),height .56s cubic-bezier(.22,1,.36,1)}
 
 .guide-dim{position:fixed;inset:0;z-index:1;pointer-events:none;overflow:hidden}
-.guide-dim i{position:absolute;display:block;background:rgb(12 31 24 / 46%);will-change:left,top,width,height;transition:left .34s cubic-bezier(.22,1,.36,1),top .34s cubic-bezier(.22,1,.36,1),width .34s cubic-bezier(.22,1,.36,1),height .34s cubic-bezier(.22,1,.36,1)}
+.guide-dim i{position:absolute;display:block;background:rgb(12 31 24 / 46%);will-change:left,top,width,height;transition:left .56s cubic-bezier(.22,1,.36,1),top .56s cubic-bezier(.22,1,.36,1),width .56s cubic-bezier(.22,1,.36,1),height .56s cubic-bezier(.22,1,.36,1)}
 .guide-layer.is-tracking .guide-spot,.guide-layer.is-tracking .guide-stage,.guide-layer.is-tracking .guide-dim i{transition:none!important}
 .guide-layer.is-tracking .guide-spot{box-shadow:0 0 0 4px rgb(183 201 156 / 30%),0 0 18px rgb(201 242 74 / 34%)}
 /* 萌宠独立站立在气泡外侧，面向用户亲自讲解 */
-.guide-stage{position:fixed;z-index:3;display:flex;align-items:flex-end;gap:14px;pointer-events:none;will-change:left,top;transition:left .32s cubic-bezier(.22,1,.36,1),top .32s cubic-bezier(.22,1,.36,1)}
+.guide-stage{position:fixed;z-index:3;display:flex;align-items:flex-end;gap:14px;pointer-events:none;will-change:left,top;transition:left .54s cubic-bezier(.22,1,.36,1),top .54s cubic-bezier(.22,1,.36,1)}
 .guide-mascot-stand{flex:none;width:136px;display:grid;place-items:end center;padding-bottom:6px;pointer-events:none}
 .guide-stage-moo{width:136px;height:136px;object-fit:contain;filter:drop-shadow(0 12px 22px rgb(8 22 17 / 44%));transition:opacity .26s ease,transform .36s cubic-bezier(.22,1,.36,1);animation:mooFloat 3.2s ease-in-out infinite}
 .guide-card.guide-bubble{position:relative;flex:1;min-width:0;pointer-events:auto;padding:20px 22px 18px;border:1px solid rgb(80 107 66 / 28%);border-radius:18px;background:#FBF8F1;color:#162620;box-shadow:0 24px 54px rgb(10 26 20 / 30%),inset 0 1px 0 #fff;display:grid;gap:12px;font-family:var(--body)}

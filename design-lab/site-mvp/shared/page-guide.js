@@ -576,7 +576,7 @@
       const to = Math.max(0, Math.min(maxScroll, targetTop));
       const distance = to - from;
       if (Math.abs(distance) < 4) { done(); return; }
-      const duration = Math.min(360, Math.max(180, Math.abs(distance) * 0.28));
+      const duration = Math.min(520, Math.max(260, Math.abs(distance) * 0.4));
       const startAt = performance.now();
       setTracking(true);
       const tick = now => {
