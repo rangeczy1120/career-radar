@@ -241,6 +241,8 @@
       chatBusy: false,
       chatByJob: {},
       undoStack: [],
+      baseline: null, // { jobKey, items, name, contact, target } 最近一次生成/打开时的快照（一键重置）
+      gapAnalysis: null, // { jobKey, loading, error, data, selected:Set, applied:Set } 岗位差距分析与逐项采纳
       name: '',
       contact: '',
       target: '',
@@ -279,6 +281,7 @@
         focus: [],
         directOnly: true,
       };
+      captureBaseline();
       return true;
     }
 
@@ -412,6 +415,7 @@
           templateSelect.value = useTpl;
           if (sampleLink) sampleLink.href = sampleHref(useTpl);
         }
+        captureBaseline(jobId);
         return true;
       } catch {
         api.clearResumeDraft(jobId);
@@ -465,6 +469,142 @@
       if (/补充|缺少|缺乏|未体现|建议加入|增加|量化|数据|成果|指标|经历|项目/.test(t)) return 'content';
       return 'wording';
     }
+    /* ---------- 岗位差距分析与逐项采纳 ---------- */
+    const gapStateForJob = () => (state.gapAnalysis && state.gapAnalysis.jobKey === chatJobKey() ? state.gapAnalysis : null);
+
+    function gapPatchSummary(patch) {
+      if (!patch) return '';
+      const parts = [];
+      if (typeof patch.title === 'string' && patch.title) parts.push(`标题改为「${patch.title}」`);
+      if (typeof patch.role === 'string' && patch.role) parts.push(`角色改为「${patch.role}」`);
+      if (typeof patch.period === 'string' && patch.period) parts.push(`时间改为「${patch.period}」`);
+      if (patch.category) parts.push(`章节改为「${catTitleFor(patch.category)}」`);
+      return parts.join('；');
+    }
+
+    function renderGapsGroup() {
+      const job = currentJob();
+      if (!job) return '';
+      const gap = gapStateForJob();
+      let body = '';
+      if (gap?.loading) {
+        body = '<p class="hint">AI 正在对照岗位 JD 与当前简历逐项分析差距…</p>';
+      } else if (gap?.error) {
+        body = `<p class="hint gap-error">${esc(gap.error)}</p>
+          <button class="mini-btn" type="button" data-action="analyze-gaps">重新分析</button>`;
+      } else if (gap?.data) {
+        const { data } = gap;
+        const applicable = data.gaps.filter(g => g.patch && !g.applied);
+        const selectedCount = applicable.filter(g => gap.selected.has(g.id)).length;
+        const cards = data.gaps.map((g, idx) => {
+          const hasPatch = Boolean(g.patch);
+          const picked = hasPatch && !g.applied && gap.selected.has(g.id);
+          const summary = hasPatch ? gapPatchSummary(g.patch) : '';
+          const patchPreview = hasPatch && Array.isArray(g.patch.bullets) && g.patch.bullets.length
+            ? `<div class="gap-patch-preview">
+                <p class="gap-k">改后要点（${g.patch.bullets.length} 条）</p>
+                ${g.patch.bullets.map(b => `<p class="gap-bullet">${formatPointHtml(b)}</p>`).join('')}
+              </div>`
+            : (summary ? `<div class="gap-patch-preview"><p class="gap-k">修改</p><p class="gap-bullet">${esc(summary)}</p></div>` : '');
+          return `<div class="gap-card${g.applied ? ' is-applied' : ''}${hasPatch ? '' : ' is-info'}">
+            <div class="gap-card-top">
+              <p class="gap-req"><span class="gap-num">${idx + 1}</span>${esc(g.requirement || '岗位要求')}</p>
+              <span class="chip ${g.applied ? 'ok' : (hasPatch ? 'info' : 'warn')}">${g.applied ? '已应用' : (hasPatch ? '可采纳' : '需补充素材')}</span>
+            </div>
+            <div class="gap-row"><span class="gap-k">简历现状</span><p>${esc(g.resumeStatus || '—')}</p></div>
+            ${g.gap ? `<div class="gap-row"><span class="gap-k">差距</span><p>${esc(g.gap)}</p></div>` : ''}
+            <div class="gap-row"><span class="gap-k">修改建议</span><p>${esc(g.suggestion || '—')}</p></div>
+            <div class="gap-row"><span class="gap-k">理由</span><p>${esc(g.reason || '—')}</p></div>
+            ${patchPreview}
+            ${g.unverifiedMetrics?.length ? `<p class="chat-patch-warn">请核实数字是否准确：${esc(g.unverifiedMetrics.join('、'))}</p>` : ''}
+            ${hasPatch ? `<label class="ws-check gap-pick${g.applied ? ' is-disabled' : ''}">
+              <input type="checkbox" data-gap-pick="${esc(g.id)}" ${picked ? 'checked' : ''} ${g.applied ? 'disabled' : ''}>
+              <span>${g.applied ? '已应用到简历' : '采纳这项修改'}</span>
+            </label>` : ''}
+          </div>`;
+        }).join('');
+        body = `${data.summary ? `<p class="gap-summary">${esc(data.summary)}</p>` : ''}
+          ${cards}
+          <div class="gap-actions">
+            <span class="gap-count">${applicable.length ? `已选 ${selectedCount} / ${applicable.length} 项可应用修改` : '暂无可直接应用的修改，请按建议补充真实素材后重新分析'}</span>
+            <button class="mini-btn primary" type="button" data-action="apply-gaps" ${selectedCount === 0 ? 'disabled' : ''}>应用所选（${selectedCount}）</button>
+            <button class="v2-textbtn" type="button" data-action="analyze-gaps">重新分析</button>
+          </div>`;
+      } else {
+        body = `<p class="hint">对照岗位要求逐项找出差距：简历差在哪、该改哪段经历、为什么改、怎么改；你可以逐项勾选确认是否采纳。</p>
+          <button class="mini-btn primary" type="button" data-action="analyze-gaps">分析岗位差距</button>`;
+      }
+      return `<div class="suggest-group gap-group">
+        <p class="suggest-group-title">岗位要求 vs 简历差距 <span>AI 分析</span></p>
+        ${body}
+      </div>`;
+    }
+
+    async function handleAnalyzeGaps() {
+      const job = currentJob();
+      if (!job) { showToast('请先选择一个目标岗位。'); return; }
+      if (state.gapAnalysis?.loading) return;
+      if (state.previewMode === 'edit') readInlineEditsFromPaper();
+      if (!state.draft && !ensureEditableState()) {
+        showToast('请先生成简历或准备简历正文，再分析岗位差距。');
+        return;
+      }
+      const jobKey = chatJobKey();
+      state.gapAnalysis = { jobKey, loading: true, error: '', data: null, selected: new Set(), applied: new Set() };
+      renderSuggestions();
+      try {
+        const data = await api.analyzeResumeGaps({
+          job: job.id,
+          currentResume: {
+            target: cleanStr(state.target || ''),
+            items: state.items,
+            overflow: Boolean(state.docxOverflow),
+            pageCount: state.docxPageCount || 1,
+          },
+          materials: [...state.selectedMaterials],
+        });
+        if (chatJobKey() !== jobKey) return;
+        const selected = new Set((data.gaps || []).filter(g => g.patch).map(g => g.id));
+        state.gapAnalysis = { jobKey, loading: false, error: '', data, selected, applied: new Set() };
+        renderSuggestions();
+        showToast(`已找出 ${data.gaps.length} 处岗位差距，可逐项勾选采纳。`);
+      } catch (err) {
+        if (chatJobKey() !== jobKey) return;
+        state.gapAnalysis = { jobKey, loading: false, error: err.message || '差距分析失败，请重试。', data: null, selected: new Set(), applied: new Set() };
+        renderSuggestions();
+        showToast(err.message || '差距分析失败，请重试。');
+      }
+    }
+
+    function handleApplySelectedGaps() {
+      const gap = gapStateForJob();
+      if (!gap?.data || gap.loading) return;
+      if (state.previewMode === 'edit') readInlineEditsFromPaper();
+      if (!ensureEditableState()) { showToast('当前暂无可修改的简历条目。'); return; }
+      const chosen = gap.data.gaps.filter(g => g.patch && !g.applied && gap.selected.has(g.id));
+      if (!chosen.length) { showToast('请至少勾选一项要采纳的修改。'); return; }
+      const backupItems = cloneData(state.items);
+      const appliedIds = [];
+      for (const g of chosen) {
+        const patchObj = { ...g.patch };
+        delete patchObj.before;
+        if (applySinglePatchObject(patchObj, 'gap:' + g.id, 0, { pushUndo: false })) {
+          g.applied = true;
+          gap.selected.delete(g.id);
+          appliedIds.push(g.id);
+        }
+      }
+      if (!appliedIds.length) { showToast('所选修改已与当前简历一致，无需重复应用。'); return; }
+      state.undoStack.push({ jobKey: chatJobKey(), items: backupItems, appliedRefs: [], gapRefs: appliedIds });
+      if (state.undoStack.length > 15) state.undoStack.shift();
+      syncDraftSectionsFromItems();
+      renderPaper();
+      renderChatMessages();
+      renderSuggestions();
+      scheduleDraftAutosave();
+      showToast(`已应用所选 ${appliedIds.length} 项岗位差距修改，Word 预览已同步更新（可撤销）。`);
+    }
+
     function renderSuggestions() {
       if (!suggestionsBox) return;
       const job = currentJob();
@@ -476,7 +616,7 @@
         if (text) grouped.get(classifyTip(text)).push({ idx, text });
       });
 
-      let html = '';
+      let html = renderGapsGroup();
       if (tips.length) {
         const cats = TIP_GROUPS.map(group => {
           const list = grouped.get(group.key) || [];
@@ -793,6 +933,84 @@
       undoBtn.title = '撤销上次应用到简历的修改';
     }
 
+    /* ---------- 一键重置：基线快照与差异判断 ---------- */
+    const cloneData = value => JSON.parse(JSON.stringify(value ?? null));
+    const baselineSnapshot = () => ({
+      items: cloneData(state.items || []),
+      name: state.name || '',
+      contact: state.contact || '',
+      target: state.target || '',
+    });
+    const sameSnapshot = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+    function hasBaselineChanges() {
+      const base = state.baseline;
+      if (!base || base.jobKey !== chatJobKey() || !Array.isArray(base.items)) return false;
+      const now = baselineSnapshot();
+      return !sameSnapshot({ items: base.items, name: base.name, contact: base.contact, target: base.target }, now);
+    }
+    function syncResetButton() {
+      const show = hasBaselineChanges();
+      $$('.assist-tab-bar [data-action="reset-edits"]').forEach(btn => { btn.hidden = !show; });
+    }
+    // 记录「修改前」基线：生成简历、恢复草稿/版本、首次进入直接编辑时调用
+    function captureBaseline(jobKey = chatJobKey()) {
+      state.baseline = { jobKey, ...baselineSnapshot() };
+      syncResetButton();
+    }
+    function handleResetEdits() {
+      if (state.previewMode === 'edit') readInlineEditsFromPaper();
+      const base = state.baseline;
+      if (!base || base.jobKey !== chatJobKey() || !Array.isArray(base.items)) {
+        showToast('还没有可重置的基线，请先生成简历或编辑简历正文。');
+        return;
+      }
+      if (!ensureEditableState()) return;
+      syncDraftSectionsFromItems();
+      const now = baselineSnapshot();
+      if (sameSnapshot({ items: base.items, name: base.name, contact: base.contact, target: base.target }, now)) {
+        showToast('当前简历与最近一次生成/打开时一致，无需重置。');
+        return;
+      }
+      const list = currentChatList();
+      const appliedRefs = [];
+      list.forEach((m, mi) => (m.patches || []).forEach((p, pi) => { if (p.applied) appliedRefs.push({ msgId: m.id, patchIdx: pi }); }));
+      const gapAnalysis = state.gapAnalysis && state.gapAnalysis.jobKey === chatJobKey() ? state.gapAnalysis : null;
+      const gapRefs = [];
+      if (gapAnalysis) gapAnalysis.data.gaps.forEach(g => { if (g.applied) gapRefs.push(g.id); });
+      const changedItems = new Set();
+      const baseById = new Map(base.items.map(it => [it.id, JSON.stringify(it)]));
+      (state.items || []).forEach(it => { if (baseById.get(it.id) !== JSON.stringify(it)) changedItems.add(it.id); });
+      base.items.forEach(it => { if (!(state.items || []).some(cur => cur.id === it.id)) changedItems.add(it.id); });
+      const inlineChanged = (state.name || '') !== base.name || (state.contact || '') !== base.contact || (state.target || '') !== base.target;
+      const scope = [
+        `· 恢复简历正文：${changedItems.size ? `涉及 ${changedItems.size} 个条目` : '条目内容'}${inlineChanged ? '及姓名/联系方式/求职目标' : ''}，回到最近一次生成（或打开页面）时的内容`,
+        `· 撤销本次编辑中的 ${appliedRefs.length + gapRefs.length} 处 AI 应用修改（对话改简历 / 岗位建议）与直接编辑的改动`,
+        '· 已应用的修改建议会回到「待应用」，可重新选择后再次应用',
+      ].join('\n');
+      const keep = '重置不会影响：已保存的简历版本（简历管理）、经历库素材、右侧对话记录。';
+      if (!window.confirm(`确认一键重置？\n\n${scope}\n\n${keep}\n\n重置后仍可点击顶部「撤销」恢复重置前的内容。`)) return;
+      const backupItems = cloneData(state.items);
+      // 重置本身也进入撤销栈：撤销可恢复重置前内容并同步补丁状态
+      state.undoStack = [{
+        jobKey: chatJobKey(), items: backupItems, appliedRefs: cloneData(appliedRefs), gapRefs: [...gapRefs], isReset: true,
+      }];
+      state.items = cloneData(base.items);
+      state.name = base.name;
+      state.contact = base.contact;
+      state.target = base.target;
+      list.forEach(m => (m.patches || []).forEach(p => { if (p.applied) p.applied = false; }));
+      if (gapAnalysis) gapAnalysis.data.gaps.forEach(g => {
+        if (g.applied) { g.applied = false; if (g.patch) gapAnalysis.selected.add(g.id); }
+      });
+      syncDraftSectionsFromItems();
+      persistChatHistoryToSession();
+      renderPaper();
+      renderChatMessages();
+      renderSuggestions();
+      scheduleDraftAutosave();
+      showToast('已重置为生成时的简历内容（已保存版本与经历库不受影响）；可点「撤销」恢复重置前内容。', { duration: 5200 });
+    }
+
     function setAssistTab(tab) {
       const next = tab === 'tips' ? 'tips' : 'chat';
       state.assistTab = next;
@@ -845,6 +1063,7 @@
     function renderChatMessages() {
       if (!chatStream) return;
       syncUndoButton();
+      syncResetButton();
       const list = currentChatList();
       const job = currentJob();
       const welcome = `<div class="chat-msg chat-msg--ai">
@@ -1007,6 +1226,7 @@
             <button class="mini-btn primary" type="button" data-action="save-version">保存版本</button>
             <button class="mini-btn" type="button" data-action="export-docx">导出 Word</button>
             <a class="v2-textbtn" href="versions.html">简历管理</a>
+            ${hasBaselineChanges() ? '<button class="v2-textbtn" type="button" data-action="reset-edits">重置修改</button>' : ''}
           </div>
         </div>`;
         const historyRows = list.slice(0, lastPatchMsgIdx + 1).map(renderRow).join('');
@@ -1024,6 +1244,17 @@
       if (chatSendBtn) chatSendBtn.disabled = state.chatBusy;
     }
 
+
+    // 岗位差距：勾选/取消要采纳的修改项
+    document.addEventListener('change', event => {
+      const box = event.target.closest('[data-gap-pick]');
+      if (!box) return;
+      const gap = gapStateForJob();
+      if (!gap?.data) return;
+      if (box.checked) gap.selected.add(box.dataset.gapPick);
+      else gap.selected.delete(box.dataset.gapPick);
+      renderSuggestions();
+    });
 
     // 逐条采纳：勾选/取消要点时更新补丁的 picked 状态与按钮文案
     document.addEventListener('change', event => {
@@ -1207,13 +1438,23 @@
       const list = state.chatByJob[last.jobKey] || [];
       for (const ref of (last.appliedRefs || [])) {
         const msg = list.find(m => m.id === ref.msgId);
-        if (msg?.patches?.[ref.patchIdx]) msg.patches[ref.patchIdx].applied = false;
+        if (msg?.patches?.[ref.patchIdx]) msg.patches[ref.patchIdx].applied = Boolean(last.isReset);
+      }
+      const gap = state.gapAnalysis && state.gapAnalysis.jobKey === last.jobKey ? state.gapAnalysis : null;
+      if (Array.isArray(last.gapRefs) && last.gapRefs.length && gap?.data) {
+        for (const g of gap.data.gaps) {
+          if (!last.gapRefs.includes(g.id)) continue;
+          g.applied = Boolean(last.isReset);
+          if (last.isReset) gap.selected.delete(g.id);
+          else if (g.patch) gap.selected.add(g.id);
+        }
+        renderSuggestions();
       }
       persistChatHistoryToSession();
       renderPaper();
       renderChatMessages();
       scheduleDraftAutosave();
-      showToast('已撤销上次修改，Word 预览已恢复。');
+      showToast(last.isReset ? '已撤销重置，恢复为重置前的内容。' : '已撤销上次修改，Word 预览已恢复。');
     }
 
     async function handleSendChat(rawText) {
@@ -1330,6 +1571,7 @@
         state.draft = result;
         state.items = (result.sections || []).flatMap(sec => sec.items || []);
         syncDraftSectionsFromItems();
+        captureBaseline(job.id);
         renderPaper({ skipDocx: true });
         renderSuggestions();
         saveDraftForCurrentJob();
@@ -1497,6 +1739,8 @@
       state.draft = null;
       state.items = [];
       state.undoStack = [];
+      state.baseline = null;
+      state.gapAnalysis = null;
       renderJobMeta();
       if (restoreDraftForJob(state.selectedJobId)) {
         renderPaper();
@@ -1576,6 +1820,7 @@
     let inlineDocxTimer;
     paper?.addEventListener('input', () => {
       readInlineEditsFromPaper();
+      syncResetButton();
       requestAnimationFrame(syncPaperOverflow);
       if (state.draft) scheduleDraftAutosave();
       clearTimeout(inlineDocxTimer);
@@ -1663,6 +1908,18 @@
       const applyAllBtn = event.target.closest('[data-apply-all]');
       if (applyAllBtn) {
         handleApplyAllPatches(applyAllBtn.dataset.applyAll);
+        return;
+      }
+      if (event.target.closest('[data-action="reset-edits"]')) {
+        handleResetEdits();
+        return;
+      }
+      if (event.target.closest('[data-action="analyze-gaps"]')) {
+        handleAnalyzeGaps();
+        return;
+      }
+      if (event.target.closest('[data-action="apply-gaps"]')) {
+        handleApplySelectedGaps();
         return;
       }
       if (event.target.closest('[data-action="undo-patch"]')) {
@@ -1814,6 +2071,7 @@
                 profileRevision: savedVer.draftMeta?.profileRevision,
                 basicsRevision: savedVer.draftMeta?.basicsRevision,
               };
+              captureBaseline(state.selectedJobId);
             }
             loadChatHistoryFromSession();
             renderPaper();

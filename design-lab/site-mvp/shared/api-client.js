@@ -298,6 +298,7 @@
   const saveDeepSeekKey = key => postJson('/api/resume-builder/settings/deepseek', { key });
   const draftResume = payload => postJson('/api/resume-builder/draft', payload, TIMEOUTS.draft);
   const chatResume = payload => postJson('/api/resume-builder/chat', payload, TIMEOUTS.chat, false);
+  const analyzeResumeGaps = payload => postJson('/api/resume-builder/gaps', payload, TIMEOUTS.chat, false);
   async function previewResumeDocx(payload, signal) {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(new DOMException('预览生成超时', 'TimeoutError')), 15000);
@@ -476,7 +477,7 @@
     getResume, putResumeForm, deleteResumeFile, resetDevice,
     getCareerProfile, postCareerProfile, ensureCareerProfile,
     getProjectSources, getProjectSourceDetail, projectSourceDownloadUrl, uploadProjectSource,
-    getBuilder, saveDeepSeekKey, draftResume, chatResume, previewResumeDocx, exportResume, uploadWordTemplate,
+    getBuilder, saveDeepSeekKey, draftResume, chatResume, analyzeResumeGaps, previewResumeDocx, exportResume, uploadWordTemplate,
     listResumeVersions, getResumeVersion, saveResumeVersion, deleteResumeVersion, exportResumeVersion,
     readResumeDraft, saveResumeDraft, clearResumeDraft,
     listApplications, getApplication, createApplication, updateApplication, appendApplicationEvent,

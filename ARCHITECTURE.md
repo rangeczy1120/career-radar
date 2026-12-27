@@ -57,7 +57,7 @@ Cloudflare Worker（worker.mjs，构建成 dist/server/index.js）
 | `resume.mjs` | 简历概要、附件（PDF 上传/下载）、素材、已选岗位组合；按身份隔离 |
 | `career-profile-core.mjs` / `career-profile.mjs` | 经历事实库：事实核验、编辑、冲突、导入导出、备份/恢复、AI `suggest`/`interview`、`organize-from-resume`、`review-all`、`resolve-resume-unassigned`；项目原件元数据在 `project-sources.mjs`，浏览器解析在 `project-material-readers.mjs`，切题片段在 `project-context.mjs` |
 | `resume-sync.mjs` / `resume-pdf-sync.mjs` | 旧简历文本解析为经历（段落/日期/角色/要点）、覆盖率审计（每行归属：assigned/ignored/unassigned）、分类修正（比赛优先于校园）、自动登记「简历原版」Word 模板、与经历库同步/去重待复核 |
-| `resume-builder.mjs` | `GET` 模板与 DeepSeek 状态；`/upload` `/remove` 模板；`/settings/deepseek` 加密保存 Key；`/draft` 生成草稿（JD 重点 → 分批判写 → 引用/数字/角色核验 → 项目/比赛排序 → 一页约束与 trim）；`/chat` 对话改简历（结构化 patches）；`/preview-docx` 与 `/export` 共用模板填充；`validResumeItem` 允许「其他」条目空标题；章节表 `教育背景/实习经历/项目经历/比赛经历/校园经历/技能与证书/其他信息` |
+| `resume-builder.mjs` | `GET` 模板与 DeepSeek 状态；`/upload` `/remove` 模板；`/settings/deepseek` 加密保存 Key；`/draft` 生成草稿（JD 重点 → 分批判写 → 引用/数字/角色核验 → 项目/比赛排序 → 一页约束与 trim）；`/chat` 对话改简历（结构化 patches）；`/gaps` 岗位要求 vs 简历差距分析（结构化 gaps + 可选补丁）；`/preview-docx` 与 `/export` 共用模板填充；`validResumeItem` 允许「其他」条目空标题；章节表 `教育背景/实习经历/项目经历/比赛经历/校园经历/技能与证书/其他信息` |
 | `word-template.mjs` | 内置模板与占位符模板填充、DOCX 读写（`fflate` + `@xmldom/xmldom`） |
 | `native-word.mjs` | 原生 Word 模板填充：克隆原段落样式、章节匹配（`sectionAliases` 含「实践」）、去除模板分页符、隐藏章节标题（`hideSectionHeading`）、空标题不渲染标题行、表格式条目标题/角色/时间 |
 | `resume-versions.mjs` | 不可变简历版本：`resume-versions/<hash>.json` 索引 + `<hash>/<versionId>.json` 快照；保存（幂等、上限 50）、列表、详情、删除、历史导出、绑定申请、校验和 |
@@ -77,7 +77,7 @@ Cloudflare Worker（worker.mjs，构建成 dist/server/index.js）
 | `GET/PUT /api/resume`、`GET /api/resume/file` | 简历资料、素材、上传/下载 PDF |
 | `GET /api/auth/session`、`POST /api/auth/register|login|logout|profile|change-password|import-device|avatar` | 账号体系 |
 | `GET/POST /api/career-profile` 及子路由 | `review`、`review-all`、`edit`、`archive`、`suggest`、`interview`、`organize-from-resume`、`resolve-resume-unassigned`、`export`、`import/preview|commit`、`migration/preview`、`backup/reset|restore`、`project-sources*` |
-| `/api/resume-builder` | `GET`（模板列表/DeepSeek 状态）、`GET /sample`、`POST /upload`、`/remove`、`/settings/deepseek`、`/draft`、`/chat`、`/preview-docx`、`/export` |
+| `/api/resume-builder` | `GET`（模板列表/DeepSeek 状态）、`GET /sample`、`POST /upload`、`/remove`、`/settings/deepseek`、`/draft`、`/chat`、`/gaps`（岗位要求 vs 简历差距分析）、`/preview-docx`、`/export` |
 | `/api/resume-versions` | `GET` 列表、`POST` 保存、`GET /:id`、`DELETE /:id`、`GET /:id/export` |
 | `/api/applications` | `GET` 列表、`POST` 创建、`GET /:id`、`POST /:id` 更新、`POST /:id/events` |
 | `POST /mcp` | JSON-RPC：`server/discover`、`tools/list`、`tools/call`（`read_career_feed` / `update_career_feed`） |

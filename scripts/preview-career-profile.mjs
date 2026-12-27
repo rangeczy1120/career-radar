@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { Readable } from 'node:stream';
 import worker from '../dist/server/index.js';
 import { createPreviewBucket } from './preview-storage.mjs';
-import { mockResumeChat } from './mock-resume-chat.mjs';
+import { mockResumeChat, mockResumeGaps } from './mock-resume-chat.mjs';
 
 async function loadDotEnv() {
   try {
@@ -173,6 +173,9 @@ function mockDeepSeekResponse(data) {
   }
   if (data.mode === 'resume_chat') {
     return mockResumeChat(data);
+  }
+  if (data.mode === 'resume_gap') {
+    return mockResumeGaps(data);
   }
 
   if (data.mode === 'organize_resume_projects') {

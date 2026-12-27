@@ -1,6 +1,6 @@
 // 「对话改简历」意图理解回归：覆盖换章节、改字段、要点增删改、精简、突出关键词、
 // 诊断，以及超出能力或要求编造数据时必须如实拒绝（返回空补丁、不编造）。
-import { mockResumeChat } from './mock-resume-chat.mjs';
+import { mockResumeChat, mockResumeGaps } from './mock-resume-chat.mjs';
 
 const items = [
   { itemIndex: 0, id: 'edu', category: '教育与课程', title: '中山大学岭南学院', role: '', period: '', bullets: ['中国广州 · 全日制经济学学士在读，金融学专业，辅修历史学 预计 2029 年 6 月毕业 · GPA 3.8548/4.0'] },
@@ -129,6 +129,40 @@ check(!/编造|超出了这些范围|开发者/.test(r.reply), '兜底回复不�
 for (const message of ['商策和工行杯不要放在校园', '把新媒体部移到项目经历', '把岭院学生会角色改成学生会主席', '在工行杯里突出页面交互', '压缩到一页', '诊断一下我的简历', '把苏雅实训营的时间改成 2026.10 – 2026.11']) {
   r = chat(message);
   check(noFabricatedNumbers(r, items, message), `不引入素材外新数字：「${message}」`);
+}
+
+// —— 岗位差距分析（岗位建议）：差距 + 改哪段 + 建议 + 理由 + 可逐项采纳补丁 ——
+{
+  const gapInput = {
+    currentResume: { target: '产品运营实习生', items, overflow: false, pageCount: 1 },
+    targetJob: {
+      role: '产品运营实习生',
+      jd: [
+        { id: 'J1', kind: 'responsibility', text: '负责用户数据分析与内容运营，拆解转化漏斗并输出复盘。' },
+        { id: 'J2', kind: 'requirement', text: '熟悉 SQL 查询与数据看板搭建。' },
+      ],
+      suggestions: ['突出数据分析与内容运营成果'],
+    },
+  };
+  const g = mockResumeGaps(gapInput);
+  check(Array.isArray(g.gaps) && g.gaps.length >= 2 && g.gaps.length <= 5, '差距分析返回 1–5 条 gaps');
+  check(typeof g.summary === 'string' && g.summary.length > 0, '差距分析返回总结');
+  check(g.gaps.every(x => x.requirement && x.resumeStatus && x.suggestion && x.reason && x.id), '每条差距包含岗位要求/简历现状/建议/理由');
+  const withPatch = g.gaps.filter(x => x.patch);
+  check(withPatch.length >= 1, '至少一条差距给出可直接应用的修改补丁');
+  check(withPatch.every(x => Number.isInteger(x.patch.itemIndex) && x.patch.itemIndex >= 0 && x.patch.itemIndex < items.length && Array.isArray(x.patch.bullets) && x.patch.bullets.length), '补丁指向有效条目且包含改写后要点');
+  check(withPatch.every(x => !('remove' in x.patch) && !('hideSectionHeading' in x.patch)), '差距补丁不包含移除/隐藏章节');
+  check(withPatch.every(x => {
+    const orig = items[x.patch.itemIndex];
+    const haystack = [orig.title, orig.role, ...(orig.bullets || [])].join(' ');
+    return x.patch.bullets.every(b => {
+      const body = b.replace(/^[^：:]{2,10}[：:]/, '');
+      return haystack.includes(body.slice(0, Math.min(12, body.length))) || orig.bullets.some(ob => body.includes(ob.slice(0, 12)) || ob.includes(body.slice(0, 12)));
+    });
+  }), '差距补丁只重排/加标签，不改写或编造现有事实内容');
+  const noEvidence = g.gaps.find(x => x.requirement.includes('SQL'));
+  check(noEvidence && noEvidence.patch === null && /未体现/.test(noEvidence.resumeStatus), '简历未体现的要求（SQL）不给补丁并如实说明需要补充真实素材');
+  check(noFabricatedNumbers({ patches: withPatch.map(x => x.patch) }, items), '差距补丁不引入素材外的新数字');
 }
 
 if (failed) {

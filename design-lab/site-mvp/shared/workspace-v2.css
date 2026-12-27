@@ -1422,3 +1422,34 @@ body.is-resizing-assist{cursor:col-resize;user-select:none}
 .chat-history-collapse>summary::before{content:'▸ ';color:var(--moss)}
 .chat-history-collapse[open]>summary::before{content:'▾ '}
 .chat-history-body{display:grid;gap:10px;margin-top:10px}
+
+/* 一键重置按钮（与撤销按钮同排） */
+.assist-reset-btn{padding:3px 9px!important;border:1px solid rgb(80 107 66 / 34%)!important;border-radius:999px;background:#F4F8EF!important;text-decoration:none!important;font-size:11.5px!important;font-weight:600!important;line-height:1.25!important;color:var(--v2-deep)!important;white-space:nowrap;flex-shrink:0;transition:background-color .2s var(--v2-spring),transform .16s var(--v2-spring)!important}
+.assist-reset-btn:hover{background:#E7F0DC!important;transform:translateY(-1px)}
+.assist-tab-bar .assist-undo-btn{margin-left:auto}
+
+/* 岗位建议 · 岗位要求 vs 简历差距（逐项采纳） */
+.gap-group{gap:8px}
+.gap-summary{margin:0 0 2px;font-size:12px;line-height:1.62;color:var(--v2-muted)}
+.gap-card{display:grid;gap:6px;padding:10px 11px;border:1px solid rgb(80 107 66 / 22%);border-radius:10px;background:#fff;box-shadow:0 2px 8px rgb(20 53 42 / 4%)}
+.gap-card.is-applied{border-color:rgb(80 107 66 / 46%);background:#F4F8EF}
+.gap-card.is-info{background:#FBF8F1}
+.gap-card-top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.gap-req{margin:0;display:flex;gap:6px;font-size:12.5px;font-weight:700;line-height:1.5;color:var(--v2-ink)}
+.gap-num{flex:none;display:inline-grid;place-items:center;width:17px;height:17px;margin-top:1px;border-radius:50%;background:var(--moss);color:#fff;font-size:10.5px;font-weight:700}
+.gap-row{display:grid;grid-template-columns:56px minmax(0,1fr);gap:6px;font-size:12px;line-height:1.6;color:var(--v2-ink)}
+.gap-row p{margin:0}
+.gap-k{color:var(--v2-muted);font-size:11.5px;font-weight:600;letter-spacing:.01em}
+.gap-row .gap-k{padding-top:1px}
+.gap-patch-preview{display:grid;gap:4px;padding:7px 9px;border:1px solid rgb(80 107 66 / 18%);border-radius:7px;background:#F7FAF4}
+.gap-patch-preview .gap-k{margin:0}
+.gap-bullet{margin:0;padding-left:12px;position:relative;font-size:12px;line-height:1.6;color:var(--v2-ink)}
+.gap-bullet::before{content:'+';position:absolute;left:0;top:0;font-weight:700;color:var(--moss)}
+.gap-pick{margin-top:2px;font-size:12px;font-weight:600;color:var(--v2-deep)}
+.gap-pick.is-disabled{opacity:.7}
+.gap-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding-top:4px}
+.gap-actions .gap-count{flex:1 1 100%;font-size:11.5px;color:var(--v2-muted)}
+.gap-actions .mini-btn{min-height:30px;padding:0 11px;font-size:12.5px}
+.gap-error{margin:0 0 6px;color:#9C4A3A}
+.suggest-group-title span{margin-left:6px}
+

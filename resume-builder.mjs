@@ -781,6 +781,171 @@ export function composeParagraphs(sections) {
   ]);
 }
 
+const gapCoachPrompt =
+  '你是 MOOWORK 资深中文投递简历顾问。用户提供了目标岗位（JD 与改写建议）和当前简历正文（items，含 itemIndex、category、section、title、role、period、bullets）。' +
+  '请对照岗位要求，逐项找出「岗位要求 vs 当前简历」之间的差距，并给出具体、可执行的修改建议。\n' +
+  '请严格遵守以下准则：\n' +
+  '1. 真实性红线：严禁编造任何未在 currentResume、confirmedFacts 或用户对话中出现的数字、百分比、金额、排名、奖项、公司、工具或成果。' +
+  'patch 只能使用当前简历已有的事实进行重组、排序、换表述或补充能力标签；若某项差距需要用户补充新的真实经历或数据才能弥补，patch 必须为 null，并在 suggestion 中明确请用户补充真实素材，绝不杜撰。\n' +
+  '2. 返回 1 至 5 条 gaps，按岗位重要程度与差距大小排序。每条 gap 包含：requirement（来自 JD 的岗位要求，简短）、resumeStatus（当前简历对应内容，未体现就写「当前简历未体现」）、gap（差距说明）、' +
+  'itemIndex（对应的简历条目序号，没有对应条目填 -1）、suggestion（具体改哪段经历/哪条要点、怎么改）、reason（修改理由）、patch（可应用的修改，没有就填 null）。\n' +
+  '3. patch 只能是可直接应用到现有条目的修改：{"itemIndex":<序号>,"bullets":["改写后要点1","改写后要点2"],"title":"可选","role":"可选","period":"可选","category":"可选"}；' +
+  '不允许 remove、不允许新增条目、不允许 hideSectionHeading。每条要点控制在 32–70 字，不要带开头 • 或序号；可保留「能力标签：」前缀但标签不超过 10 字。若只是排序或突出某个要点，可返回重排后的完整 bullets。\n' +
+  '4. itemIndex 必须对应 currentResume.items 中的 itemIndex；没有合适的现有条目可改时，itemIndex 填 -1 且 patch 填 null。\n' +
+  '5. summary 用 40–120 字给出总体判断（最关键的差距与可行方向）。\n' +
+  '6. 只返回合法 JSON，结构严格为：{"summary":"总体判断","gaps":[{"requirement":"...","resumeStatus":"...","gap":"...","itemIndex":0,"suggestion":"...","reason":"...","patch":{"itemIndex":0,"bullets":["..."]}}]}。';
+
+async function analyzeResumeGaps(env, resumePath, data, findJob) {
+  if (!idValid(data.job)) throw new BuilderError('请先选择一个目标岗位。');
+  const rawItems = Array.isArray(data.currentResume?.items) ? data.currentResume.items.slice(0, maxMaterials + 7) : [];
+  const sectionTitles = {
+    '教育与课程': '教育背景', '实习与工作': '实习经历', '项目经历': '项目经历', '科研与竞赛': '项目经历',
+    '比赛经历': '比赛经历', '校园与志愿': '校园经历', '技能与证书': '技能与证书', '其他': '其他信息',
+  };
+  const currentItems = rawItems.map((item, idx) => {
+    const category = allowedCategories.has(item?.category) ? item.category : '项目经历';
+    return {
+      itemIndex: idx,
+      id: typeof item?.id === 'string' ? item.id.slice(0, 80) : 'item-' + idx,
+      category,
+      section: sectionTitles[category] || category,
+      title: scrubContacts(String(item?.title ?? '').trim().slice(0, 120)),
+      role: scrubContacts(String(item?.role ?? '').trim().slice(0, 50)),
+      period: scrubContacts(String(item?.period ?? '').trim().slice(0, 50)),
+      bullets: (Array.isArray(item?.bullets) ? item.bullets : [])
+        .map(line => scrubContacts(String(line ?? '').replace(/^[\s•●▪▸◆·]+/u, '').trim().slice(0, 450)))
+        .filter(Boolean)
+        .slice(0, 8),
+    };
+  });
+  if (!currentItems.length) throw new BuilderError('当前还没有简历正文，请先生成简历后再分析岗位差距。');
+
+  const [key, { record }, job] = await Promise.all([
+    deepSeekKeyFor(env, resumePath, data.key),
+    readResume(env.BUCKET, resumePath),
+    findJob(data.job),
+  ]);
+  if (!job) throw new BuilderError('找不到当前岗位，请刷新目录。', 404);
+
+  const wantedIds = new Set(currentItems.map(item => item.id));
+  const workable = (record.materials || []).filter(item => !isUneditedStarter(item) && (wantedIds.size === 0 || wantedIds.has(item.id)));
+  const confirmed = confirmedMaterials(record, workable.length ? workable : (record.materials || []).filter(item => !isUneditedStarter(item)).slice(0, 8));
+  const confirmedFacts = confirmed.slice(0, 10).map(item => {
+    const briefRefs = item.projectBrief ? projectBriefReferences(item.projectBrief).map(ref => scrubContacts(ref.text)) : [];
+    const approved = Array.isArray(item.approvedFacts) ? item.approvedFacts.map(f => scrubContacts(f.text)) : [];
+    const fallback = (!briefRefs.length && !approved.length)
+      ? [item.text, item.result].filter(Boolean).map(t => scrubContacts(String(t).slice(0, 360)))
+      : [];
+    return {
+      id: item.id,
+      category: item.category,
+      title: scrubContacts(item.title),
+      facts: [...briefRefs, ...approved, ...fallback].filter(Boolean).slice(0, 8),
+    };
+  }).filter(entry => entry.facts.length);
+
+  const built = modelInputs(job, [], suggestionsFor(job));
+  const targetJob = {
+    company: built.job.company,
+    role: built.job.role,
+    direction: built.job.direction,
+    jd: built.job.jd.slice(0, 18),
+    suggestions: built.job.suggestions.slice(0, 6),
+  };
+
+  let rawResult;
+  try {
+    rawResult = await callDeepSeek(
+      key,
+      gapCoachPrompt,
+      {
+        mode: 'resume_gap',
+        targetJob,
+        currentResume: {
+          target: scrubContacts(String(data.currentResume?.target ?? '').trim().slice(0, 160)),
+          items: currentItems,
+        },
+        confirmedFacts,
+      },
+      { maxTokens: 2600, timeout: 42_000, model: env.DEEPSEEK_MODEL },
+    );
+  } catch (error) {
+    if (error instanceof DeepSeekFormatError) {
+      throw new BuilderError('AI 差距分析返回的格式不完整，请再试一次。', 502, 'AI_FORMAT');
+    }
+    throw error;
+  }
+
+  const cleanText = (value, limit) => typeof value === 'string' ? scrubContacts(value).trim().slice(0, limit) : '';
+  const summary = cleanText(rawResult?.summary, 600);
+  const categoryAliases = {
+    '教育背景': '教育与课程', '实习经历': '实习与工作', '项目经历': '项目经历', '比赛经历': '比赛经历',
+    '校园经历': '校园与志愿', '学工／校园活动': '校园与志愿', '学工/校园活动': '校园与志愿',
+    '技能与证书': '技能与证书', '其他信息': '其他',
+  };
+  const extractMetrics = text => (String(text || '').normalize('NFKC').match(/\d+(?:[.,]\d+)*%|\d{2,}(?:[.,]\d+)*/g) || [])
+    .map(token => token.replace(/,/g, ''));
+  const knownMetrics = new Set(extractMetrics([JSON.stringify(currentItems), JSON.stringify(confirmedFacts), JSON.stringify(targetJob)].join('\n')));
+  const gaps = [];
+  for (const raw of (Array.isArray(rawResult?.gaps) ? rawResult.gaps : [])) {
+    if (!raw || typeof raw !== 'object' || gaps.length >= 5) continue;
+    const requirement = cleanText(raw.requirement, 140);
+    const suggestion = cleanText(raw.suggestion, 260);
+    if (!requirement && !suggestion) continue;
+    let idx = Number(raw.itemIndex);
+    if (!Number.isInteger(idx) || idx < 0 || idx >= currentItems.length) idx = -1;
+    const orig = idx >= 0 ? currentItems[idx] : null;
+    let patch = null;
+    if (orig && raw.patch && typeof raw.patch === 'object') {
+      const p = raw.patch;
+      const givenBullets = (Array.isArray(p.bullets) ? p.bullets : [])
+        .map(line => String(line ?? '').replace(/^[\s•●▪▸◆·]+|\s+$/gu, '').replace(/^\d+[.、)\s]+/, '').trim().slice(0, 440))
+        .filter(Boolean)
+        .slice(0, 8);
+      const bullets = givenBullets.length ? givenBullets : orig.bullets;
+      const rawCategory = typeof p.category === 'string' ? p.category.trim() : '';
+      const mappedCategory = allowedCategories.has(rawCategory) ? rawCategory : categoryAliases[rawCategory];
+      const nextCategory = mappedCategory || orig.category;
+      const nextTitle = typeof p.title === 'string' ? p.title.trim().slice(0, 115) : orig.title;
+      const nextRole = typeof p.role === 'string' ? p.role.trim().slice(0, 48) : orig.role;
+      const nextPeriod = typeof p.period === 'string' ? p.period.trim().slice(0, 48) : orig.period;
+      const unchanged = nextCategory === orig.category && nextTitle === orig.title && nextRole === orig.role && nextPeriod === orig.period &&
+        bullets.length === orig.bullets.length && bullets.every((b, bi) => b === orig.bullets[bi]);
+      if (!unchanged) {
+        const newMetrics = [...new Set(extractMetrics([nextTitle, nextRole, nextPeriod, ...bullets].join(' ')).filter(m => !knownMetrics.has(m)))];
+        patch = {
+          itemIndex: idx,
+          itemId: orig.id,
+          itemTitle: orig.title,
+          ...(nextCategory !== orig.category && { category: nextCategory }),
+          ...(nextTitle !== orig.title && { title: nextTitle }),
+          ...(nextRole !== orig.role && { role: nextRole }),
+          ...(nextPeriod !== orig.period && { period: nextPeriod }),
+          bullets,
+          ...(newMetrics.length ? { unverifiedMetrics: newMetrics.slice(0, 5) } : {}),
+        };
+      }
+    }
+    gaps.push({
+      id: 'gap-' + (gaps.length + 1),
+      requirement: requirement || '岗位要求',
+      resumeStatus: cleanText(raw.resumeStatus, 160) || (orig ? '当前简历有相关条目「' + orig.title + '」' : '当前简历未体现'),
+      gap: cleanText(raw.gap, 200),
+      itemIndex: idx,
+      targetTitle: orig ? orig.title : '',
+      suggestion: suggestion || (patch ? '按建议更新对应条目要点' : '请结合真实经历补充该要求的证据'),
+      reason: cleanText(raw.reason, 160) || '提升与目标岗位的匹配度',
+      patch,
+    });
+  }
+  if (!gaps.length) throw new BuilderError('AI 未返回有效的差距分析，请稍后重试。', 502, 'AI_FORMAT');
+  return {
+    summary,
+    gaps,
+    job: { id: job.id, company: job.company, role: job.title },
+  };
+}
+
 async function draft(env, resumePath, storageKey, data, findJob) {
   if (!idValid(data.job) || !Array.isArray(data.materials) || data.materials.length < 1 ||
       data.materials.length > maxMaterials || !data.materials.every(idValid) ||
@@ -918,6 +1083,7 @@ export async function resumeBuilderEndpoint(env, request, url, findJob) {
     }
     if (resource === '/draft') return json(await draft(env, resumePath, storageKey, data, findJob));
     if (resource === '/chat') return json(await chatWithResumeCoach(env, resumePath, data, findJob));
+    if (resource === '/gaps') return json(await analyzeResumeGaps(env, resumePath, data, findJob));
     if (!idValid(data.template)) throw new BuilderError('请选择一个 Word 模板。');
     if (resource === '/preview-docx') {
       const { source, fields } = await templateSource(bucket, storageKey, data.template);

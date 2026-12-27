@@ -392,3 +392,142 @@ export function mockResumeChat(data) {
     patches: [],
   };
 }
+
+const GAP_KEYWORDS = [
+  '数据分析', '数据', '用户研究', '用户', '内容运营', '内容', '运营', '活动策划', '活动', '策划',
+  '产品设计', '产品', '交互设计', '交互', '原型', 'AIGC', 'AI', 'Excel', 'SQL', 'Python', '英语',
+  '沟通', '协作', '项目管理', '项目', '投放', '增长', '社群', '新媒体', '视频', '剪辑', '设计',
+  '营销', '品牌', '转化', '复盘', '商业分析', '金融', '咨询', '研究', '报告', '测试', '需求',
+];
+
+const GAP_STOP_LABEL = /^[^：:]{2,12}[：:]/;
+
+function gapKeywordsIn(text) {
+  const low = String(text || '').toLowerCase();
+  return GAP_KEYWORDS.filter(k => low.includes(k.toLowerCase()));
+}
+
+// 本地演示模式的「岗位要求 vs 简历差距分析」规则引擎：只做真实可执行的修改（重排要点/加能力标签），不编造素材外内容
+export function mockResumeGaps(data) {
+  const items = Array.isArray(data.currentResume?.items) ? data.currentResume.items : [];
+  const job = data.targetJob || {};
+  const jd = (Array.isArray(job.jd) ? job.jd : [])
+    .map(entry => (typeof entry === 'string' ? entry : entry?.text || ''))
+    .map(text => cleanText(text)).filter(Boolean);
+  const suggestions = (Array.isArray(job.suggestions) ? job.suggestions : [])
+    .map(text => cleanText(text)).filter(Boolean);
+  const sources = (jd.length ? jd : suggestions).slice(0, 5);
+  const editable = items.filter(item => cleanText(item.title) || (item.bullets || []).length);
+  const gaps = [];
+  const usedItems = new Set();
+
+  if (!sources.length) {
+    sources.push(cleanText(job.role || '目标岗位') + ' 核心要求');
+  }
+
+  for (const source of sources) {
+    if (gaps.length >= 4) break;
+    const lineKw = gapKeywordsIn(source);
+    const kwText = lineKw[0] || '';
+    const requirement = source.slice(0, 60) + (source.length > 60 ? '…' : '');
+    // 找与该岗位要求最相关的现有条目（只认当前简历里真实出现的关键词，不臆造）
+    const scoreItem = item => {
+      const haystack = [item.title, item.role, ...(item.bullets || [])].map(cleanText).join(' ').toLowerCase();
+      if (lineKw.length) {
+        const hits = lineKw.filter(k => haystack.includes(k.toLowerCase()));
+        return { score: hits.length, kw: hits[0] || '' };
+      }
+      const generic = ['数据', '运营', '产品', '项目', '内容', '活动', '设计', '交互', '用户', '分析', '投放', '策划']
+        .filter(k => haystack.includes(k));
+      return { score: generic.length ? 1 : 0, kw: generic[0] || '' };
+    };
+    let best = null;
+    let bestScore = 0;
+    let kw = '';
+    for (const item of editable) {
+      if (usedItems.has(item.itemIndex)) continue;
+      const { score, kw: hit } = scoreItem(item);
+      if (score > bestScore) { best = item; bestScore = score; kw = hit; }
+    }
+    if (!best || !kw) {
+      gaps.push({
+        id: 'gap-' + (gaps.length + 1),
+        requirement,
+        resumeStatus: '当前简历未体现',
+        gap: `岗位要求${kwText ? `「${kwText}」` : '相关能力'}，但当前简历各条目中没有找到对应的实践表述。`,
+        itemIndex: -1,
+        targetTitle: '',
+        suggestion: `请回顾是否在实习/项目中真实做过与${kwText ? `「${kwText}」` : '该要求'}相关的工作；若有，请先在经历库补充真实事实（具体动作、工具、产出），再重新生成简历；不要编造。`,
+        reason: '缺少真实证据的岗位要求会成为筛选短板，需要用真实经历补齐。',
+        patch: null,
+      });
+      continue;
+    }
+    const bullets = (best.bullets || []).map(cleanText).filter(Boolean);
+    const label = kw.slice(0, 8);
+    const matchIdx = bullets.findIndex(b => label && b.toLowerCase().includes(label.toLowerCase()));
+    const newBullets = [...bullets];
+    let actionText = '';
+    if (matchIdx > 0) {
+      const [hit] = newBullets.splice(matchIdx, 1);
+      newBullets.unshift(GAP_STOP_LABEL.test(hit) ? hit : `${label}：${hit}`);
+      actionText = `把与「${label}」最相关的要点移到第一条${GAP_STOP_LABEL.test(hit) ? '' : `，并加上「${label}：」能力标签`}`;
+    } else if (matchIdx === 0) {
+      if (!GAP_STOP_LABEL.test(newBullets[0])) {
+        newBullets[0] = `${label}：${newBullets[0]}`;
+        actionText = `在第一条要点前加上「${label}：」能力标签`;
+      } else {
+        const labeled = newBullets[0].match(/^([^：:]{2,12})[：:]\s*(.+)$/);
+        if (labeled && labeled[1] !== label) {
+          newBullets[0] = `${label}：${labeled[2]}`;
+          actionText = `把第一条要点前的泛化标签「${labeled[1]}」改为岗位关键词「${label}：」`;
+        }
+      }
+    }
+    const changed = matchIdx >= 0 && newBullets.some((b, i) => b !== bullets[i]);
+    if (changed && best.itemIndex !== undefined) {
+      usedItems.add(best.itemIndex);
+      gaps.push({
+        id: 'gap-' + (gaps.length + 1),
+        requirement,
+        resumeStatus: `当前简历在「${cleanText(best.title)}」中已有相关实践。`,
+        gap: `「${label}」是岗位明确要求，当前简历已有对应经历，但相关要点没有放在第一条或缺少岗位关键词标签，HR 扫读时不易第一眼看到。`,
+        itemIndex: best.itemIndex,
+        targetTitle: cleanText(best.title),
+        suggestion: `对「${cleanText(best.title)}」：${actionText}（只调整顺序与表述，不改原有事实和数字）。`,
+        reason: `突出岗位关键词「${label}」，让 HR 第一眼看到匹配证据。`,
+        patch: { itemIndex: best.itemIndex, bullets: newBullets },
+      });
+    } else {
+      gaps.push({
+        id: 'gap-' + (gaps.length + 1),
+        requirement,
+        resumeStatus: `当前简历在「${cleanText(best.title)}」中已有相关实践。`,
+        gap: `当前简历中与「${label}」相关的要点已经前置，但信息较简略。`,
+        itemIndex: best.itemIndex,
+        targetTitle: cleanText(best.title),
+        suggestion: `若在「${cleanText(best.title)}」中还有与「${label}」相关的真实数据或细节（如规模、时长、结果），可在经历库补充事实后重新生成简历；不要编造。`,
+        reason: '补充真实细节能让该要求更有说服力。',
+        patch: null,
+      });
+    }
+  }
+
+  if (!gaps.length) {
+    gaps.push({
+      id: 'gap-1',
+      requirement: cleanText(job.role || '目标岗位') + ' 的核心要求',
+      resumeStatus: '当前简历内容与岗位要求基本对应。',
+      gap: '未发现明显的结构性差距。',
+      itemIndex: -1,
+      targetTitle: '',
+      suggestion: '保持当前结构即可；可针对具体岗位再补充 1–2 条真实量化成果。',
+      reason: '进一步提升与岗位的贴合度。',
+      patch: null,
+    });
+  }
+
+  const applicable = gaps.filter(g => g.patch).length;
+  const summary = `对照岗位要求共识别 ${gaps.length} 处差距：${applicable} 处可直接应用修改（重排现有要点并突出岗位关键词），${gaps.length - applicable} 处需要你补充真实经历或数据后再改。`;
+  return { summary, gaps };
+}

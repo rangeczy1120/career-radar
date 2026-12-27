@@ -79,6 +79,10 @@
   - 未做的验证：真实浏览器实机点击本轮（因 Playwright 浏览器实例正被占用，用户可在正常 Chrome 刷新确认）；真实 DeepSeek 在本轮撤回后未再发请求。
 - **22:30 后「项目经历格式」澄清与修复**：用户明确问题为“分点太多、不明晰 → HR 一眼看不到有三个项目，应适当加粗或分段隔开”（不是减条数、不是章节改名）。修改 `native-word.mjs`（新增 `emphasizeItemTitle`：条目标题 run 加粗、段前 70/140 dxa、keepNext）、`word-template.mjs`（占位符模板 title 段落 `keepNext` + `spacing before=140 after=40`）、`workspace.css`（`.work-head` 上边距 11px，`v=20261227c`）；`smoke-word-export-layout.mjs` 增加 5 项断言；重建 dist、重启预览、全部 smoke 通过。
 - **22:50 后「完成修改后的交互」实现**：用户补充完整原文（完成整份简历修改后不再持续展示已完成建议、清晰呈现最终结果、保留查看与管理功能）。在 `workspace.js` 新增完成态判定与结果卡（已应用摘要 + 保存版本/导出 Word/简历管理），已应用建议卡与对话记录折叠进默认收起的 details，撤销/继续对话行为保持；`workspace-v2.css` 增加样式（`workspace.js?v=20261227o`、`workspace-v2.css?v=20261227t`）。用独立 18778 演示服务（`CAREER_RADAR_PREVIEW_LIVE_AI=0`）+ Playwright 跑通 6 项 E2E 断言（生成补丁→应用→结果卡→建议卡收起→管理入口保留→展开撤销→预览正常、0 控制台错误）。
+- **23:20 后 P0 两项实现（一键重置 + 岗位建议差距分析）**：
+  - 一键重置：`workspace.js` 增加 `state.baseline`（生成/恢复草稿/版本/首次直接编辑时记录）、`hasBaselineChanges`、`syncResetButton`、`handleResetEdits`（确认弹窗写明范围；重置进入撤销栈；已应用建议回待应用）；`resume.html` 助手栏加「一键重置」按钮、完成卡加「重置修改」；`handleUndoPatch` 支持 `gapRefs` 与重置撤销。
+  - 岗位建议：`resume-builder.mjs` 新增 `gapCoachPrompt`、`analyzeResumeGaps` 与路由 `POST /api/resume-builder/gaps`；`mock-resume-chat.mjs` 新增 `mockResumeGaps`，`preview-career-profile.mjs` 分发 `resume_gap`；`api-client.js` 新增 `analyzeResumeGaps`；`workspace.js` 渲染「岗位要求 vs 简历差距」组、`handleAnalyzeGaps`、`handleApplySelectedGaps`、差距勾选；`workspace-v2.css` 添加差距卡/重置按钮样式。版本号：`workspace.js?v=20261227p`、`workspace-v2.css?v=20261227u`、`api-client.js?v=20261227d`。
+  - 验证：`smoke-resume-chat` 新增 10 项差距断言全过；全部 smoke 通过；真实 DeepSeek `/gaps` 实测返回 5 条差距（3 可采纳 + 2 需补充）；Playwright E2E（独立 18778 模拟服务）覆盖重置/撤销重置/差距分析/逐项勾选/应用所选/撤销/管理入口，全部通过、0 控制台错误。
 - 知识库文档建立：`PROJECT_CONTEXT.md`、`PRODUCT_VISION.md`、`PRODUCT_REQUIREMENTS.md`、`DESIGN_GUIDELINES.md`、重写 `ARCHITECTURE.md`、`DEVELOPMENT_LOG.md`、`DECISION_LOG.md`、`TODO.md`。
 
 ## 口径说明（避免误读）
