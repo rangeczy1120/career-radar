@@ -251,7 +251,8 @@ export function mockResumeChat(data) {
     for (const item of pool) {
       const bullets = (item.bullets || []).map(line => cleanText(line).replace(/^[•●▪▸◆·]\s*/, ''));
       if (!bullets.length) continue;
-      const next = bullets.map(line => line.includes(keyword) ? line : `${keyword}：${line}`);
+      const mapped = bullets.map(line => line.includes(keyword) ? line : `${keyword}：${line}`);
+      const next = [...mapped].sort((a, b) => Number(ACHIEVEMENT_LIKE.test(b)) - Number(ACHIEVEMENT_LIKE.test(a)));
       patches.push({
         itemIndex: item.itemIndex ?? 0,
         reason: `在「${cleanText(item.title).slice(0, 16)}」的要点前加上「${keyword}」能力标签`,
@@ -401,6 +402,7 @@ const GAP_KEYWORDS = [
 ];
 
 const GAP_STOP_LABEL = /^[^：:]{2,12}[：:]/;
+const ACHIEVEMENT_LIKE = /(?:\d+(?:\.\d+)?\+?\s*(?:%|万|亿|元|人|名|位|条|份|次|倍|天|周|个|页|篇|场|项))|(?:获奖|奖项|一等奖|二等奖|三等奖|季军|亚军|冠军|优秀奖|入围|第\s*[1一]|TOP\s*\d|最佳)/i;
 
 function gapKeywordsIn(text) {
   const low = String(text || '').toLowerCase();
@@ -484,8 +486,17 @@ export function mockResumeGaps(data) {
         }
       }
     }
+    if (matchIdx >= 0 && newBullets.length > 1 && !ACHIEVEMENT_LIKE.test(newBullets[0])) {
+      const achIdx = newBullets.findIndex((b, i) => i > 0 && ACHIEVEMENT_LIKE.test(b));
+      if (achIdx > 0) {
+        const [ach] = newBullets.splice(achIdx, 1);
+        newBullets.unshift(ach);
+        actionText += (actionText ? '；' : '') + '并把最有成就/数据的要点放到第一条';
+      }
+    }
     const changed = matchIdx >= 0 && newBullets.some((b, i) => b !== bullets[i]);
     if (changed && best.itemIndex !== undefined) {
+      if (!actionText) actionText = '把最有成就/数据的要点放到第一条并突出岗位关键词';
       usedItems.add(best.itemIndex);
       gaps.push({
         id: 'gap-' + (gaps.length + 1),

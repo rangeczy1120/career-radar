@@ -83,6 +83,7 @@
   - 一键重置：`workspace.js` 增加 `state.baseline`（生成/恢复草稿/版本/首次直接编辑时记录）、`hasBaselineChanges`、`syncResetButton`、`handleResetEdits`（确认弹窗写明范围；重置进入撤销栈；已应用建议回待应用）；`resume.html` 助手栏加「一键重置」按钮、完成卡加「重置修改」；`handleUndoPatch` 支持 `gapRefs` 与重置撤销。
   - 岗位建议：`resume-builder.mjs` 新增 `gapCoachPrompt`、`analyzeResumeGaps` 与路由 `POST /api/resume-builder/gaps`；`mock-resume-chat.mjs` 新增 `mockResumeGaps`，`preview-career-profile.mjs` 分发 `resume_gap`；`api-client.js` 新增 `analyzeResumeGaps`；`workspace.js` 渲染「岗位要求 vs 简历差距」组、`handleAnalyzeGaps`、`handleApplySelectedGaps`、差距勾选；`workspace-v2.css` 添加差距卡/重置按钮样式。版本号：`workspace.js?v=20261227p`、`workspace-v2.css?v=20261227u`、`api-client.js?v=20261227d`。
   - 验证：`smoke-resume-chat` 新增 10 项差距断言全过；全部 smoke 通过；真实 DeepSeek `/gaps` 实测返回 5 条差距（3 可采纳 + 2 需补充）；Playwright E2E（独立 18778 模拟服务）覆盖重置/撤销重置/差距分析/逐项勾选/应用所选/撤销/管理入口，全部通过、0 控制台错误。
+- **23:50 后 AI 简历展示优先级修复**：用户指出 AI 简历应突出项目名称、成就、本人身份且前置。更新 `resume-builder.mjs` 的 `writingPrompt`/`chatCoachPrompt`/`gapCoachPrompt`（title 完整原名、role 真实身份、第一条要点优先成就/结果、禁用「项目交付/经历证据/素材核验/个人贡献/项目成果」泛化前缀）；`scripts/mock-resume-chat.mjs` 的「突出关键词」与差距补丁把成就型要点前置，`ACHIEVEMENT_LIKE` 支持 `70+`；`scripts/preview-career-profile.mjs` mock 草稿改为具体关键词、成就优先、纳入 `result` 成就文本、role 取自素材 tags。`smoke-resume-chat.mjs` 新增 3 项成就优先断言通过；独立 18778 mock 服务实测草稿：title=校园活动运营项目、role=活动策划与运营、首条=关键成果：70+ 名学员…。
 - 知识库文档建立：`PROJECT_CONTEXT.md`、`PRODUCT_VISION.md`、`PRODUCT_REQUIREMENTS.md`、`DESIGN_GUIDELINES.md`、重写 `ARCHITECTURE.md`、`DEVELOPMENT_LOG.md`、`DECISION_LOG.md`、`TODO.md`。
 
 ## 口径说明（避免误读）

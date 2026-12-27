@@ -163,6 +163,25 @@ for (const message of ['商策和工行杯不要放在校园', '把新媒体部�
   const noEvidence = g.gaps.find(x => x.requirement.includes('SQL'));
   check(noEvidence && noEvidence.patch === null && /未体现/.test(noEvidence.resumeStatus), '简历未体现的要求（SQL）不给补丁并如实说明需要补充真实素材');
   check(noFabricatedNumbers({ patches: withPatch.map(x => x.patch) }, items), '差距补丁不引入素材外的新数字');
+
+  // 成就/结果型要点优先排第一条（项目名称与身份保留不动）
+  const achItems = [
+    { itemIndex: 0, id: 'ach', category: '项目经历', title: '校园活动项目', role: '活动策划', period: '', bullets: [
+      '活动执行：参与活动策划与运营，推动活动按期落地。',
+      '名单管理：负责 70+ 名学员报名信息与名单管理，输出签到表与复盘。',
+    ] },
+  ];
+  const g2 = mockResumeGaps({
+    currentResume: { target: '运营实习生', items: achItems, overflow: false, pageCount: 1 },
+    targetJob: { role: '运营实习生', jd: [{ id: 'J1', kind: 'responsibility', text: '负责活动运营与数据复盘。' }], suggestions: [] },
+  });
+  const achPatch = g2.gaps.find(x => x.patch)?.patch;
+  check(achPatch && /70\+/.test(achPatch.bullets[0]), '差距补丁把成就/结果型要点放到第一条');
+  check(achPatch && achPatch.itemIndex === 0 && achPatch.bullets.every(b => !/^项目交付：|^经历证据：/.test(b)), '差距补丁不使用泛化前缀');
+
+  // 「突出关键词」同样把成就型要点提到第一条（仍保留全部要点）
+  const em = mockResumeChat({ ...base, currentResume: { items: achItems, overflow: false, pageCount: 1 }, userMessage: '在校园活动项目里突出活动运营' });
+  check(em.patches[0]?.bullets?.[0] && /70\+/.test(em.patches[0].bullets[0]), '突出关键词时成就型要点优先排第一条');
 }
 
 if (failed) {
