@@ -1103,9 +1103,9 @@ var ProjectMaterials = (() => {
     const parts = String(title || "").split(/[|｜]/).map((part) => part.trim()).filter(Boolean);
     return parts.length > 1 && parts.every((part) => part.length >= 2 && awardHint.test(part)) ? parts : null;
   }
-  var achievementPrefix = /^(?:(?:作品|项目|团队|小组|本人|个人)?\s*(?:荣获|获得|斩获|夺得|获|摘得)|获奖|荣誉[：:])/;
-  var achievementCore = /(?:特等奖|一等奖|二等奖|三等奖|金奖|银奖|铜奖|优秀奖|最佳[^，。；;\n]{0,12}奖|入围(?:奖)?|优秀入围奖|冠军|亚军|季军|第[一二三1-3]名|TOP\s*\d+|[省国校院]级[^，。；;\n]{0,8}奖|奖学金)/i;
-  var achievementClauseRe = /((?:团队|作品|项目|小组|个人|本人)?\s*(?:荣获|获得|斩获|夺得|获|摘得)[^。；;\n]{0,48}?(?:特等奖|一等奖|二等奖|三等奖|金奖|银奖|铜奖|优秀奖|最佳[^。；;\n]{0,12}奖|优秀入围奖|入围奖|入围|冠军|亚军|季军|第[一二三1-3]名|TOP\s*\d+|[省国校院]级[^。；;\n]{0,8}奖|奖学金)(?:[、，,][^。；;\n]{0,18}?(?:入围奖|奖|入围|第[一二三1-3]名|等奖))?)/gi;
+  var achievementPrefix = /^(?:(?:作品|项目|团队|小组|本人|个人)?\s*(?:荣获|获得|斩获|夺得|获评|被评为|获|摘得)|获奖|荣誉[：:])/;
+  var achievementCore = /(?:特等奖|一等奖|二等奖|三等奖|金奖|银奖|铜奖|优秀奖|优胜奖|佳作奖|创意奖|人气奖|优秀入围奖|入围(?:奖|名单)?|提名奖?|最佳[^，。；;\n]{0,12}奖?|冠军|亚军|季军|殿军|前[一二三1-3]名|第[一二三四五六七八九十百\d]{1,3}名|TOP\s*\d+|(?:省|国家|国|校|院|市)级[^，。；;\n]{0,8}(?:奖|立项|荣誉)|奖学金|(?:优秀|先进)(?:个人|团队|学生|干部|志愿者|毕业生|作品)?|标兵|荣誉称号|立项|结项|专利|软著|著作权)/i;
+  var achievementClauseRe = /((?:团队|作品|项目|小组|个人|本人)?\s*(?:荣获|获得|斩获|夺得|获评|被评为|获|摘得|取得|入选)[^。；;\n]{0,48}?(?:特等奖|一等奖|二等奖|三等奖|金奖|银奖|铜奖|优秀奖|优胜奖|佳作奖|创意奖|人气奖|优秀入围奖|入围奖|入围|提名奖?|最佳[^。；;\n]{0,12}奖?|冠军|亚军|季军|殿军|前[一二三1-3]名|第[一二三四五六七八九十百\d]{1,3}名|TOP\s*\d+|(?:省|国家|国|校|院|市)级[^。；;\n]{0,8}(?:奖|立项|荣誉)|奖学金|标兵|荣誉称号|立项|结项|专利|软著|著作权)(?:[、，,][^。；;\n]{0,18}?(?:入围奖|奖|入围|第[一二三四五六七八九十\d]{1,3}名|等奖))?)/gi;
   function extractResumeOutcomes(notes) {
     const lines = String(notes || "").split(/\r?\n/).map((line) => line.replace(/^[•●▪▸◆·]\s*/, "").trim()).filter(Boolean);
     const out = [];
@@ -1121,30 +1121,80 @@ var ProjectMaterials = (() => {
     }
     return [...new Set(out)];
   }
-  function splitCombinedCompetition(item) {
-    const title = String(item.title || "");
-    if (item.type !== "competition") return [item];
-    const parts = title.split(/\s*[/／]\s*/).map((part) => part.trim()).filter(Boolean);
-    if (parts.length !== 2 || parts.some((part) => part.length < 2 || !awardHint.test(part))) return [item];
-    const lines = String(item.notes || "").split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
-    if (lines.length < 2) return [item];
-    const tokensOf = (part) => {
-      const tokens = /* @__PURE__ */ new Set();
-      for (const token of part.split(/[\s·・,，、|｜—–]+/).map((t) => t.trim()).filter(Boolean)) {
-        if (token.length >= 2) tokens.add(token.toLowerCase());
+  function competitionTitleParts(title) {
+    for (const sep of [/\s*[/／|｜]\s*/, /\s*[、,，＆&+＋]\s*/]) {
+      const parts = String(title || "").split(sep).map((part) => part.trim()).filter(Boolean);
+      if (parts.length > 1) return parts;
+    }
+    return [title];
+  }
+  function competitionTokens(part) {
+    const raw = /* @__PURE__ */ new Set();
+    const abbr = /* @__PURE__ */ new Set();
+    const segments = String(part || "").split(/[\s·・|｜/／,，、＆&+＋()（）—–\-]+/).map((s) => s.trim()).filter((s) => s.length >= 2);
+    for (const seg of segments) raw.add(seg.toLowerCase());
+    for (const run of String(part || "").match(/[一-龥]{4,}/g) || []) {
+      for (const offset of [0, 1]) {
+        const initials = [];
+        for (let i2 = offset; i2 + 1 < run.length; i2 += 2) initials.push(run[i2]);
+        const joined = initials.join("");
+        for (let i2 = 0; i2 < joined.length; i2++) {
+          for (let len = 2; len <= 3 && i2 + len <= joined.length; len++) abbr.add(joined.slice(i2, i2 + len));
+        }
       }
-      for (const match of part.matchAll(/[一-龥A-Za-z0-9]{2,8}杯/g)) tokens.add(match[0].toLowerCase());
-      if (/商业策划|商策|商赛/.test(part)) {
-        tokens.add("\u5546\u7B56");
-        tokens.add("\u5546\u8D5B");
-        tokens.add("\u5546\u4E1A\u7B56\u5212");
+    }
+    const generic = /* @__PURE__ */ new Set(["\u9879\u76EE", "\u6BD4\u8D5B", "\u7ADE\u8D5B", "\u5927\u8D5B", "\u6D3B\u52A8", "\u8BA1\u5212", "\u8BBE\u8BA1", "\u7B56\u5212", "\u4EA7\u54C1", "\u521B\u610F", "\u529F\u80FD", "\u5B9E\u8DF5", "\u56E2\u961F", "\u5DE5\u4F5C"]);
+    return { raw: [...raw].filter((t) => !generic.has(t)), abbr: [...abbr].filter((t) => !generic.has(t)) };
+  }
+  function normalizedForSimilarity(text) {
+    return String(text || "").toLowerCase().replace(/[^一-龥a-z0-9]/g, "");
+  }
+  function bigramDice(a, b) {
+    if (a.length < 2 || b.length < 2) return 0;
+    const grams = (s) => {
+      const map = /* @__PURE__ */ new Map();
+      for (let i2 = 0; i2 < s.length - 1; i2++) {
+        const g = s.slice(i2, i2 + 2);
+        map.set(g, (map.get(g) || 0) + 1);
       }
-      return [...tokens].filter((t) => t.length >= 2);
+      return map;
     };
-    const tokenSets = parts.map(tokensOf);
+    const ga = grams(a);
+    const gb = grams(b);
+    let overlap = 0;
+    let totalA = 0;
+    let totalB = 0;
+    for (const count of ga.values()) totalA += count;
+    for (const count of gb.values()) totalB += count;
+    for (const [g, count] of ga) overlap += Math.min(count, gb.get(g) || 0);
+    return totalA + totalB ? 2 * overlap / (totalA + totalB) : 0;
+  }
+  function scoreLineForPart(line, part) {
+    const low = String(line || "").toLowerCase();
+    const { raw, abbr } = competitionTokens(part);
+    let score = 0;
+    for (const token of raw) if (token.length >= 2 && low.includes(token)) score = Math.max(score, 20 + Math.min(10, token.length));
+    for (const token of abbr) if (token.length >= 2 && low.includes(token)) score = Math.max(score, 6 + Math.min(6, token.length));
+    score += bigramDice(normalizedForSimilarity(line), normalizedForSimilarity(part)) * 6;
+    return score;
+  }
+  function splitCombinedCompetition(item) {
+    if (item.type !== "competition") return [item];
+    const parts = competitionTitleParts(item.title);
+    if (parts.length < 2 || parts.length > 4 || parts.some((part) => part.length < 2 || !awardHint.test(part))) return [item];
+    const lines = String(item.notes || "").split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+    if (lines.length < parts.length) return [item];
     const assign = lines.map((line) => {
-      const low = line.toLowerCase();
-      return tokenSets.findIndex((tokens) => tokens.some((token) => low.includes(token)));
+      let best = -1;
+      let bestScore = 1.2;
+      parts.forEach((part, idx) => {
+        const score = scoreLineForPart(line, part);
+        if (score > bestScore) {
+          bestScore = score;
+          best = idx;
+        }
+      });
+      return best;
     });
     for (let i2 = 0; i2 < assign.length; i2++) if (assign[i2] < 0 && i2 > 0) assign[i2] = assign[i2 - 1];
     for (let i2 = assign.length - 1; i2 >= 0; i2--) if (assign[i2] < 0 && i2 + 1 < assign.length) assign[i2] = assign[i2 + 1];

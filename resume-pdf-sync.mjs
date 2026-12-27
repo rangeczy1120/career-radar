@@ -111,10 +111,10 @@ function splitAwardTitle(title) {
   const parts = String(title || '').split(/[|｜]/).map(part => part.trim()).filter(Boolean);
   return parts.length > 1 && parts.every(part => part.length >= 2 && awardHint.test(part)) ? parts : null;
 }
-// 成就/获奖抽取：成果摘要自动提取用（保留原句，不改写）
-const achievementPrefix = /^(?:(?:作品|项目|团队|小组|本人|个人)?\s*(?:荣获|获得|斩获|夺得|获|摘得)|获奖|荣誉[：:])/;
-const achievementCore = /(?:特等奖|一等奖|二等奖|三等奖|金奖|银奖|铜奖|优秀奖|最佳[^，。；;\n]{0,12}奖|入围(?:奖)?|优秀入围奖|冠军|亚军|季军|第[一二三1-3]名|TOP\s*\d+|[省国校院]级[^，。；;\n]{0,8}奖|奖学金)/i;
-const achievementClauseRe = /((?:团队|作品|项目|小组|个人|本人)?\s*(?:荣获|获得|斩获|夺得|获|摘得)[^。；;\n]{0,48}?(?:特等奖|一等奖|二等奖|三等奖|金奖|银奖|铜奖|优秀奖|最佳[^。；;\n]{0,12}奖|优秀入围奖|入围奖|入围|冠军|亚军|季军|第[一二三1-3]名|TOP\s*\d+|[省国校院]级[^。；;\n]{0,8}奖|奖学金)(?:[、，,][^。；;\n]{0,18}?(?:入围奖|奖|入围|第[一二三1-3]名|等奖))?)/gi;
+// 成就/获奖抽取：成果摘要自动提取用（保留原句，不改写；覆盖常见奖项、名次、称号与成果类表述）
+const achievementPrefix = /^(?:(?:作品|项目|团队|小组|本人|个人)?\s*(?:荣获|获得|斩获|夺得|获评|被评为|获|摘得)|获奖|荣誉[：:])/;
+const achievementCore = /(?:特等奖|一等奖|二等奖|三等奖|金奖|银奖|铜奖|优秀奖|优胜奖|佳作奖|创意奖|人气奖|优秀入围奖|入围(?:奖|名单)?|提名奖?|最佳[^，。；;\n]{0,12}奖?|冠军|亚军|季军|殿军|前[一二三1-3]名|第[一二三四五六七八九十百\d]{1,3}名|TOP\s*\d+|(?:省|国家|国|校|院|市)级[^，。；;\n]{0,8}(?:奖|立项|荣誉)|奖学金|(?:优秀|先进)(?:个人|团队|学生|干部|志愿者|毕业生|作品)?|标兵|荣誉称号|立项|结项|专利|软著|著作权)/i;
+const achievementClauseRe = /((?:团队|作品|项目|小组|个人|本人)?\s*(?:荣获|获得|斩获|夺得|获评|被评为|获|摘得|取得|入选)[^。；;\n]{0,48}?(?:特等奖|一等奖|二等奖|三等奖|金奖|银奖|铜奖|优秀奖|优胜奖|佳作奖|创意奖|人气奖|优秀入围奖|入围奖|入围|提名奖?|最佳[^。；;\n]{0,12}奖?|冠军|亚军|季军|殿军|前[一二三1-3]名|第[一二三四五六七八九十百\d]{1,3}名|TOP\s*\d+|(?:省|国家|国|校|院|市)级[^。；;\n]{0,8}(?:奖|立项|荣誉)|奖学金|标兵|荣誉称号|立项|结项|专利|软著|著作权)(?:[、，,][^。；;\n]{0,18}?(?:入围奖|奖|入围|第[一二三四五六七八九十\d]{1,3}名|等奖))?)/gi;
 function extractResumeOutcomes(notes) {
   const lines = String(notes || '').split(/\r?\n/).map(line => line.replace(/^[•●▪▸◆·]\s*/, '').trim()).filter(Boolean);
   const out = [];
@@ -127,27 +127,69 @@ function extractResumeOutcomes(notes) {
   }
   return [...new Set(out)];
 }
-// 同一行写了两个独立比赛（如「产品设计 · 工行杯 / 国元证券·CFA深圳协会商业策划大赛」）：按要点分别拆成独立条目
-function splitCombinedCompetition(item) {
-  const title = String(item.title || '');
-  if (item.type !== 'competition') return [item];
-  const parts = title.split(/\s*[/／]\s*/).map(part => part.trim()).filter(Boolean);
-  if (parts.length !== 2 || parts.some(part => part.length < 2 || !awardHint.test(part))) return [item];
-  const lines = String(item.notes || '').split(/\r?\n/).map(line => line.trim()).filter(Boolean);
-  if (lines.length < 2) return [item];
-  const tokensOf = part => {
-    const tokens = new Set();
-    for (const token of part.split(/[\s·・,，、|｜—–]+/).map(t => t.trim()).filter(Boolean)) {
-      if (token.length >= 2) tokens.add(token.toLowerCase());
+// 通用拆分逻辑：同一行写了多个独立比赛/经历（用 / ｜ 、 & + 等分隔）时，按要点与各标题的相似度为每个要点归属，拆成独立条目
+function competitionTitleParts(title) {
+  for (const sep of [/\s*[/／|｜]\s*/, /\s*[、,，＆&+＋]\s*/]) {
+    const parts = String(title || '').split(sep).map(part => part.trim()).filter(Boolean);
+    if (parts.length > 1) return parts;
+  }
+  return [title];
+}
+function competitionTokens(part) {
+  const raw = new Set();
+  const abbr = new Set();
+  const segments = String(part || '').split(/[\s·・|｜/／,，、＆&+＋()（）—–\-]+/).map(s => s.trim()).filter(s => s.length >= 2);
+  for (const seg of segments) raw.add(seg.toLowerCase());
+  // 中文缩写：按双字切分取首字（如「商业策划大赛」→ 商策大 → 商策），并生成连续组合，用于匹配要点里的简称
+  for (const run of String(part || '').match(/[一-龥]{4,}/g) || []) {
+    for (const offset of [0, 1]) {
+      const initials = [];
+      for (let i = offset; i + 1 < run.length; i += 2) initials.push(run[i]);
+      const joined = initials.join('');
+      for (let i = 0; i < joined.length; i++) {
+        for (let len = 2; len <= 3 && i + len <= joined.length; len++) abbr.add(joined.slice(i, i + len));
+      }
     }
-    for (const match of part.matchAll(/[一-龥A-Za-z0-9]{2,8}杯/g)) tokens.add(match[0].toLowerCase());
-    if (/商业策划|商策|商赛/.test(part)) { tokens.add('商策'); tokens.add('商赛'); tokens.add('商业策划'); }
-    return [...tokens].filter(t => t.length >= 2);
-  };
-  const tokenSets = parts.map(tokensOf);
+  }
+  const generic = new Set(['项目', '比赛', '竞赛', '大赛', '活动', '计划', '设计', '策划', '产品', '创意', '功能', '实践', '团队', '工作']);
+  return { raw: [...raw].filter(t => !generic.has(t)), abbr: [...abbr].filter(t => !generic.has(t)) };
+}
+function normalizedForSimilarity(text) {
+  return String(text || '').toLowerCase().replace(/[^一-龥a-z0-9]/g, '');
+}
+function bigramDice(a, b) {
+  if (a.length < 2 || b.length < 2) return 0;
+  const grams = s => { const map = new Map(); for (let i = 0; i < s.length - 1; i++) { const g = s.slice(i, i + 2); map.set(g, (map.get(g) || 0) + 1); } return map; };
+  const ga = grams(a); const gb = grams(b);
+  let overlap = 0; let totalA = 0; let totalB = 0;
+  for (const count of ga.values()) totalA += count;
+  for (const count of gb.values()) totalB += count;
+  for (const [g, count] of ga) overlap += Math.min(count, gb.get(g) || 0);
+  return totalA + totalB ? (2 * overlap) / (totalA + totalB) : 0;
+}
+function scoreLineForPart(line, part) {
+  const low = String(line || '').toLowerCase();
+  const { raw, abbr } = competitionTokens(part);
+  let score = 0;
+  for (const token of raw) if (token.length >= 2 && low.includes(token)) score = Math.max(score, 20 + Math.min(10, token.length));
+  for (const token of abbr) if (token.length >= 2 && low.includes(token)) score = Math.max(score, 6 + Math.min(6, token.length));
+  score += bigramDice(normalizedForSimilarity(line), normalizedForSimilarity(part)) * 6;
+  return score;
+}
+function splitCombinedCompetition(item) {
+  if (item.type !== 'competition') return [item];
+  const parts = competitionTitleParts(item.title);
+  if (parts.length < 2 || parts.length > 4 || parts.some(part => part.length < 2 || !awardHint.test(part))) return [item];
+  const lines = String(item.notes || '').split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+  if (lines.length < parts.length) return [item];
   const assign = lines.map(line => {
-    const low = line.toLowerCase();
-    return tokenSets.findIndex(tokens => tokens.some(token => low.includes(token)));
+    let best = -1;
+    let bestScore = 1.2;
+    parts.forEach((part, idx) => {
+      const score = scoreLineForPart(line, part);
+      if (score > bestScore) { bestScore = score; best = idx; }
+    });
+    return best;
   });
   for (let i = 0; i < assign.length; i++) if (assign[i] < 0 && i > 0) assign[i] = assign[i - 1];
   for (let i = assign.length - 1; i >= 0; i--) if (assign[i] < 0 && i + 1 < assign.length) assign[i] = assign[i + 1];

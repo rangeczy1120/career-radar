@@ -57,6 +57,25 @@ check(cov.ignoredSections.includes('招聘岗位信息') && cov.ignoredSections.
 check(cov.unassignedLines === 0 && cov.unassigned.length === 0, `未归类行为 0（实际 ${cov.unassignedLines}）`);
 check(cov.linesMapped === 56 && cov.ignoredLines === 16, `已归类 56 行 / 忽略 16 行（实际 ${cov.linesMapped}/${cov.ignoredLines}）`);
 
+// —— 通用拆分/成果提取：换成完全不同的比赛名称也必须生效（非针对某一份简历硬编码）——
+const other = parseResumeText([
+  '李四', '教育背景', '2023.9 - 至今 示例大学 金融学', '比赛经历',
+  '蓝桥杯 / 全国大学生数学建模竞赛 2025.4 - 2025.11', '算法与建模',
+  '• 蓝桥杯 Python 组：设计动态规划算法并完成赛题复现，获省赛二等奖',
+  '• 数学建模竞赛：负责需求拆解与论文撰写，团队获全国三等奖',
+  '互联网+ 创新创业大赛 / 挑战杯 2025.3 - 2025.6', '项目负责人',
+  '• 互联网+ 项目：搭建校园二手交易原型，获校赛金奖',
+  '• 挑战杯作品：完成社会调研报告，获省级特等奖',
+].join('\n'), { mergeWrapped: false });
+const titles2 = other.projects.map(item => item.title);
+check(titles2.includes('蓝桥杯') && titles2.includes('全国大学生数学建模竞赛'), `通用拆分：蓝桥杯 / 数学建模拆成两条（实际 ${JSON.stringify(titles2)}）`);
+check(other.projects.find(p => p.title === '蓝桥杯')?.outcomes?.includes('获省赛二等奖'), '通用成果提取：蓝桥杯省赛二等奖');
+check(other.projects.find(p => p.title === '全国大学生数学建模竞赛')?.outcomes?.includes('团队获全国三等奖'), '通用成果提取：数学建模全国三等奖');
+check(titles2.includes('互联网+ 创新创业大赛') && titles2.includes('挑战杯'), '通用拆分：互联网+ / 挑战杯拆成两条');
+check(other.projects.find(p => p.title === '互联网+ 创新创业大赛')?.outcomes?.includes('获校赛金奖'), '通用成果提取：互联网+ 校赛金奖');
+check(other.projects.find(p => p.title === '挑战杯')?.outcomes?.includes('获省级特等奖'), '通用成果提取：挑战杯省级特等奖');
+check(other.coverage.unassignedLines === 0, `通用简历未归类行为 0（实际 ${other.coverage.unassignedLines}）`);
+
 if (failed) {
   console.error(`\n${failed} 项失败`);
   process.exit(1);

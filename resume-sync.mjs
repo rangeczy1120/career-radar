@@ -110,8 +110,8 @@ function periodFromResume(value) {
 const isBulletLine = line => /^[•●▪▸◆·]\s*/.test(line);
 const stripBullet = line => line.replace(/^[•●▪▸◆·]\s*/, '');
 
-const achievementPrefix = /^(?:(?:作品|项目|团队|小组|本人|个人)?\s*(?:荣获|获得|斩获|夺得|获|摘得)|获奖|荣誉[：:])/;
-const achievementCore = /(?:特等奖|一等奖|二等奖|三等奖|金奖|银奖|铜奖|优秀奖|最佳[^，。；;\n]{0,12}奖|优秀入围奖|入围(?:奖)?|冠军|亚军|季军|第[一二三1-3]名|TOP\s*\d+|[省国校院]级[^，。；;\n]{0,8}奖|奖学金)/i;
+const achievementPrefix = /^(?:(?:作品|项目|团队|小组|本人|个人)?\s*(?:荣获|获得|斩获|夺得|获评|被评为|获|摘得|取得|入选)|获奖|荣誉[：:])/;
+const achievementCore = /(?:特等奖|一等奖|二等奖|三等奖|金奖|银奖|铜奖|优秀奖|优胜奖|佳作奖|创意奖|人气奖|优秀入围奖|入围(?:奖|名单)?|提名奖?|最佳[^，。；;\n]{0,12}奖?|冠军|亚军|季军|殿军|前[一二三1-3]名|第[一二三四五六七八九十百\d]{1,3}名|TOP\s*\d+|(?:省|国家|国|校|院|市)级[^，。；;\n]{0,8}(?:奖|立项|荣誉)|奖学金|(?:优秀|先进)(?:个人|团队|学生|干部|志愿者|毕业生|作品)?|标兵|荣誉称号|立项|结项|专利|软著|著作权)/i;
 const isOutcomeLine = value => achievementPrefix.test(value) && achievementCore.test(value);
 
 function briefFromResume(candidate) {
