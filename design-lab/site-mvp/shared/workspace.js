@@ -417,6 +417,7 @@
           if (sampleLink) sampleLink.href = sampleHref(useTpl);
         }
         captureBaseline(jobId);
+        syncFactReviewedBox({ restore: true });
         if (!currentHistoryList().length) pushDraftHistory('打开的草稿');
         else syncDraftHistoryUi();
         return true;
@@ -1126,7 +1127,32 @@
     function syncResetButton() {
       const show = hasBaselineChanges();
       $$('.assist-tab-bar [data-action="reset-edits"]').forEach(btn => { btn.hidden = !show; });
+      syncFactReviewedBox();
     }
+    /* 导出前「我已核对内容无误」：按简历内容签名记忆勾选状态，内容一变即失效需重新核对 */
+    const FACT_REVIEW_KEY = 'moowork-fact-reviewed-v1';
+    const factReviewedSig = () => {
+      try {
+        const src = JSON.stringify({ items: state.items || [], name: state.name || '', contact: state.contact || '', target: state.target || '' });
+        let h = 0;
+        for (let i = 0; i < src.length; i++) h = (h * 31 + src.charCodeAt(i)) | 0;
+        return src.length + ':' + h;
+      } catch { return ''; }
+    };
+    const readFactReviewed = sig => { try { return Boolean(sig) && localStorage.getItem(FACT_REVIEW_KEY) === sig; } catch { return false; } };
+    const writeFactReviewed = (sig, on) => { try { if (on && sig) localStorage.setItem(FACT_REVIEW_KEY, sig); else localStorage.removeItem(FACT_REVIEW_KEY); } catch {} };
+    function syncFactReviewedBox({ restore = false } = {}) {
+      if (!factReviewedBox) return;
+      const sig = factReviewedSig();
+      if (restore) {
+        if (!factReviewedBox.checked && readFactReviewed(sig)) factReviewedBox.checked = true;
+        return;
+      }
+      if (factReviewedBox.checked && !readFactReviewed(sig)) factReviewedBox.checked = false;
+    }
+    factReviewedBox?.addEventListener('change', () => {
+      writeFactReviewed(factReviewedSig(), factReviewedBox.checked);
+    });
     // 记录「修改前」基线：生成简历、恢复草稿/版本、首次进入直接编辑时调用
     function captureBaseline(jobKey = chatJobKey()) {
       state.baseline = { jobKey, ...baselineSnapshot() };
@@ -1900,8 +1926,14 @@
           checkLine.classList.add('is-attention');
           setTimeout(() => checkLine.classList.remove('is-attention'), 2600);
         }
-        showToast('导出前请先勾选右侧「我已核对内容无误」（已定位到该选项）。', { duration: 4200 });
-        return;
+        // 明确确认后继续导出：避免用户点「导出 Word」只看到提示却不知道要勾选，感觉没反应
+        const ok = window.confirm('导出 Word 前请确认已核对简历内容无误。\n\n点击「确定」即视为已核对，并立即导出 Word；点击「取消」可继续修改简历。');
+        if (!ok) {
+          showToast('已取消导出；修改完成后勾选「我已核对内容无误」或再次点击「导出 Word」确认即可。', { duration: 4200 });
+          return;
+        }
+        factReviewedBox.checked = true;
+        writeFactReviewed(factReviewedSig(), true);
       }
       state.busy = true;
       showToast('正在导出 Word…');
