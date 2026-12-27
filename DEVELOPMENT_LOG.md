@@ -87,6 +87,7 @@
 - **00:05 修复 AI 助手输入法 Enter 误发送**：`workspace.js` 聊天输入框增加 compositionstart/compositionend 状态跟踪 + `keyCode 229` 判断 + compositionend 后 120ms 拦截窗口，中文输入法确认候选词的 Enter 不再触发发送，Shift+Enter 换行、正常 Enter 发送保持不变（`workspace.js?v=20261227q`）；Playwright E2E 5 项通过。
 - **00:20 修复“AI 说已修正但预览没变”**：排查确认应用补丁后 Word 预览会即时刷新（Playwright 复现通过：对话修改与岗位差距应用后预览均变化）；真正原因是真实 DeepSeek 用“已按…重排”等过去时措辞，而补丁需点击「应用到简历」才写入，且回复可能提到未返回补丁的条目。修复：`chatCoachPrompt` 新增 6.4 规则（待应用措辞、明确提示点击应用、reply 提及的条目必须有补丁）；`mock-resume-chat.mjs` 回复同步改为“建议/将…点击后生效”；对话区存在 1 处待应用补丁时也显示提示条“点击卡片上的「应用到简历」后才会更新左侧预览”；`workspace.js?v=20261227r`。真实 DeepSeek 复测回复已改为“以上为待应用修改，请点击下方「应用到简历」或「一键全部应用」后才会同步到左侧预览”；smoke 新增回复措辞断言全部通过。
 - **00:30 单条待应用补丁也提供一键应用**：用户反馈“没有一键应用”——原逻辑仅在待应用补丁 >1 时显示提示条与「一键全部应用」；改为 ≥1 即显示「共 N 处待应用修改 · 点击应用后才会更新左侧预览」+「一键全部应用（N）」按钮（`workspace.js?v=20261227s`）；E2E 验证单条补丁显示「一键全部应用（1）」、点击后出现完成卡且 Word 预览出现新标题。
+- **00:45 生成简历改为严格提取式，不再改写用户内容**：用户反馈“生成简历时把我的内容改了”（实际生成会把原句改写/合并、role 被截断、偶发新增“独立/负责”等身份词）。修复：`writingPrompt` 改为逐条照搬素材原句（只去句首符号+加关键词标签，禁止改写/合并/拆分/增删词语与身份），`title` 取素材原名、`role` 取素材完整角色标签原文；`acceptDraft` 新增 `isFaithfulToSource` 严格校验（规范化后子串匹配），失败按 `verbatim` 纠错重试；mock 草稿去掉删词截断、原样取材；新增 `scripts/smoke-resume-faithful.mjs`（8 项）；更新 `smoke-local`/`smoke-resume-citations` 的模拟草稿为原句；真实 DeepSeek 用用户素材复测：7 段经历均为原句照搬（如“团队进店 UV 由 58 升至 527、加购由 12 升至 485、周度互动第 1，并输出复盘与后续行动方案”）、role 保留完整“独立创作者 · 游戏作品与功能交互设计”，无新增词；全部 `smoke-*.mjs` 通过。
 - 知识库文档建立：`PROJECT_CONTEXT.md`、`PRODUCT_VISION.md`、`PRODUCT_REQUIREMENTS.md`、`DESIGN_GUIDELINES.md`、重写 `ARCHITECTURE.md`、`DEVELOPMENT_LOG.md`、`DECISION_LOG.md`、`TODO.md`。
 
 ## 口径说明（避免误读）

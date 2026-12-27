@@ -107,7 +107,7 @@ globalThis.fetch = async (url, options) => {
   const request = JSON.parse(JSON.parse(options.body).messages[1].content);
   const content = request.jd ? { priorities: [{ jdId: request.jd[0].id, keyword: '引用核验', task: '核对合成引用' }] }
     : { items: [{ id: request.facts[0].id, title: '合成报告验证项目', role: '', period: '',
-      bullets: [{ keyword: '引用核验', text: '核对合成报告的引用并记录异常。' }] }] };
+      bullets: [{ keyword: '引用核验', text: '校验合成报告引用与数字，记录问题。' }] }] };
   return Response.json({ choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(content) } }] });
 };
 try {
