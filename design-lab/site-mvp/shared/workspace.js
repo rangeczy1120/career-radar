@@ -1953,7 +1953,9 @@
         };
         const { blob, filename } = await api.exportResume(payload);
         downloadBlob(blob, filename);
-        showToast(`已导出 Word：${filename}`);
+        // 自动化测试浏览器（Playwright 驱动）会把下载文件名改成一串字母数字；此时追加说明避免误以为没导出
+        const testBrowserHint = navigator.webdriver ? '（自动化测试浏览器下载栏会显示为字母数字文件名，该文件即导出的 Word）' : '';
+        showToast(`已导出 Word：${filename}${testBrowserHint}`, { duration: navigator.webdriver ? 8000 : 3200 });
       } catch (err) {
         showToast(err.message || '导出 Word 失败。');
       } finally {
@@ -3010,7 +3012,9 @@
             : { directExport: true }),
         });
         downloadBlob(blob, filename);
-        showToast(`已导出 Word：${filename}`);
+        // 自动化测试浏览器（Playwright 驱动）会把下载文件名改成一串字母数字；此时追加说明避免误以为没导出
+        const testBrowserHint = navigator.webdriver ? '（自动化测试浏览器下载栏会显示为字母数字文件名，该文件即导出的 Word）' : '';
+        showToast(`已导出 Word：${filename}${testBrowserHint}`, { duration: navigator.webdriver ? 8000 : 3200 });
       } catch (err) {
         showToast(err.message || '导出 Word 失败。');
       }
