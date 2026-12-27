@@ -327,6 +327,7 @@
         title: exp.title,
         type: uiType,
         rawType: exp.type,
+        isOther: exp.type === 'other' || exp.type === 'skill',
         group,
         start: startFmt,
         end: endFmt,
@@ -441,9 +442,9 @@
       }
       listEl.innerHTML = list.map(record => `
           <button class="v2-row" type="button" data-select="${esc(record.id)}" aria-current="${String(record.id === state.selected)}">
-            <span class="v2-row-top"><span class="v2-row-type">${esc(record.type)}</span><span>${esc(record.dates)}</span></span>
+            <span class="v2-row-top"><span class="v2-row-type">${esc(record.type)}</span>${record.isOther ? '' : `<span>${esc(record.dates)}</span>`}</span>
             <span class="v2-row-title">${esc(record.title)}</span>
-            <span class="v2-row-org">${esc(record.org)} · ${esc(record.role)}</span>
+            ${record.isOther ? '' : `<span class="v2-row-org">${esc(record.org)} · ${esc(record.role)}</span>`}
             <span class="v2-row-summary">${esc(record.summary)}</span>
             <span class="v2-row-meta">
               <span class="v2-status" data-kind="${record.statusKind}">${esc(record.status)}</span>
@@ -537,9 +538,9 @@
         <button class="v2-detail-back" type="button" data-back>${icon('chevron-left')}返回列表</button>
         <div class="v2-detail-head">
           <div class="v2-detail-head-main">
-            <p class="v2-detail-kicker">${esc(record.type)} · ${esc(record.dates)}</p>
+            <p class="v2-detail-kicker">${record.isOther ? esc(record.type) : `${esc(record.type)} · ${esc(record.dates)}`}</p>
             <h2 class="v2-detail-title" tabindex="-1">${esc(record.title)}</h2>
-            <p class="v2-detail-meta"><span>${esc(record.org)}</span><span>${esc(record.role)}</span></p>
+            ${record.isOther ? '' : `<p class="v2-detail-meta"><span>${esc(record.org)}</span><span>${esc(record.role)}</span></p>`}
           </div>
           <div class="v2-detail-actions">
             <span class="v2-status" data-kind="${record.statusKind}">${esc(record.status)}</span>
@@ -605,9 +606,11 @@
                 ${['项目经历', '实习经历', '校园活动', '比赛经历', '其他经历', '技能'].map(type => `<option${record?.type === type ? ' selected' : ''}>${type}</option>`).join('')}
               </select>
             </label>
-            <label class="v2-field">开始时间（如 2026-03）<input name="start" type="text" placeholder="2026-03" value="${isNew ? '' : esc(record.start)}"></label>
+            ${record?.isOther
+              ? `<input type="hidden" name="start" value="${isNew ? '' : esc(record.start)}"><input type="hidden" name="end" value="${isNew ? '' : esc(record.end)}"><input type="hidden" name="org" value="${isNew ? '' : esc(raw?.organization || '')}">`
+              : `<label class="v2-field">开始时间（如 2026-03）<input name="start" type="text" placeholder="2026-03" value="${isNew ? '' : esc(record.start)}"></label>
             <label class="v2-field">结束时间（留空或填 至今）<input name="end" type="text" placeholder="2026-06 或 至今" value="${isNew ? '' : esc(record.end)}"></label>
-            <label class="v2-field">组织 / 单位<input name="org" type="text" value="${isNew ? '' : esc(raw?.organization || '')}"></label>
+            <label class="v2-field">组织 / 单位<input name="org" type="text" value="${isNew ? '' : esc(raw?.organization || '')}"></label>`}
             <label class="v2-field">标签 / 关键词（顿号分隔）<input name="tags" type="text" placeholder="Python、AI Agent、数据分析" value="${isNew ? '' : esc((raw?.tags || []).join('、'))}"></label>
           </div>
           <label class="v2-field">一句话概括 / 项目背景<textarea name="summary" rows="3">${esc(defaultSummary)}</textarea></label>
@@ -708,9 +711,9 @@
           <button class="v2-gcard" type="button" data-gallery-select="${esc(record.id)}">
             ${excerpt ? `<span class="v2-gdoc"><span class="doc-title">${esc(material?.preview?.title || record.type)}</span><span class="g-excerpt">${esc(excerpt)}</span></span>` : ''}
             <span class="v2-gbody">
-              <span class="v2-gmeta"><span>${esc(record.type)}</span><span>${esc(record.dates)}</span></span>
+              <span class="v2-gmeta"><span>${esc(record.type)}</span>${record.isOther ? '' : `<span>${esc(record.dates)}</span>`}</span>
               <span class="v2-gtitle">${esc(record.title)}</span>
-              <span class="v2-gorg">${esc(record.org)} · ${esc(record.role)}</span>
+              ${record.isOther ? '' : `<span class="v2-gorg">${esc(record.org)} · ${esc(record.role)}</span>`}
               <span class="v2-gtext">${esc(record.summary)}</span>
               <span class="v2-gfoot"><span class="v2-status" data-kind="${record.statusKind}">${esc(record.status)}</span><span>${record.facts.length} 条事实</span><span>${record.materials.length} 份材料</span><span class="v2-gopen">${icon('arrow-up-right')}</span></span>
             </span>
