@@ -1,0 +1,86 @@
+# MOOWORK 开发日志与验证记录
+
+> 更新：2026-12-27　|　时间均为北京时间（UTC+8）。证据来源：Claude Code 本地会话记录、Git 提交、GitHub PR 状态、项目文档与本地实机验证。相关：[PROJECT_CONTEXT](PROJECT_CONTEXT.md) · [DECISION_LOG](DECISION_LOG.md) · [TODO](TODO.md)
+
+## 2026-12-06 — 启动与需求核对
+
+- 读取 `career-radar-main`（原始 Career Radar 业务底座，`36dc6db`，12-02），确认可本地运行、符合课程 W11 作业方向；核对功能正常性（下载简历问题排查）。
+- 产品构想：参考 landing.love / Léo Parpeix，从“蜜蜂 3D 花园”转成“打工人牛马找 Offer 果实”，把功能按钮做成可互动图形。
+
+## 2026-12-08 — 设计与协作包（PR #5）
+
+- 角色：艺术设计负责人；读取 `moowork-kit/` 共享规范，建立模块化 Design Lab 预览。
+- 明确品牌：MOOWORK / 哞工；世界观（种子/根系/花朵/果实映射）；**角色从“原创牛马 IP”改为普通小牛**；尝试陶瓷摆件风格角色美术（后于 12-09 归档）。
+- 产出 `moowork-kit/` V2.0（62 文件，PR #5 合并 12-08 20:25）。
+
+## 2026-12-09 — 方向调整（PR #6）与首页/功能页视觉迭代
+
+- **方向调整**：停止 3D 建模/三视图/材质调参/复杂动作/实时三维世界/大型 Design Lab，改为**轻量二维艺术 + 专业功能体验 + 核心 AI 能力优先**（资源建议 15/25/60）。PR #6 合并（12-10 17:14）。
+- 首页多轮精修：全站设计审计；滚动动画重构；流体光标范围缩小/更隐蔽；连续滚动 + 实体摄影转盘；原型 A（推页）与原型 B（拖拽画廊）独立验证；用户逐条反馈（阻力感、不要手动拖拽、拖拽提示跟随鼠标、3 页而非 4 页等）；保存点与恢复 Tag 全程保留。
+- 并行工作树：首页 `feat/moowork-visual-mvp`（4173）、功能页 `feat/moowork-workspace-ui`（4174）；共享基线/交接文档。
+- 功能页独立设计：五页内容优先 V2 重构（经历库/岗位探索/AI 简历/简历管理/申请记录），窗口适配修复（`layout-guard.css`），业务绑定审计。
+
+## 2026-12-10 — 视觉冻结、合并与交付（PR #7）
+
+- 首页最终：恢复原型 B 拖拽画廊并扩展为五项功能；**石墨黑 + 拉丝金属行业转盘 + 行业环境色 + 摄影底图**；修复首屏 K 字裁切；图书馆/结尾动画可重复播放；修复 Chrome 预览、行业摄影底图与结尾动画（提交 `4d4db62`，后接 `2d2fa1b`、`40fec71`，tag `home-final-visual-20261210`）。**该任务已于当日完成并合并，不是 12-27 的遗留项。**
+- 功能页冻结：`ed8ae53`（tag `workspace-final-visual-20261210`）。
+- 集成：以 `40fec71` 为基线合并 `ed8ae53` → `f246239` → `92212be`（刷新首页画廊截图）→ `f96f508`（tag `integrated-visual-20261210`）；正式业务文件与基线逐字节一致。
+- 交付：`deliver/moowork-visual-delivery-20261210` @ `3497dcb`（tag `visual-delivery-20261210-final`），PR #7 合并；Design Kit 重新打包并记录 SHA-256；旧探索档案清理（保留 Git 历史）。
+- 恢复原始版本用于课程对比：`~/Desktop/career-radar-original` @ `36dc6db`（detached HEAD）。
+- 业务审计文档：`BUSINESS_FUNCTION_INVENTORY.md`、`BUSINESS_REGRESSION_REPORT.md`、`UI_BUSINESS_MAP.md`、`INTEGRATION_HANDOFF.md` 等。
+
+## 2026-12-11 – 2026-12-16 — 团队业务接入与课程材料
+
+- 队友合并 PR #8–#16：MOOWORK UI 接入真实 API、认证/账号、事实库增强、简历版本、申请记录、功能页业务接入与三套内置模板。
+- 12-14：跨会话检索与中期个人贡献审计（`~/Desktop/MOOWORK_中期个人贡献/`）。
+- 12-16：导出个人 AI 交互日志归档（9 主会话 + 2 子代理，未修改原始 JSONL；`~/Desktop/MOOWORK_期末个人交互日志_提交版/`）。
+
+## 2026-12-17 – 2026-12-26 — 团队持续修复（PR #17–#32）
+
+- PR #17 排版修复（P-01～P-14）；#18 项目原件上传；#19/#20/#21 搜岗超时、数量/准确性与渠道；#22 引用去重；#23 Word 导出排版；#24/#25 简历编辑体验与草稿身份；#26 P0 静默失败治理；#27 搜岗进度条；#28 项目 ZIP 500 MiB 与 AI 整理；#29 可投递性核验；#30 在线体验链接；#31 搜岗相关性分层、改写建议、解析分类与漏项等。
+- **PR #32 合并进 `main`（12-27 05:34 本地时间；GitHub 2026-12-26T21:34Z）**：Word 实景预览（`preview-docx` + `docx-viewer.js`）、预览/编辑切换、AI 对话改简历（对比卡/应用/撤销/防编造数字）、哞工萌宠向导、全站 UI 升级。合并提交 `cf37ea1`。
+- 12-21–23 路演展示 v2.3 优化（首页真实截图、过渡场景、产品演示等，桌面文件）。
+
+## 2026-12-27 — 本轮：实机验证 + 体验修复 + AI 简历交互
+
+### 上午（04:43–06:40 UTC / 本地 12:43–14:40）
+- 打开实机核对 PR #32：**发现线上 Netlify 仍是 12-24 旧构建**（无 `docx-viewer.js`/`page-guide.js`/mascot）；改用合并后 `main` 的本地预览（18777）验证通过。
+- 品牌字体粗细（用户喜欢粗版）：根因是新版 `@import` Manrope 只到 700/800，而旧版回落到 SF Pro Black。修复：`site.css` 展示字体栈将 `system-ui` 提到 `Manrope` 前；`site.css?v=20261227e`。
+- 首屏 `O` 底部被切平：`.hero-wordmark span` `clip-path` 底部裁切为 0 + `line-height:.76`；改为 `inset(-.12em -20vw -.12em 0)`；`home.css?v=20261227c`。
+- “无法上传简历”：定位为 Playwright 自动化窗口拦截系统文件选择框，功能本身正常；建议用正常 Chrome 窗口。
+- 简历识别漏「学生会主席」：根因日期行尾部带地点（`2026.10 – 今 · 中国广州`）导致段落切分失败并并入上一条；修复正则；新增覆盖率审计（逐行归属）、未归类兜底 `/resolve-resume-unassigned`、角色行提升、招聘启事忽略、放宽截断上限；新增夹具 `scripts/fixtures/resume-product-ops.txt` 与 `scripts/smoke-resume-parser.mjs`（18→19 项断言）。
+- 经历库：新增「一键确认全部（N 条待确认）」（`/api/career-profile/review-all`）与「事实有误」行内编辑（保存重置为待确认）。
+- 「其他信息/个人形象」识别为经历素材并进入「其他信息」小节；生成提示词改为尽量填满一页（1200–1600 字）；默认素材全选（最多 8 条含个人形象）。
+- 从旧简历导入 DOCX 自动登记「简历原版 · 文件名」原生 Word 模板并默认选中；剔除模板分页符；增加「实践」章节别名。
+
+### 下午（本地 20:47–22:23 / UTC 12:47–14:23）
+- 「学工／校园活动」→「**校园经历**」（前后端、预览、导出、原生模板别名统一）；解析分类「比赛/竞赛/杯/大赛」优先于校园关键词（工行杯不再归校园）。
+- AI 助手升级：`/chat` 支持 `category` 章节调整（别名映射，可只改分类）、`remove` 移除整条（不改经历库）、`hideSectionHeading` 隐藏章节标题保留内容、`title:""` 去掉条目标题（「其他」类条目允许空标题）；提示词加入先理解意图、能力边界、信息不足先澄清、现状一致如实说明、去开发者话术。
+- 本地规则引擎 `scripts/mock-resume-chat.mjs`：意图覆盖换章节/改字段/增删改要点/精简/突出关键词/诊断/问候，11 类拒绝场景，不引入素材外数字；`scripts/smoke-resume-chat.mjs` 扩到 47 项。
+- 接入真实 DeepSeek：`.env` 写入 Key（600 权限、gitignore），重启预览后 `/api/resume-builder` 返回 `deepseek {source:site}, deepseekReady:true`；真实 API 实测「工行杯改写」「取消个人形象」「不要标题」「编造实习」「去掉其他信息那一栏」等。
+- AI 助手面板可拖拽缩放（初始 332px，260–760px 自适应，本机记忆，双击恢复）；后续修复拖拽手柄未覆盖面板边框问题（热区 24px + 常显拖拽条 ⇔ + 窗口级指针跟踪）。
+- 岗位建议：徽标只统计改写建议（修复 1→5 跳动），面板区分「改写建议」与「岗位重点归纳 · AI 参考」。
+- 逐条采纳：要点改写补丁每条前加复选框，可只应用部分（按钮「应用所选 n/m」）；「一键全部应用（N）」跨消息批量应用，一次撤销全部回退；对比卡显式展示 `旧 → 新` 与 `− 旧 / + 新`。
+- 兜底回复去掉开发者元话术。
+- 用户 14:13（UTC）指出“我说的是改项目经历格式哪里有问题”；模型猜测为“章节标题改名”并在 14:18（UTC）向 `resume-builder.mjs`/`native-word.mjs` 加入 `sectionTitle`/`baseTitle` 支持（未完成前端与导出接线，未重建 dist），随后会话因上下文超限中断。
+
+### 本轮收尾与核实（22:24 之后）
+- 核实 `/tmp/career-radar-pr32`（`cf37ea1` 快照 + 当日改动，无 Git，易失）；在 `~/Desktop/career-radar-moowork` 基于 `origin/main` 新建 Git 分支 `feat/moowork-ai-resume-ux-20261227` 并迁入全部当日改动。
+- **撤回猜测性的 `sectionTitle`（章节标题改名）改动**：移除 `applySectionTitles`、`preview-docx` 的 `sectionTitles` 入参、提示词 6.2 条、`/chat` 的 `sectionTitle` 分支、`native-word` 的 `baseTitle` 匹配；保留其余已验证改动。
+- 构建与测试（worktree，2026-12-27）：
+  - `node build.mjs dist/offline.html` ✅
+  - `node scripts/smoke-resume-parser.mjs` ✅ 全部通过
+  - `node scripts/smoke-resume-chat.mjs` ✅ 全部通过
+  - `node scripts/smoke-career-profile.mjs` ✅ PASS
+  - `node scripts/smoke-word-export-layout.mjs` ✅ PASS
+  - `node scripts/smoke-local.mjs` / `smoke-auth.mjs` / `smoke-versions.mjs` / `smoke-resume-citations.mjs` / `smoke-applications.mjs` / `smoke-resume-drafts.mjs` ✅ PASS
+  - 六个页面 `shared/*`/`assets/*` 引用 200；`/api/resume-builder` `deepseekReady:true`
+  - 预览服务已从 worktree 重启（18777，数据目录 `.preview-data`，由 `/tmp` 的 `.local-data` 迁移）。
+  - 未做的验证：真实浏览器实机点击本轮（因 Playwright 浏览器实例正被占用，用户可在正常 Chrome 刷新确认）；真实 DeepSeek 在本轮撤回后未再发请求。
+- 知识库文档建立：`PROJECT_CONTEXT.md`、`PRODUCT_VISION.md`、`PRODUCT_REQUIREMENTS.md`、`DESIGN_GUIDELINES.md`、重写 `ARCHITECTURE.md`、`DEVELOPMENT_LOG.md`、`DECISION_LOG.md`、`TODO.md`。
+
+## 口径说明（避免误读）
+
+- 12-27 之前“视觉原型未接业务”的描述属于 12-10 视觉交付期；PR #8–#32 已把五大工作台接入真实接口，当前以实现为准。
+- 交接消息中的“最近一次开发任务：修复首页预览、转盘底图与结尾动画”对应 12-10 的 `4d4db62`（已合并进 `main`）；12-27 实际最后开发内容是 AI 简历与经历库体验修复。
+- 所有“已实现”均指代码与本地测试/实机证据；线上 Netlify 尚未部署 PR #32 及本轮分支。
