@@ -117,7 +117,7 @@
 
 - **12-28 修复助手栏顶部按钮显示不全**：AI 辅助模式标签栏（AI 对话改简历 / 岗位建议 / 一键重置 / 撤销）在窄面板下横向溢出导致「撤销」被裁切。将「一键重置 / 撤销」包入 `.assist-tab-actions` 并允许标签栏换行（`flex-wrap:wrap`），操作按钮组右对齐自动换到第二行；`workspace-v2.css?v=20261228d`（8 个页面同步）。Playwright 验证：默认 330px 与 260px 面板下按钮完整可见、无横向溢出。
 
-- **12-28 修复简历要点换行对齐**：上传/内置模板的要点段使用悬挂缩进（如 `w:ind left=283 hanging=283`），但正文首行在项目符号「• 」之后直接开始（~8px），折行却按悬挂缩进到 18.9px，视觉上折行缩进多出近一字。修复：①`native-word.mjs` `fillPoint` 在带悬挂缩进的要点段改为「• + `<w:tab/>` + 正文/加粗标签」，与 Word 项目符号制表位对齐；②`word-template.mjs` 内置模板要点同样改为「• + 制表符」；③`docx-viewer.js` 识别「项目符号 + 制表符 + 悬挂缩进」段落，将项目符号按悬挂缩进宽度占位（`.docx-bullet-marker`，重置继承的 text-indent），使首行正文与折行同起于 18.9px。`docx-viewer.js?v=20261228b`、`docx-viewer.js?v=20261228b`（resume.html），重建 dist 并重启 18777。验证：Playwright 实测「数据复盘迭代：…高转化 / 达人,团队进店…」折行与首行标签左缘同为 344px、项目符号在 325px；全部 smoke（含更新后的 `smoke-word-export-layout`）通过。
+- **12-28 修复简历要点换行对齐**：上传/内置模板的要点段使用悬挂缩进（如 `w:ind left=283 hanging=283`），但正文首行在项目符号「• 」之后直接开始（~8px），折行却按悬挂缩进到 18.9px，视觉上折行缩进多出近一字。修复：①`native-word.mjs` `fillPoint` 在带悬挂缩进的要点段改为「• + `<w:tab/>` + 正文/加粗标签」，与 Word 项目符号制表位对齐；②`word-template.mjs` 内置模板要点同样改为「• + 制表符」；③`docx-viewer.js` 识别「项目符号 + 制表符 + 悬挂缩进」段落，将项目符号按悬挂缩进宽度占位（`.docx-bullet-marker`，重置继承的 text-indent），使首行正文与折行同起于 18.9px。`docx-viewer.js?v=20261228b`（resume.html），重建 dist 并重启 18777。验证：Playwright 实测「数据复盘迭代：…高转化 / 达人,团队进店…」折行与首行标签左缘同为 344px、项目符号在 325px；全部 smoke（含更新后的 `smoke-word-export-layout`）通过。
 
 ## 口径说明（避免误读）
 
