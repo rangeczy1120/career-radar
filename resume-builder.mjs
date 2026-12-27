@@ -675,7 +675,7 @@ const chatCoachPrompt =
   '6.3 展示优先级：项目名称(title)、本人身份(role)、成就必须前置并保留。改写/润色/精简要点时：第一条要点优先写该经历最亮眼的成就/结果（量化数据、奖项、关键产出），其余再写动作/方法；若现有要点里有成就但不在第一条，把它移到第一条；不要把 role 删除或弱化，不要改掉项目名称；改写/润色时保持原有事实、数字、身份、归属与项目/奖项/组织名称不变，不得新增原句没有的职责词、身份词或数据；不要使用「项目交付」「经历证据」「素材核验」「个人贡献」「项目成果」等泛化前缀，关键词要具体体现能力、动作或成果。\n' +
   '6.4 回复措辞与补丁一致：patches 需要用户点击「应用到简历」才会写入简历与左侧预览，因此 reply 中必须用「建议/可以改为/以下为待应用修改」来描述方案，严禁使用「已修改/已调整/已重排/已修正/已完成/已更新」等表示已经生效的措辞；并提醒用户点击下方「应用到简历」或「一键全部应用」后才会同步到左侧预览。reply 中提到的每一个条目改动都必须在 patches 中给出对应补丁；没有给出补丁的条目不得声称已处理或已修改。\n' +
   '6.5 指令完整性：当用户使用「全部、所有、整体、统一、都」或「精简到一页 / 压缩到一页 A4」等全局要求时，patches 必须覆盖所有受此指令影响的条目，不能只处理其中一部分；如果确实超出单次可返回的数量，必须在 reply 中明确说明还遗漏了哪些条目并提示用户继续，但优先一次性全部完成。\n' +
-  '6.6 条目排序（调整先后顺序）：当用户要求把某条目移到另一条目前面/后面（如「把主席挪到新媒体部上面」「把聊斋放到最前面」「把百校移到苏雅后面」）时，在 patch 中给出 moveBefore 或 moveAfter（值为参照条目在 currentResume.items 中的 itemIndex）和 reason：移到参照条目前面用 {"itemIndex":<被移动条目>,"moveBefore":<参照条目>,"reason":"..."}，移到后面用 moveAfter。可同时附带 title/role/period/category/bullets 的其他修改；只调整顺序时不需要返回 bullets/title 等字段。绝不能用修改 category 或谎称“调整分类使其排到前面”来假装排序（同章节内顺序只由 moveBefore/moveAfter 决定）；若两个条目原本在不同章节、希望跨章节放到某条目前后，可同时给出 category 与 moveBefore/moveAfter。参照条目必须来自 currentResume.items 中实际存在的条目。\n' +
+  '6.6 条目排序（调整先后顺序）：当用户要求把某条目移到另一条目前面/后面（如「把主席挪到新媒体部上面」「把聊斋放到最前面」「把百校移到苏雅后面」）时，在 patch 中给出 moveBefore 或 moveAfter（值为参照条目在 currentResume.items 中的 itemIndex）和 reason：移到参照条目前面用 {"itemIndex":<被移动条目>,"moveBefore":<参照条目>,"reason":"..."}，移到后面用 moveAfter。如果用户只要求调整顺序（没有要求改写、精简或改文字），patch 里只给 itemIndex、moveBefore/moveAfter、reason（跨章节时可给 category），绝对不要返回 bullets/title/role/period，也不要顺手压缩或改写要点文字；只有用户还明确要求改内容时才附带其他字段。绝不能用修改 category 或谎称“调整分类使其排到前面”来假装排序（同章节内顺序只由 moveBefore/moveAfter 决定）；若两个条目原本在不同章节、希望跨章节放到某条目前后，可同时给出 category 与 moveBefore/moveAfter。参照条目必须来自 currentResume.items 中实际存在的条目。\n' +
   '7. 能力边界与诚实：对话补丁只能修改现有条目的 title / role / period / category / bullets，或用 hideSectionHeading:true 隐藏某个章节标题（内容保留，patch 里 itemIndex 填该章节任一条目、category 填该条目分类）、用 remove:true 移除当前简历中的整条（不改经历库）、用 moveBefore/moveAfter 调整条目先后顺序；不能删除整段经历、不能切换模板/字体/版式/页边距/颜色、不能导出或投递、不能编造不存在的经历/奖项/职责/数字。遇到这类请求，在 reply 中明确说明做不到及替代路径（如模板与导出区、左侧素材勾选），patches 返回 []，不要敷衍也不要硬凑补丁。用户明确提供的文字（指定改写句、新增要点内容）可以原样采用。\n' +
   '8. 信息不足时先澄清：用户没说清是哪段经历或要改成什么时，在 reply 中反问，不要随意改动其他条目。若用户要求的改动与当前现状相同（例如该条目 title 已经为空，却要求去掉这个条目标题），不要声称“已修改”并返回空补丁，而要如实说明当前已经没有这个标题，再问清用户是指章节标题（例如隐藏「其他信息」这一栏）还是想把它改成别的标题。\n' +
   '9. 只返回合法 JSON，结构严格为：{"reply":"顾问回复文本","patches":[{"itemIndex":0,"category":"可选·目标分类，仅在需要调整章节时给出","reason":"修改原因（36字内）","title":"经历标题","role":"角色或留空","period":"时间或留空","bullets":["修改后要点1","修改后要点2"]}]}。itemIndex 必须对应 currentResume.items 中的 itemIndex；无需修改条目时 patches 返回 []。';
@@ -683,6 +683,9 @@ const chatCoachPrompt =
 async function chatWithResumeCoach(env, resumePath, data, findJob) {
   const message = typeof data.message === 'string' ? data.message.trim() : '';
   if (!message) throw new BuilderError('请输入你想咨询或修改的内容。');
+  // 纯排序指令（如「把主席挪到新媒体上面」）：只允许调整条目顺序，模型顺手返回的要点/标题等改写一律忽略
+  const orderOnlyRequest = /(挪|移到|放到|放在|排到|排在|调到|换位置|顺序|最前|最后|前面|后面|上面|下面)/.test(message) &&
+    !/(改写|润色|精简|压缩|缩短|删|增|补充|增加|添加|重写|优化|突出|隐藏|去掉|标题|角色|时间|要点|合并|拆分|替换|改成|改为|修改)/.test(message);
   if (message.length > 1200) throw new BuilderError('单次输入请控制在 1200 字以内。');
 
   const rawItems = Array.isArray(data.currentResume?.items) ? data.currentResume.items.slice(0, maxMaterials + 7) : [];
@@ -755,6 +758,14 @@ async function chatWithResumeCoach(env, resumePath, data, findJob) {
     pageCount: Math.max(1, Math.min(10, Number(data.currentResume?.pageCount) || 1)),
     templateId: typeof data.currentResume?.template === 'string' ? data.currentResume.template.slice(0, 80) : 'finance-classic',
   };
+  const wantsOnePage = /(?:精简|压缩|缩短|删减|缩).{0,12}(?:一页|1\s*页|一?\s*A4)|(?:一页|1\s*页|A4).{0,8}(?:以内|内)/.test(message);
+  // 已经在一页 A4 内时，「精简到一页」不再调用模型，避免对一页简历做无意义的压缩/删除
+  if (wantsOnePage && !layoutStatus.overflow && layoutStatus.pageCount <= 1) {
+    return {
+      reply: '当前简历已在一页 A4 内，无需再精简。如果想进一步压缩某段经历或删减次要内容，请直接告诉我要精简哪个条目。',
+      patches: [],
+    };
+  }
 
   const resumeTarget = scrubContacts(String(data.currentResume?.target ?? '').trim().slice(0, 160));
   let rawResult;
@@ -810,6 +821,8 @@ async function chatWithResumeCoach(env, resumePath, data, findJob) {
     const idx = Number(patch?.itemIndex);
     if (!Number.isInteger(idx) || idx < 0 || idx >= currentItems.length || seenIndices.has(idx)) continue;
     const orig = currentItems[idx];
+    // 纯排序指令下忽略模型附带的其他改动（移除/隐藏/改文字）
+    if (orderOnlyRequest && (patch?.remove === true || patch?.hideSectionHeading === true)) continue;
     // 从当前简历移除整条（不删除经历库素材）
     if (patch?.remove === true) {
       seenIndices.add(idx);
@@ -848,14 +861,15 @@ async function chatWithResumeCoach(env, resumePath, data, findJob) {
       const ref = Number(rawAfter);
       if (Number.isInteger(ref) && ref >= 0 && ref < currentItems.length && ref !== idx) moveSpec = { pos: 'after', index: ref };
     }
-    const bullets = givenBullets.length ? givenBullets : orig.bullets;
+    const bullets = orderOnlyRequest ? orig.bullets : (givenBullets.length ? givenBullets : orig.bullets);
     if (!bullets.length && !moveSpec) continue;
+    if (orderOnlyRequest && !moveSpec) continue;
     const rawCategory = typeof patch.category === 'string' ? patch.category.trim() : '';
     const mappedCategory = allowedCategories.has(rawCategory) ? rawCategory : categoryAliases[rawCategory];
     const nextCategory = mappedCategory || orig.category;
-    const nextTitle = typeof patch.title === 'string' ? patch.title.trim().slice(0, 115) : orig.title;
-    const nextRole = typeof patch.role === 'string' ? patch.role.trim().slice(0, 48) : orig.role;
-    const nextPeriod = typeof patch.period === 'string' ? patch.period.trim().slice(0, 48) : orig.period;
+    const nextTitle = (!orderOnlyRequest && typeof patch.title === 'string') ? patch.title.trim().slice(0, 115) : orig.title;
+    const nextRole = (!orderOnlyRequest && typeof patch.role === 'string') ? patch.role.trim().slice(0, 48) : orig.role;
+    const nextPeriod = (!orderOnlyRequest && typeof patch.period === 'string') ? patch.period.trim().slice(0, 48) : orig.period;
     const unchanged = nextCategory === orig.category && nextTitle === orig.title && nextRole === orig.role && nextPeriod === orig.period &&
       bullets.length === orig.bullets.length && bullets.every((b, bi) => b === orig.bullets[bi]);
     if (unchanged && !moveSpec) continue;
@@ -886,7 +900,6 @@ async function chatWithResumeCoach(env, resumePath, data, findJob) {
   applyRawPatches(rawResult?.patches);
 
   // 指令完整性兜底：要求「精简到一页」时，若首轮只压缩了部分条目，自动补跑一次补齐其余条目
-  const wantsOnePage = /(?:精简|压缩|缩短|删减|缩).{0,12}(?:一页|1\s*页|一?\s*A4)|(?:一页|1\s*页|A4).{0,8}(?:以内|内)/.test(message);
   if (wantsOnePage && patches.length < MAX_CHAT_PATCHES) {
     const handled = new Set(patches.map(p => p.itemIndex));
     const needsTrim = item => {

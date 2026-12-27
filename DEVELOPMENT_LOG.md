@@ -108,6 +108,12 @@
 - **05:10 修复上传模板加粗样式被抹掉**：`native-word.mjs` 的 `fillPoint` 之前对带能力标签前缀的要点执行 `setBold(original,false)`，会把上传模板中原本加粗的要点正文 run 强制变回非加粗；改为只给能力标签前缀加粗，正文 run 保持模板原格式（加粗/不加粗均沿用模板）。重建 dist 并重启预览；`smoke-word-export-layout` 等全部通过。
 - **05:20 去掉生成成功提示中的过程性表述**：生成简历成功 toast 改为「简历已生成，可直接编辑正文、导出 Word 或保存版本。」；超页提示改为「简历已生成，但当前超出 A4 一页（共 N 页）。可点击「精简到一页 A4」或直接编辑删减。」；AI 简历引导第 2 步去掉「（原句照搬、不改写你的内容）」。`workspace.js?v=20261227y`、`page-guide.js?v=20261228g`。
 - 知识库文档建立：`PROJECT_CONTEXT.md`、`PRODUCT_VISION.md`、`PRODUCT_REQUIREMENTS.md`、`DESIGN_GUIDELINES.md`、重写 `ARCHITECTURE.md`、`DEVELOPMENT_LOG.md`、`DECISION_LOG.md`、`TODO.md`。
+- **12-28 续接审计与修复（新会话）**：
+  - 恢复上一会话记录：用户最后一条消息仅「需求还是无法满足啊」（无具体指明）；上一会话最后正在复测「精简到一页」与「排序」。逐项实机复验四项需求：完成修改后结果卡（已应用建议折叠进默认收起 details，保留保存版本/导出 Word/简历管理）✅；项目经历格式（加粗+段前距，`smoke-word-export-layout` 通过）✅；一键重置（确认弹窗写明范围→恢复基线→建议回待应用→撤销可用）✅；岗位差距分析（真实 DeepSeek 返回 8 条差距/4 条可采纳→应用所选→重置后恢复）✅；精简到一页（2 页→7 条补丁→一键全部应用→1/1 页）✅；排序（「调整顺序」补丁→主席移至新媒体部前→完成卡→预览更新）✅。
+  - **修复：纯排序指令不再改动内容**：真实 DeepSeek 在「把主席挪到新媒体上面」时曾顺手返回改写/截断后的 bullets，应用会改掉用户原文。`chatCoachPrompt` 规则 6.6 明确纯排序只返回 moveBefore/moveAfter（跨章节可带 category）；服务端 `orderOnlyRequest` 检测到纯排序指令时忽略补丁里的 bullets/title/role/period 与 remove/hideSectionHeading，只保留排序（与可选 category）。
+  - **修复：已在一页时「精简到一页」空转压缩**：此前对一页简历仍会生成大幅压缩/删除补丁。服务端 `wantsOnePage && !layoutStatus.overflow && pageCount<=1` 直接返回「当前简历已在一页 A4 内，无需再精简」；前端快捷指令（`data-quick-action="trim"`）同样先判断并 toast 提示，不请求 AI。
+  - **清理引导残留措辞**：`page-guide.js` AI 简历第 2 步 tip 去掉「系统不会自动删你的内容」。
+  - 版本：`workspace.js?v=20261228a`、`page-guide.js?v=20261228h`（六个页面同步）、重建 dist 并重启 18777 预览。验证：`smoke-resume-chat/local/resume-faithful/resume-parser/word-export-layout/career-profile` 全部 PASS；Playwright 实测 18778 独立实例（真实 DeepSeek）通过。
 
 ## 口径说明（避免误读）
 

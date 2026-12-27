@@ -2180,6 +2180,11 @@
       }
       const quickChip = event.target.closest('[data-quick-prompt]');
       if (quickChip) {
+        // 已在一页 A4 内时「精简到一页」无需请求 AI，避免对一页简历做无意义压缩
+        if (quickChip.dataset.quickAction === 'trim' && !state.docxOverflow && (state.docxPageCount || 1) <= 1) {
+          showToast('当前简历已在一页 A4 内，无需再精简；如想压缩某段内容，可直接告诉 AI 要精简哪个条目。');
+          return;
+        }
         handleSendChat(quickChip.dataset.quickPrompt);
         return;
       }
