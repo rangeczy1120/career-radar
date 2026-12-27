@@ -497,7 +497,7 @@
       dimEls[3].style.cssText = `left:${right}px;top:${topY}px;width:${rightW}px;height:${sideH}px`;
     }
 
-    function positionSpotlightAndCard() {
+    function positionSpotlightAndCard({ moveCard = true } = {}) {
       if (!active) return;
       const vw = window.innerWidth;
       const vh = window.innerHeight;
@@ -521,6 +521,7 @@
         const isNarrow = vw < 640;
         const cardW = isNarrow ? Math.min(390, vw - 24) : Math.min(556, vw - 24);
         cardEl.style.width = cardW + 'px';
+        if (!moveCard) return;
         const cardH = cardEl.offsetHeight || 300;
         const gap = 16;
 
@@ -558,6 +559,7 @@
         setDimPanels(-1, 0, 0, 0);
         const cardW = vw < 640 ? Math.min(390, vw - 24) : Math.min(556, vw - 24);
         cardEl.style.width = cardW + 'px';
+        if (!moveCard) return;
         cardEl.style.left = Math.round((vw - cardW) / 2) + 'px';
         cardEl.style.top = Math.round(Math.max(24, (vh - (cardEl.offsetHeight || 300)) / 2)) + 'px';
       }
@@ -584,7 +586,8 @@
         const t = Math.min(1, (now - startAt) / duration);
         const eased = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
         window.scrollTo(0, from + distance * eased);
-        positionSpotlightAndCard();
+        // 滚动期间只让聚光灯/暗化孔洞跟随目标；气泡卡片保持在视口内不动，滚动停止后再平滑滑到新位置
+        positionSpotlightAndCard({ moveCard: false });
         if (t < 1) requestAnimationFrame(tick);
         else {
           setTracking(false);
@@ -698,10 +701,13 @@
       if (isScroll) {
         setTracking(true);
         clearTimeout(scrollIdleTimer);
-        scrollIdleTimer = setTimeout(() => setTracking(false), 130);
+        scrollIdleTimer = setTimeout(() => {
+          setTracking(false);
+          positionSpotlightAndCard();
+        }, 130);
       }
       cancelAnimationFrame(rafPos);
-      rafPos = requestAnimationFrame(positionSpotlightAndCard);
+      rafPos = requestAnimationFrame(() => positionSpotlightAndCard({ moveCard: !isScroll }));
     };
     window.addEventListener('resize', scheduleReposition);
     window.addEventListener('scroll', scheduleReposition, { passive: true });
