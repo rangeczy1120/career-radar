@@ -19,7 +19,7 @@ const pText = p => [...p.matchAll(/<w:t(?:\s[^>]*)?>([\s\S]*?)<\/w:t>/g)].map(ma
 const pPr = p => p.match(/<w:pPr>[\s\S]*?<\/w:pPr>/)?.[0] || '';
 const tabsIn = p => (pPr(p).match(/<w:tab /g) || []).length;
 const hasNumPr = p => /<w:numPr>/.test(pPr(p));
-const headingLines = source => paragraphs(source).map(pText).filter(text => /^(教育背景|实习经历|项目经历|比赛经历|学工／校园活动|技能与证书|其他信息)$/.test(text));
+const headingLines = source => paragraphs(source).map(pText).filter(text => /^(教育背景|实习经历|项目经历|比赛经历|校园经历|技能与证书|其他信息)$/.test(text));
 
 // 与网页预览一致的简历正文（groupResume 顺序）
 const sectionsFixture = [

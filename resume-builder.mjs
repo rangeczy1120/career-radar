@@ -18,7 +18,7 @@ const resumeSections = new Map([
   ['实习经历', ['实习与工作']],
   ['项目经历', ['项目经历', '科研与竞赛']],
   ['比赛经历', ['比赛经历']],
-  ['学工／校园活动', ['校园与志愿']],
+  ['校园经历', ['校园与志愿']],
   ['技能与证书', ['技能与证书']],
   ['其他信息', ['其他']],
 ]);
@@ -311,7 +311,7 @@ function defaultResumeBasics(record) {
 }
 
 function validResumeItem(item) {
-  return validText(item?.title, 120) && item.title.trim() &&
+  return validText(item?.title, 120) && (item.title.trim() || item.category === '其他') &&
     validText(item.role, 50) && validText(item.period, 50) &&
     Array.isArray(item.bullets) && item.bullets.length <= 8 &&
     item.bullets.every(line => validText(line, 450) && line.trim());
@@ -344,9 +344,11 @@ const writingPrompt =
   '正文紧接关键词写清真实动作和结果，避免复述关键词或堆砌 JD 术语。注意写清自己负责与团队共同完成的区别。' +
   '不补造工具、日期、项目影响、上线、岗位名称、个人领导职责或数字。保留素材原有数字写法与统计口径。' +
   '如果日期或角色无据用空字符串。每条正文最多 180 字，按与 JD 的相关程度排序。' +
-  '简历预览固定为一页 A4：所有内容必须控制在一页以内（正文合计约 900–1200 字）。素材多或内容超出时，' +
-  '依据 JD 优先保留最相关的项目与要点（每个条目通常 2–3 条），删去与目标岗位无关、重复或次要的内容，突出岗位重点，' +
-  '不要把所有素材都写进去；若给出了 suggestions（改写建议），按建议增删改要点，让简历更贴合岗位。';
+  '简历预览固定为一页 A4：所有内容必须控制在一页以内；内容充足时正文合计约 1200–1600 字，尽量填满版面，避免下半页大面积空白。' +
+  '项目、实习、竞赛通常写 2–4 条具体要点；素材充足时不要过度压缩成寥寥数行。类别为「其他」的素材（其他信息 / 个人形象：荣誉、证书、技能、语言等级、兴趣、特质等），' +
+  '保留 2–4 条简洁要点并放入「其他信息」小节作为个人形象，不要因精简而删除。素材多或内容超出时，' +
+  '依据 JD 优先保留最相关的项目与要点，删去与目标岗位无关、重复或次要的内容，突出岗位重点；' +
+  '若给出了 suggestions（改写建议），按建议增删改要点，让简历更贴合岗位。';
 
 const citationPrompt = '条目含 projectReferences 时，综合当前项目简介与切题原文。条目含 approvedFacts 时以其中事实为限。' +
   '每条有引用材料的要点都须带 factIds 数组，填写当前条目的引用编号，如 R1。条目的 id 使用其编号，如 E1。' +
@@ -363,7 +365,7 @@ const countClaims = text => normalizeUnits(text).match(/\d+(?:\.\d+)?(?:%|万元
 function normalizePoint(point) {
   const parsed = typeof point === 'string' ? splitResumePoint(point) : point || {};
   const keyword = typeof parsed.keyword === 'string' ? parsed.keyword.trim().replace(/[：:]$/, '').trim() : '';
-  const body = typeof parsed.text === 'string' ? parsed.text.trim().replace(/[\r\n]+/g, ' ') : '';
+  const body = typeof parsed.text === 'string' ? parsed.text.trim().replace(/^[•●▪▸◆·]\s*/, '').replace(/[\r\n]+/g, ' ') : '';
   if (!keyword || !validText(keyword, 26) || !body || !validText(body, 220) || /[：:\n。！？；]/.test(keyword)) return null;
   return keyword + '：' + body;
 }
@@ -451,7 +453,11 @@ function acceptDraft(result, remaining, items, issues, rankings, jd) {
     const metadata = (value, max, kind) => validText(value, max) &&
       (references ? [...references.values()].some(item => item.kind === kind && item.text.includes(value.trim())) : supported(value))
       ? value.trim() : '';
-    const role = metadata(entry.role, 50, 'responsibility');
+    // 角色：优先接受素材自带的角色标签（经历库从简历识别出的「主席」「副部长」等），否则沿用事实引用校验
+    const tagList = String(fact.tags || '').split(/[、,，/]/).map(tag => tag.trim()).filter(Boolean);
+    const tagRole = validText(entry.role, 50) && tagList.some(tag => tag === String(entry.role).trim() || tag.includes(String(entry.role).trim()) || String(entry.role).trim().includes(tag))
+      ? String(entry.role).trim() : '';
+    const role = tagRole || metadata(entry.role, 50, 'responsibility');
     // 同一项目多条正文引用同一事实时，展示层只显示一次：按 事实ID + revision 去重，
     // bullets 记录该事实被哪些正文要点引用（1 起），保留正文与事实的追溯关系。
     const citationList = [...citations.reduce((map, group, index) => {
@@ -537,13 +543,16 @@ function previewSections(items) {
       .filter(Boolean)
       .slice(0, 8);
     if (!title && !bullets.length) continue;
+    const category = allowedCategories.has(raw.category) ? raw.category : '项目经历';
     sanitized.push({
       id: typeof raw.id === 'string' ? raw.id.slice(0, 80) : 'preview-' + sanitized.length,
-      category: allowedCategories.has(raw.category) ? raw.category : '项目经历',
-      title: title || '未命名经历',
+      category,
+      // 「其他信息」类条目可以不要标题（要点直接列在章节下）
+      title: title || (category === '其他' ? '' : '未命名经历'),
       role: String(raw.role ?? '').trim().slice(0, 50),
       period: String(raw.period ?? '').trim().slice(0, 50),
       bullets: bullets.length ? bullets : ['（待补充要点）'],
+      ...(raw.hideSectionHeading === true && { hideSectionHeading: true }),
     });
   }
   return sanitized.length ? groupResume(sanitized) : null;
@@ -555,10 +564,15 @@ const chatCoachPrompt =
   'confirmedFacts（用户经历库中已确认的真实素材与项目简介）、history（最近对话）和 userMessage（用户本轮提问或修改要求）。\n' +
   '请严格遵守以下准则：\n' +
   '1. 真实性红线：严禁编造任何未在 currentResume、confirmedFacts 或用户本人对话中出现的数字、百分比、金额、排名、奖项、公司或项目成果。若某段经历缺乏量化数据，可在 reply 中提示用户口头补充真实数据，绝不自行杜撰。\n' +
-  '2. 诊断与可执行修改并重：先在 reply 中用简洁清晰的中文直接回应用户（可分点指出问题、亮点或修改逻辑，控制在 80–320 字，不要空洞套话）；只要用户希望诊断、优化、润色、贴合 JD 或压缩篇幅，同时在 patches 中给出 1 至 4 个可直接一键应用的具体条目修改方案。\n' +
-  '3. 一页 A4 版式把控：若 layoutStatus.overflow 为 true、layoutStatus.pageCount > 1 或用户要求压缩篇幅，优先在 patches 中删减冗余背景铺垫与次要要点，每条要点控制在 32–62 字，每个经历保留最核心的 2–3 条。\n' +
-  '4. 句式专业度：项目、实习、竞赛要点优先采用「具体能力或动作词：真实行动 + 方法/工具 + 交付或结果」的紧凑句式（教育背景与技能证书保持平实简洁，不要硬套冒号前缀）；bullets 数组中每条文本不要带开头的 • 或序号。\n' +
-  '5. 只返回合法 JSON，结构严格为：{"reply":"顾问回复文本","patches":[{"itemIndex":0,"reason":"修改原因（36字内）","title":"经历标题","role":"角色或留空","period":"时间或留空","bullets":["修改后要点1","修改后要点2"]}]}。itemIndex 必须对应 currentResume.items 中的 itemIndex；无需修改条目时 patches 返回 []。';
+  '2. 诊断与可执行修改并重：先在 reply 中用简洁清晰的中文直接回应用户（可分点指出问题、亮点或修改逻辑，控制在 80–320 字，不要空洞套话）；只要用户希望诊断、优化、润色、贴合 JD、压缩篇幅或调整条目所属章节，同时在 patches 中给出 1 至 4 个可直接一键应用的具体条目修改方案。\n' +
+  '3. 章节调整：当用户要求把某段经历移到别的章节/分类（例如「商策和工行杯不要放在校园」「这段应该放到比赛经历」）时，在对应条目的 patch 中给出 category 字段。category 只能取：教育与课程 / 实习与工作 / 项目经历 / 比赛经历 / 科研与竞赛 / 校园与志愿 / 技能与证书 / 其他（依次对应简历章节：教育背景 / 实习经历 / 项目经历 / 比赛经历 / 校园经历 / 技能与证书 / 其他信息）。只调整分类时，可以只返回 itemIndex、category 与 reason，不必修改要点。\n' +
+  '4. 一页 A4 版式把控：若 layoutStatus.overflow 为 true、layoutStatus.pageCount > 1 或用户要求压缩篇幅，优先在 patches 中删减冗余背景铺垫与次要要点，每条要点控制在 32–62 字，每个经历保留最核心的 2–3 条。\n' +
+  '5. 句式专业度：项目、实习、竞赛要点优先采用「具体能力或动作词：真实行动 + 方法/工具 + 交付或结果」的紧凑句式（教育背景与技能证书保持平实简洁，不要硬套冒号前缀）；bullets 数组中每条文本不要带开头的 • 或序号。\n' +
+  '6. 先理解用户本轮到底要做什么：换章节、改标题/角色/时间、增删改某条要点、精简、突出某个关键词、移除某条目（patch 用 {"itemIndex":0,"remove":true,"reason":"..."}，仅从当前简历移除、不删除经历库；不需要 bullets）、去掉某条目标题（title 设为空字符串）、隐藏某个章节标题（见第 6.1 条）、诊断评估，或提出超出能力的需求。每个条目还给出 section 字段（它所在章节标题）。reply 要直接正面回应用户这句话（点名相关条目与操作），不要只给通用诊断模板。\n' +
+  '6.1 隐藏章节标题而不是删内容：当用户说「去掉/隐藏某一栏（如：其他信息那一栏）、去掉某章节标题」而没说要删内容时，意思是隐藏该章节的标题、保留全部条目与要点。必须返回 patch {"itemIndex":<该章节任一条目的 itemIndex>,"category":"<该条目 category，如 其他>","hideSectionHeading":true,"reason":"隐藏其他信息章节标题，保留内容"}，绝对不要用 remove:true。即使该章节下的条目 title 为空（例如「个人形象」标题已去掉，只剩要点），也按此处理，不要把「其他信息」当成条目标题去删。只有当用户明确说「删掉/不要这一栏的全部内容/所有条目/整段」时才用 remove:true。\n' +
+  '7. 能力边界与诚实：对话补丁只能修改现有条目的 title / role / period / category / bullets，或用 hideSectionHeading:true 隐藏某个章节标题（内容保留，patch 里 itemIndex 填该章节任一条目、category 填该条目分类）、用 remove:true 移除当前简历中的整条（不改经历库）；不能删除整段经历、不能切换模板/字体/版式/页边距/颜色、不能导出或投递、不能编造不存在的经历/奖项/职责/数字。遇到这类请求，在 reply 中明确说明做不到及替代路径（如模板与导出区、左侧素材勾选），patches 返回 []，不要敷衍也不要硬凑补丁。用户明确提供的文字（指定改写句、新增要点内容）可以原样采用。\n' +
+  '8. 信息不足时先澄清：用户没说清是哪段经历或要改成什么时，在 reply 中反问，不要随意改动其他条目。若用户要求的改动与当前现状相同（例如该条目 title 已经为空，却要求去掉这个条目标题），不要声称“已修改”并返回空补丁，而要如实说明当前已经没有这个标题，再问清用户是指章节标题（例如隐藏「其他信息」这一栏）还是想把它改成别的标题。\n' +
+  '9. 只返回合法 JSON，结构严格为：{"reply":"顾问回复文本","patches":[{"itemIndex":0,"category":"可选·目标分类，仅在需要调整章节时给出","reason":"修改原因（36字内）","title":"经历标题","role":"角色或留空","period":"时间或留空","bullets":["修改后要点1","修改后要点2"]}]}。itemIndex 必须对应 currentResume.items 中的 itemIndex；无需修改条目时 patches 返回 []。';
 
 async function chatWithResumeCoach(env, resumePath, data, findJob) {
   const message = typeof data.message === 'string' ? data.message.trim() : '';
@@ -566,18 +580,26 @@ async function chatWithResumeCoach(env, resumePath, data, findJob) {
   if (message.length > 1200) throw new BuilderError('单次输入请控制在 1200 字以内。');
 
   const rawItems = Array.isArray(data.currentResume?.items) ? data.currentResume.items.slice(0, maxMaterials + 7) : [];
-  const currentItems = rawItems.map((item, idx) => ({
-    itemIndex: idx,
-    id: typeof item?.id === 'string' ? item.id.slice(0, 80) : 'item-' + idx,
-    category: allowedCategories.has(item?.category) ? item.category : '项目经历',
+  const sectionTitles = {
+    '教育与课程': '教育背景', '实习与工作': '实习经历', '项目经历': '项目经历', '科研与竞赛': '项目经历',
+    '比赛经历': '比赛经历', '校园与志愿': '校园经历', '技能与证书': '技能与证书', '其他': '其他信息',
+  };
+  const currentItems = rawItems.map((item, idx) => {
+    const category = allowedCategories.has(item?.category) ? item.category : '项目经历';
+    return {
+      itemIndex: idx,
+      id: typeof item?.id === 'string' ? item.id.slice(0, 80) : 'item-' + idx,
+      category,
+      section: sectionTitles[category] || category,
     title: scrubContacts(String(item?.title ?? '').trim().slice(0, 120)),
     role: scrubContacts(String(item?.role ?? '').trim().slice(0, 50)),
     period: scrubContacts(String(item?.period ?? '').trim().slice(0, 50)),
-    bullets: (Array.isArray(item?.bullets) ? item.bullets : [])
-      .map(line => scrubContacts(String(line ?? '').replace(/^[\s•●▪▸◆·]+/u, '').trim().slice(0, 450)))
-      .filter(Boolean)
-      .slice(0, 8),
-  }));
+      bullets: (Array.isArray(item?.bullets) ? item.bullets : [])
+        .map(line => scrubContacts(String(line ?? '').replace(/^[\s•●▪▸◆·]+/u, '').trim().slice(0, 450)))
+        .filter(Boolean)
+        .slice(0, 8),
+    };
+  });
 
   const [key, { record }, job] = await Promise.all([
     deepSeekKeyFor(env, resumePath, data.key),
@@ -668,21 +690,52 @@ async function chatWithResumeCoach(env, resumePath, data, findJob) {
     .map(token => token.replace(/,/g, ''));
   const knownMetrics = new Set(extractMetrics(metricPoolText));
 
+  const categoryAliases = {
+    '教育背景': '教育与课程', '实习经历': '实习与工作', '项目经历': '项目经历', '比赛经历': '比赛经历',
+    '校园经历': '校园与志愿', '学工／校园活动': '校园与志愿', '学工/校园活动': '校园与志愿',
+    '技能与证书': '技能与证书', '其他信息': '其他',
+  };
   const seenIndices = new Set();
   const patches = [];
   for (const patch of (Array.isArray(rawResult?.patches) ? rawResult.patches : [])) {
     const idx = Number(patch?.itemIndex);
     if (!Number.isInteger(idx) || idx < 0 || idx >= currentItems.length || seenIndices.has(idx)) continue;
     const orig = currentItems[idx];
-    const bullets = (Array.isArray(patch?.bullets) ? patch.bullets : [])
+    // 从当前简历移除整条（不删除经历库素材）
+    if (patch?.remove === true) {
+      seenIndices.add(idx);
+      patches.push({
+        itemIndex: idx, itemId: orig.id, itemTitle: orig.title || (orig.category === '其他' ? '个人形象' : ''), remove: true,
+        reason: typeof patch.reason === 'string' && patch.reason.trim() ? patch.reason.trim().slice(0, 160) : '从当前简历移除该条目',
+      });
+      if (patches.length >= 5) break;
+      continue;
+    }
+    // 隐藏某个章节的标题但保留其内容（不改任何条目文字）
+    if (patch?.hideSectionHeading === true) {
+      seenIndices.add(idx);
+      patches.push({
+        itemIndex: idx, itemId: orig.id, itemTitle: orig.title || (orig.category === '其他' ? '个人形象' : ''),
+        category: orig.category, hideSectionHeading: true, bullets: orig.bullets,
+        reason: typeof patch.reason === 'string' && patch.reason.trim() ? patch.reason.trim().slice(0, 160) : '隐藏该章节标题，保留内容',
+      });
+      if (patches.length >= 5) break;
+      continue;
+    }
+    const givenBullets = (Array.isArray(patch?.bullets) ? patch.bullets : [])
       .map(line => String(line ?? '').replace(/^[\s•●▪▸◆·]+|\s+$/gu, '').replace(/^\d+[.、)\s]+/, '').trim().slice(0, 440))
       .filter(Boolean)
       .slice(0, 8);
+    // 只调整章节（category）时允许不返回 bullets，沿用原要点
+    const bullets = givenBullets.length ? givenBullets : orig.bullets;
     if (!bullets.length) continue;
-    const nextTitle = typeof patch.title === 'string' && patch.title.trim() ? patch.title.trim().slice(0, 115) : orig.title;
+    const rawCategory = typeof patch.category === 'string' ? patch.category.trim() : '';
+    const mappedCategory = allowedCategories.has(rawCategory) ? rawCategory : categoryAliases[rawCategory];
+    const nextCategory = mappedCategory || orig.category;
+    const nextTitle = typeof patch.title === 'string' ? patch.title.trim().slice(0, 115) : orig.title;
     const nextRole = typeof patch.role === 'string' ? patch.role.trim().slice(0, 48) : orig.role;
     const nextPeriod = typeof patch.period === 'string' ? patch.period.trim().slice(0, 48) : orig.period;
-    const unchanged = nextTitle === orig.title && nextRole === orig.role && nextPeriod === orig.period &&
+    const unchanged = nextCategory === orig.category && nextTitle === orig.title && nextRole === orig.role && nextPeriod === orig.period &&
       bullets.length === orig.bullets.length && bullets.every((b, bi) => b === orig.bullets[bi]);
     if (unchanged) continue;
     const newMetrics = [...new Set(extractMetrics([nextRole, nextPeriod, ...bullets].join(' ')).filter(m => !knownMetrics.has(m)))];
@@ -691,7 +744,10 @@ async function chatWithResumeCoach(env, resumePath, data, findJob) {
       itemIndex: idx,
       itemId: orig.id,
       itemTitle: orig.title,
-      reason: typeof patch.reason === 'string' && patch.reason.trim() ? patch.reason.trim().slice(0, 160) : '优化表述结构与岗位贴合度',
+      reason: typeof patch.reason === 'string' && patch.reason.trim()
+        ? patch.reason.trim().slice(0, 160)
+        : (nextCategory !== orig.category ? '调整简历章节归类' : '优化表述结构与岗位贴合度'),
+      category: nextCategory,
       title: nextTitle,
       role: nextRole,
       period: nextPeriod,
@@ -704,19 +760,22 @@ async function chatWithResumeCoach(env, resumePath, data, findJob) {
   return { reply, patches };
 }
 
+const sectionHeadingHidden = items => Array.isArray(items) && items.length > 0 && items.every(item => item.hideSectionHeading === true);
+const itemHeadingText = item => [item.title, item.role, item.period].filter(Boolean).join(' · ');
+
 export function compose(sections) {
   return sections.map(({ title, items }) => [
-    '【' + title + '】',
-    ...items.flatMap(item => [[item.title, item.role, item.period].filter(Boolean).join(' · '), ...item.bullets]),
+    ...(sectionHeadingHidden(items) ? [] : ['【' + title + '】']),
+    ...items.flatMap(item => [itemHeadingText(item), ...item.bullets].filter(Boolean)),
   ].join('\n')).join('\n\n');
 }
 
 // 占位符模板的结构化正文：章节/条目/要点分级，fillTemplate 据此还原标题层级与缩进
 export function composeParagraphs(sections) {
   return sections.flatMap(({ title, items }) => [
-    { kind: 'heading', text: '【' + title + '】' },
+    ...(sectionHeadingHidden(items) ? [] : [{ kind: 'heading', text: '【' + title + '】' }]),
     ...items.flatMap(item => [
-      { kind: 'title', text: [item.title, item.role, item.period].filter(Boolean).join(' · ') },
+      ...(itemHeadingText(item) ? [{ kind: 'title', text: itemHeadingText(item) }] : []),
       ...item.bullets.map(bullet => ({ kind: 'bullet', text: bullet })),
     ]),
   ]);
@@ -761,6 +820,12 @@ async function draft(env, resumePath, storageKey, data, findJob) {
   }));
   const fields = template.fields.includes('简历内容') ? template.fields : outlineNativeWord(template.source).fields;
   const result = await deepseekDraft(key, inputs, { trim: data.trim === true });
+  // 「其他信息」类（如个人形象）不显示条目大标题，要点直接列在「其他信息」章节下
+  for (const section of result.sections) {
+    for (const item of section.items) {
+      if (item.category === '其他' && String(item.title || '').trim() === '个人形象') item.title = '';
+    }
+  }
   const draftedItems = result.sections.flatMap(section => section.items);
   const draftedCategories = new Set(draftedItems.map(item => item.category));
   const defaults = defaultResumeBasics(record).filter(item => !draftedCategories.has(item.category));

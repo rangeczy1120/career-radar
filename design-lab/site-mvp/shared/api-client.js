@@ -324,8 +324,8 @@
       clearTimeout(timer);
     }
   }
-  async function uploadWordTemplate(file) {
-    return requestJson('/api/resume-builder/upload?name=' + encodeURIComponent(file.name), {
+  async function uploadWordTemplate(file, name = file.name) {
+    return requestJson('/api/resume-builder/upload?name=' + encodeURIComponent(name), {
       method: 'POST',
       body: file,
     });

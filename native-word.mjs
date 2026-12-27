@@ -335,9 +335,9 @@ export function fillNativeWord(bytes, entries, identity) {
 const sectionAliases = new Map([
   ['教育背景', /教育|education/i],
   ['实习经历', /实习|工作|internship|work/i],
-  ['项目经历', /项目|科研|研究|project|research/i],
+  ['项目经历', /项目|科研|研究|实践|project|research/i],
   ['比赛经历', /比赛|竞赛|参赛|competition|contest/i],
-  ['学工／校园活动', /校园|学工|学生工作|社团|志愿|活动|activities/i],
+  ['校园经历', /校园|学工|学生工作|社团|志愿|活动|activities/i],
   ['技能与证书', /技能|证书|其他信息|skills|certifications/i],
   ['其他信息', /其他|简介|总结|summary|profile/i],
 ]);
@@ -347,6 +347,11 @@ function cloneRow(row, parent, before) {
   for (const name of ['bookmarkStart', 'bookmarkEnd', 'commentRangeStart', 'commentRangeEnd', 'commentReference']) {
     for (const tag of list(p, name)) tag.parentNode.removeChild(tag);
   }
+  // 模板里的手动分页符（常出现在附带的招聘启事/附录之前）不应被复制到生成的简历里
+  for (const br of list(p, 'br')) {
+    if (br.getAttributeNS(ns, 'type') === 'page') br.parentNode?.removeChild(br);
+  }
+  for (const pb of list(p, 'pageBreakBefore')) pb.parentNode?.removeChild(pb);
   for (const attribute of Array.from(p.attributes)) {
     if (/^(paraId|textId)$/.test(attribute.localName)) p.removeAttributeNode(attribute);
   }
@@ -436,14 +441,18 @@ export function fillNativeResume(bytes, sections, identity) {
     const chapter = matchChapter(section.title);
     const layout = chapter || fallback;
     const styles = layout?.lines || content;
-    const headingRow = chapter ? cloneBeforeAnchor(chapter.heading) :
-      layout?.heading ? cloneBeforeAnchor(layout.heading) : null;
-    if (headingRow) replaceHeadingText(headingRow, section.title);
-    else {
-      // 模板没有可用章节标题：用正文标题样式加粗合成，保证仍按模板字体字号
-      const synthesized = cloneBeforeAnchor(globalTitle || content[0]);
-      for (const run of list(synthesized.p, 'r').filter(node => owned(node, synthesized.p))) setBold(run, true);
-      replaceSpans(synthesized, [section.title, '', '']);
+    const hideHeading = Array.isArray(section.items) && section.items.length > 0
+      && section.items.every(item => item.hideSectionHeading === true);
+    if (!hideHeading) {
+      const headingRow = chapter ? cloneBeforeAnchor(chapter.heading) :
+        layout?.heading ? cloneBeforeAnchor(layout.heading) : null;
+      if (headingRow) replaceHeadingText(headingRow, section.title);
+      else {
+        // 模板没有可用章节标题：用正文标题样式加粗合成，保证仍按模板字体字号
+        const synthesized = cloneBeforeAnchor(globalTitle || content[0]);
+        for (const run of list(synthesized.p, 'r').filter(node => owned(node, synthesized.p))) setBold(run, true);
+        replaceSpans(synthesized, [section.title, '', '']);
+      }
     }
     const chapterTitle = styles.find(row => row.columns.length > 1 && !isBullet(row)) ||
       styles.find(row => !isBullet(row));
@@ -452,10 +461,13 @@ export function fillNativeResume(bytes, sections, identity) {
       styles.find(row => row !== chapterTitle && row.columns.length === 1) || chapterTitle;
     const bulletStyle = chapterBullet;
     for (const item of section.items) {
-      const title = cloneBeforeAnchor(titleStyle);
-      if (title.columns.length >= 3) fillRow(title, [item.title, item.role, item.period]);
-      else if (title.columns.length === 2) fillRow(title, [item.title, [item.role, item.period].filter(Boolean).join(' · ')]);
-      else replaceSpans(title, [[item.title, item.role, item.period].filter(Boolean).join(' · ')]);
+      const heading = [item.title, item.role, item.period].filter(Boolean).join(' · ').trim();
+      if (heading) {
+        const title = cloneBeforeAnchor(titleStyle);
+        if (title.columns.length >= 3) fillRow(title, [item.title, item.role, item.period]);
+        else if (title.columns.length === 2) fillRow(title, [item.title, [item.role, item.period].filter(Boolean).join(' · ')]);
+        else replaceSpans(title, [heading]);
+      }
       for (const point of item.bullets) {
         const bullet = cloneBeforeAnchor(bulletStyle);
         fillPoint(bullet, point);

@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { Readable } from 'node:stream';
 import worker from '../dist/server/index.js';
 import { createPreviewBucket } from './preview-storage.mjs';
+import { mockResumeChat } from './mock-resume-chat.mjs';
 
 async function loadDotEnv() {
   try {
@@ -171,27 +172,9 @@ function mockDeepSeekResponse(data) {
     };
   }
   if (data.mode === 'resume_chat') {
-    const items = Array.isArray(data.currentResume?.items) ? data.currentResume.items : [];
-    const targetExp = items.find(it => it.category !== '教育与课程' && it.category !== '技能与证书') || items[0];
-    const overflow = Boolean(data.layoutStatus?.overflow || (data.layoutStatus?.pageCount || 1) > 1);
-    const jobRole = data.targetJob?.role ? `「${data.targetJob.role}」` : '目标岗位';
-    const patches = targetExp ? [{
-      itemIndex: targetExp.itemIndex ?? 0,
-      reason: overflow ? '精简冗余描述，压缩至一页 A4 并保留核心产出' : `强化动词开头与结果导向表述，贴合${jobRole}`,
-      title: targetExp.title,
-      role: targetExp.role || '',
-      period: targetExp.period || '',
-      bullets: (targetExp.bullets || []).slice(0, overflow ? 2 : 3).map((b, i) => {
-        const clean = String(b || '').replace(/^[^：:]{2,14}[：:]\s*/, '').trim();
-        const tag = i === 0 ? '核心方案落地' : '执行与复盘交付';
-        return `${tag}：${clean.slice(0, overflow ? 48 : 88)}`;
-      }),
-    }] : [];
-    return {
-      reply: `已结合${jobRole}要求审阅当前 Word 简历预览：\n• 结构诊断：${overflow ? '当前内容超出一页 A4，建议优先压缩单条字数并保留前 2 条高相关要点。' : '整体单页版式清晰，但部分经历要点缺少前置能力标签，HR 扫读抓重点不够快。'}\n• 修改建议：我已为你整理好可直接应用的优化方案，点击下方「应用到简历」即可实时刷新左侧 Word 预览（支持一键撤销）。`,
-      patches,
-    };
+    return mockResumeChat(data);
   }
+
   if (data.mode === 'organize_resume_projects') {
     return {
       items: (data.items || []).map(item => {
@@ -208,25 +191,40 @@ function mockDeepSeekResponse(data) {
   }
   if (data.jd) return { priorities: [{ jdId: data.jd[0].id, keyword: '资料核验', task: '检查来源和记录。' }] };
   if (data.job) {
-    // trim：上一版草稿超出 A4 一页后的自动精简——每个条目只留 1 条要点、每条 ≤28 字
+    // trim：上一版草稿超出 A4 一页后的自动精简——每个条目最多 2 条要点、每条 ≤60 字，条目总数不超过 4 个（保留「其他信息」与每个章节各 1 条）
     const trim = data.trim === true;
-    const clip = (value, limit) => String(value || '').replace(/\r?\n/g, ' ').slice(0, trim ? 28 : limit);
-    return {
-      items: (data.facts || []).map(item => {
-        const refs = Array.isArray(item.projectReferences) ? item.projectReferences : [];
-        const facts = Array.isArray(item.approvedFacts) ? item.approvedFacts : [];
-        const tail = trim ? 1 : 2;
-        // 参考资料可能只有项目概览（background），此时也要能写出带引用的要点
-        const bullets = refs.length
-          ? refs.slice(0, tail).map(fact => ({
-            keyword: '项目交付', text: clip(fact.text, 180), factIds: [fact.id],
-          }))
-          : facts.length
-            ? facts.slice(0, tail).map(fact => ({ keyword: '经历证据', text: trim ? clip(fact.text, 180) : String(fact.text || ''), factIds: [fact.id] }))
-            : [{ keyword: '素材核验', text: clip(item.description || item.evidence || item.title || '经历描述', 180) }];
-        return { id: item.id, title: item.title, role: '', period: '', bullets };
-      }),
-    };
+    const clip = (value, limit) => String(value || '').replace(/\r?\n/g, ' ').replace(/^[•●▪▸◆·]\s*/, '')
+      .replace(/(?:本人负责|独立|负责|主导|牵头|领衔)/g, '').replace(/\s+/g, ' ').trim().slice(0, trim ? 60 : limit);
+    const built = (data.facts || []).map(item => {
+      const refs = Array.isArray(item.projectReferences) ? item.projectReferences : [];
+      const facts = Array.isArray(item.approvedFacts) ? item.approvedFacts : [];
+      const tail = trim ? 2 : 4;
+      // 参考资料可能只有项目概览（background），此时也要能写出带引用的要点
+      const bullets = refs.length
+        ? refs.slice(0, tail).map(fact => ({
+          keyword: '项目交付', text: clip(fact.text, 220), factIds: [fact.id],
+        }))
+        : facts.length
+          ? facts.slice(0, tail).map(fact => ({ keyword: '经历证据', text: clip(fact.text, 220), factIds: [fact.id] }))
+          : [{ keyword: '素材核验', text: clip(item.description || item.evidence || item.title || '经历描述', 220) }];
+      return { id: item.id, title: item.title, role: item.tags || '', period: '', bullets, other: item.category === '其他', cat: item.category || '' };
+    });
+    if (trim) {
+      const keepOther = built.filter(item => item.other).slice(0, 1);
+      const rest = built.filter(item => !item.other);
+      const picked = [];
+      const seenCat = new Set();
+      for (const item of rest) {
+        if (picked.length >= 4 - keepOther.length) break;
+        if (!seenCat.has(item.cat)) { seenCat.add(item.cat); picked.push(item); }
+      }
+      for (const item of rest) {
+        if (picked.length >= 4 - keepOther.length) break;
+        if (!picked.includes(item)) picked.push(item);
+      }
+      return { items: [...picked, ...keepOther].map(({ other, cat, ...item }) => item) };
+    }
+    return { items: built.map(({ other, cat, ...item }) => item) };
   }
   if (data.mode === 'project_brief') {
     const prev = data.previous || {};

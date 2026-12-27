@@ -52,7 +52,7 @@ function renderResumeBasics() {
   $('resume-basics-contact').value = contact || '';
   $('resume-basics-education').textContent = education?.length ? education.map(item =>
     [item.school, item.period, item.details].filter(Boolean).join(' · ')).join('\n') : '还没有同步到教育背景。';
-  const extras = [['学工／校园活动', campus], ['技能与证书', skills]].filter(([, items]) => items.length);
+  const extras = [['校园经历', campus], ['技能与证书', skills]].filter(([, items]) => items.length);
   $('resume-basics-extra').hidden = !extras.length;
   $('resume-basics-extra-summary').textContent = extras.map(([label, items]) => label + '（' + items.length + ' 条）').join(' · ');
   $('resume-basics-extra-list').innerHTML = extras.map(([label, items]) => '<div><strong>' + escape(label) + '</strong><ul>' +

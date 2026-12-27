@@ -1,5 +1,5 @@
 import { CareerProfileError, approved, archiveExperience, hasProjectBrief, isProjectExperience, syncLegacyMaterial } from './career-profile-core.mjs';
-import { editResumeBasics, needsResumeSync, resolveResumeProject, resumeBasics, syncUploadedResume } from './resume-sync.mjs';
+import { editResumeBasics, needsResumeSync, resolveResumeProject, resolveResumeUnassigned, resumeBasics, syncUploadedResume } from './resume-sync.mjs';
 
 const pdfLimit = 5 * 1024 * 1024;
 const requestLimit = pdfLimit + 64 * 1024;
@@ -222,7 +222,7 @@ async function updateResume(bucket, key, request) {
     }
     case 'sync-resume': {
       const raw = form.get('snapshot');
-      if (!bounded(raw, 75000)) throw new ResumeError('简历同步内容格式不正确。');
+      if (!bounded(raw, 250000)) throw new ResumeError('简历同步内容格式不正确。');
       let snapshot;
       try { snapshot = JSON.parse(raw); } catch { throw new ResumeError('简历同步内容无法读取。'); }
       if (!syncUploadedResume(record, snapshot, form.get('fileUpdated'), revision, form.get('force') === 'true')) {
@@ -232,6 +232,9 @@ async function updateResume(bucket, key, request) {
     }
     case 'resolve-resume-project':
       resolveResumeProject(record, form.get('projectKey'), form.get('decision'), form.get('target'));
+      break;
+    case 'resolve-resume-unassigned':
+      resolveResumeUnassigned(record, form.get('index'), form.get('decision'));
       break;
     case 'material': {
       const item = saveMaterial(record, form);

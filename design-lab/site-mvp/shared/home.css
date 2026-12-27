@@ -36,7 +36,7 @@
 .hero-main{display:grid;grid-template-columns:1.08fr .92fr;gap:26px;align-items:center;flex:1;padding:22px 0}
 .hero-copy{position:relative;z-index:3;min-width:0}
 .hero-wordmark{margin:0;font-family:var(--display);font-weight:850;font-size:clamp(92px,15.5vw,238px);line-height:.76;letter-spacing:-.085em;color:var(--deep);transform-origin:42% 38%}
-.hero-wordmark span{display:block;width:max-content;min-width:100%;overflow:visible;clip-path:inset(-.12em -20vw 0 0)}
+.hero-wordmark span{display:block;width:max-content;min-width:100%;overflow:visible;clip-path:inset(-.12em -20vw -.12em 0)}
 .hero-wordmark span:first-child{animation:lineUp .7s var(--ease) both}
 .hero-wordmark span:last-child{animation:lineUp .7s var(--ease) .08s both}
 .hero-statement{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:end;margin-top:26px;max-width:720px}

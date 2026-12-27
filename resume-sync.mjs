@@ -1,6 +1,6 @@
 import { CareerProfileError, migrateProfile, profileForRecord, replaceProfile } from './career-profile-core.mjs';
 
-const syncVersion = 3;
+const syncVersion = 4;
 const text = (value, limit) => typeof value === 'string' ? value.trim().slice(0, limit) : '';
 const nameKey = value => value.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
 const matchableTypes = new Set(['project', 'competition', 'internship', 'employment', 'research', 'organization', 'other']);
@@ -117,8 +117,8 @@ function briefFromResume(notes) {
 
 // 简历里的每条要点先作为「待确认」事实入库，供用户在经历库逐条核对
 function factsFromResume(notes) {
-  return String(notes || '').split(/\r?\n/).map(line => line.trim()).filter(Boolean).slice(0, 20).flatMap(line => {
-    const textValue = stripBullet(line).slice(0, 2000);
+  return String(notes || '').split(/\r?\n/).map(line => line.trim()).filter(Boolean).slice(0, 40).flatMap(line => {
+    const textValue = stripBullet(line).slice(0, 4000);
     if (!textValue) return [];
     return [{
       id: crypto.randomUUID(), revision: 1,
@@ -143,7 +143,7 @@ function linkProject(profile, candidate, target) {
     return { id: target.id, experiences: [target, ...profile.experiences], created: true };
   }
   const changes = {};
-  if (candidate.type === 'competition' && target.type === 'project') changes.type = 'competition';
+  if (candidate.type === 'competition' && ['project', 'organization'].includes(target.type)) changes.type = 'competition';
   if (candidate.type === 'internship' && target.type === 'project') changes.type = 'internship';
   if (candidate.type === 'organization' && target.type === 'project') changes.type = 'organization';
   if (candidate.type === 'other' && target.type === 'project') changes.type = 'other';
@@ -178,7 +178,7 @@ export function syncUploadedResume(record, snapshot, fileUpdated, revision, forc
   const pending = [];
   let created = 0;
   let linked = 0;
-  for (const item of snapshot.projects.slice(0, 48)) {
+  for (const item of snapshot.projects.slice(0, 80)) {
     const title = text(item?.title, 120);
     const resumeType = item?.type;
     const type = resumeType === 'competition' ? 'competition' : resumeType === 'internship' ? 'internship'
@@ -196,29 +196,66 @@ export function syncUploadedResume(record, snapshot, fileUpdated, revision, forc
     const exact = projects.filter(project => nameKey(project.title) === normalized);
     const archived = exact.length ? null : savedProjects.find(project => project.state === 'archived' && nameKey(project.title) === normalized);
     const candidate = {
-      key, title, type, notes: sentenceClip(item.notes, 1200),
+      key, title, type, notes: sentenceClip(item.notes, 4000),
       ...(item.period && { period: text(item.period, 60) }),
       ...(item.organization && { organization: text(item.organization, 160) }),
       ...(Array.isArray(item.tags) && item.tags.length && { tags: item.tags.slice(0, 8).map(tag => text(tag, 80)).filter(Boolean) }),
     };
     const target = alias || (exact.length === 1 ? exact[0] : archived);
+    // 同名经历若上次被归到了别的类型（例如比赛曾被误判成校园活动），重同步时按新分类合并并纠正类型
+    const sameName = !target ? all.filter(project => nameKey(project.title) === normalized) : [];
+    const resolvedTarget = target || (sameName.length === 1 ? sameName[0] : null);
     const possible = type === 'competition' ? all : projects;
     const similar = exact.length > 1 ? exact : possible.map(project => ({ project, score: similarity(title, project.title) }))
       .filter(item => item.score >= .72).sort((a, b) => b.score - a.score).map(item => item.project);
-    if (!target && similar.length) {
+    if (!resolvedTarget && similar.length) {
       pending.push({ ...candidate, matches: similar.slice(0, 5).map(project => ({ id: project.id, title: project.title, type: project.type })) });
       continue;
     }
-    const result = linkProject(profile, candidate, target);
+    const result = linkProject(profile, candidate, resolvedTarget);
     profile.experiences = result.experiences;
     links.set(key, result.id);
     if (result.created) created++;
     else linked++;
   }
   if (profile.experiences !== before.experiences) replaceProfile(record, profile);
+  const rawCoverage = snapshot.coverage && typeof snapshot.coverage === 'object' ? snapshot.coverage : null;
+  const unassigned = rawCoverage && Array.isArray(rawCoverage.unassigned)
+    ? rawCoverage.unassigned.slice(0, 40).map(item => ({ text: text(item?.text, 400), section: text(item?.section, 40) })).filter(item => item.text)
+    : [];
+  const coverage = rawCoverage ? {
+    linesTotal: Number(rawCoverage.linesTotal) || 0,
+    linesMapped: Number(rawCoverage.linesMapped) || 0,
+    ignoredLines: Number(rawCoverage.ignoredLines) || 0,
+    unassignedLines: Number(rawCoverage.unassignedLines) || unassigned.length,
+    ignoredSections: Array.isArray(rawCoverage.ignoredSections) ? rawCoverage.ignoredSections.slice(0, 8).map(section => text(section, 30)) : [],
+    truncated: Boolean(rawCoverage.truncated),
+  } : null;
   record.resumeSync = { version: syncVersion, fileUpdated, created, linked, detected: received.size, competitions, pending,
+    unassigned, coverage,
     links: [...links].map(([key, id]) => ({ key, id })), at: new Date().toISOString() };
   return true;
+}
+
+export function resolveResumeUnassigned(record, rawIndex, decision) {
+  const sync = record.resumeSync;
+  if (!sync || !Array.isArray(sync.unassigned)) fail('当前没有待处理的未归类原文。', 409);
+  const index = Number(rawIndex);
+  if (!Number.isInteger(index) || index < 0 || index >= sync.unassigned.length) fail('这条未归类内容已经变更，请刷新后重试。', 409);
+  const entry = sync.unassigned[index];
+  if (decision === 'create') {
+    const profile = profileForRecord(record);
+    const line = stripBullet(String(entry.text || '').replace(/^•\s*/, '').trim());
+    const title = line.replace(/\s+/g, ' ').slice(0, 32) || '补充经历';
+    const target = { id: crypto.randomUUID(), type: 'project', state: 'active', title, facts: factsFromResume('• ' + line) };
+    replaceProfile(record, { ...profile, experiences: [target, ...profile.experiences] });
+  } else if (decision !== 'ignore') {
+    fail('请选择新建经历或忽略。');
+  }
+  sync.unassigned.splice(index, 1);
+  if (sync.coverage && typeof sync.coverage === 'object') {
+    sync.coverage.unassignedLines = Math.max(0, (sync.coverage.unassignedLines || 0) - 1);
+  }
 }
 
 export function resolveResumeProject(record, key, action, targetId) {

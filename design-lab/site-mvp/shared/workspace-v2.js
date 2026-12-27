@@ -153,6 +153,7 @@
       view: 'list',
       mode: 'view',
       previewMaterial: null,
+      editingFact: null,
       mobileDetail: false,
       busy: false,
       formBaseline: null, // 编辑表单初始展示的文本行（保存时用于区分「用户删除」与「表单未展示」）
@@ -450,6 +451,7 @@
     }
 
     function renderView(record) {
+      const pendingCount = record.facts.filter(fact => fact.rawStatus === 'pending').length;
       const facts = record.facts.length ? `
         <table class="v2-facts">
           <thead><tr><th>事实</th><th>来源</th><th>状态</th><th>核验操作</th></tr></thead>
@@ -457,14 +459,35 @@
             const isApproved = ['user_confirmed', 'evidence_checked'].includes(fact.rawStatus);
             const nextStatus = isApproved ? 'pending' : 'user_confirmed';
             const btnLabel = isApproved ? '设为待核' : '本人确认';
+            if (state.editingFact === fact.id) {
+              return `
+              <tr class="is-editing">
+                <td class="fact-main">
+                  <span class="fact-id">${esc(fact.code)}</span><span class="fact-edit-label">修改这条事实</span>
+                  <textarea class="v2-fact-edit" data-fact-edit-input="${esc(fact.id)}" rows="3" aria-label="修改事实内容">${esc(fact.text)}</textarea>
+                  <p class="v2-fact-edit-hint">保存后该事实会重置为「待确认」，请核对后再确认。</p>
+                </td>
+                <td class="fact-source">${esc(fact.source)}</td>
+                <td class="fact-status"><span class="v2-status" data-kind="${fact.kind}">${esc(fact.status)}</span></td>
+                <td class="fact-action">
+                  <span class="fact-actions">
+                    <button class="v2-textbtn" type="button" data-save-fact-edit="${esc(fact.id)}">保存修改</button>
+                    <button class="v2-textbtn" type="button" data-cancel-fact-edit>取消</button>
+                  </span>
+                </td>
+              </tr>`;
+            }
             return `
             <tr>
               <td class="fact-main"><span class="fact-id">${esc(fact.code)}</span><span class="fact-text">${esc(fact.text)}</span></td>
               <td class="fact-source">${esc(fact.source)}</td>
               <td class="fact-status"><span class="v2-status" data-kind="${fact.kind}">${esc(fact.status)}</span></td>
-              <td class="fact-action" style="white-space:nowrap">
-                <button class="v2-textbtn" type="button" data-review-fact="${esc(fact.id)}" data-next-status="${nextStatus}">${btnLabel}</button>
-                ${fact.material ? ` · <button class="v2-textbtn" type="button" data-material="${esc(fact.material)}">查看</button>` : ''}
+              <td class="fact-action">
+                <span class="fact-actions">
+                  <button class="v2-textbtn" type="button" data-review-fact="${esc(fact.id)}" data-next-status="${nextStatus}">${btnLabel}</button>
+                  <button class="v2-textbtn" type="button" data-edit-fact="${esc(fact.id)}">事实有误</button>
+                  ${fact.material ? `<button class="v2-textbtn" type="button" data-material="${esc(fact.material)}">查看</button>` : ''}
+                </span>
               </td>
             </tr>`;
           }).join('')}</tbody>
@@ -530,7 +553,10 @@
             : `<ul class="v2-bullets">${record.outcomes.map(item => `<li>${esc(item)}</li>`).join('')}</ul>`}
         </section>
         <section class="v2-section">
-          <div class="v2-section-head"><h2>相关事实 <small>${record.facts.length} 条</small></h2></div>
+          <div class="v2-section-head">
+            <h2>相关事实 <small>${record.facts.length} 条</small></h2>
+            ${pendingCount ? `<button class="v2-btn v2-btn--moss v2-btn--sm v2-confirm-all" type="button" data-confirm-all-facts>一键确认全部（${pendingCount} 条待确认）</button>` : ''}
+          </div>
           ${facts}
         </section>
         <section class="v2-section">
@@ -594,6 +620,52 @@
         </form>`;
     }
 
+    function renderResumeReview() {
+      const pending = Array.isArray(state.raw?.resumeProjectReview) ? state.raw.resumeProjectReview : [];
+      const unassigned = Array.isArray(state.raw?.resumeUnassigned) ? state.raw.resumeUnassigned : [];
+      const coverage = state.raw?.resumeCoverage || null;
+      const coverageHtml = coverage ? `
+        <section class="v2-resume-review v2-resume-coverage" aria-label="简历识别检查">
+          <div class="v2-section-head">
+            <h2>简历识别检查</h2>
+            <span class="v2-coverage-tag" data-kind="${(unassigned.length || coverage.unassignedLines) ? 'warn' : 'ok'}">${(unassigned.length || coverage.unassignedLines) ? `未归类 ${unassigned.length || coverage.unassignedLines} 行` : '原文全部已归类'}</span>
+          </div>
+          <p class="v2-coverage-line">原文 ${coverage.linesTotal} 行 · 已归入经历/基本信息 ${coverage.linesMapped} 行${coverage.ignoredLines ? ` · 招聘信息等已忽略 ${coverage.ignoredLines} 行` : ''}${(unassigned.length || coverage.unassignedLines) ? ` · 未归类 ${unassigned.length || coverage.unassignedLines} 行` : ''}</p>
+          ${unassigned.length ? `<p class="v2-note" style="margin:6px 0 8px">以下原文没有归入任何经历，请选择新建为独立经历或忽略。</p>
+            ${unassigned.map((item, index) => `
+              <div class="v2-review-item" data-unassigned-index="${index}">
+                <div class="v2-review-main">
+                  <strong>${esc(item.section || '未归类')}</strong>
+                  <p>${esc(item.text)}</p>
+                </div>
+                <div class="v2-review-actions">
+                  <button class="v2-btn v2-btn--moss v2-btn--sm" type="button" data-unassigned-decision="create">新建为经历</button>
+                  <button class="v2-btn v2-btn--quiet v2-btn--sm" type="button" data-unassigned-decision="ignore">忽略</button>
+                </div>
+              </div>`).join('')}` : ''}
+        </section>` : '';
+      if (!pending.length) return coverageHtml;
+      return `${coverageHtml}
+        <section class="v2-resume-review" aria-label="简历同步待复核">
+          <div class="v2-section-head"><h2>简历同步待复核 <small>${pending.length} 条</small></h2></div>
+          <p class="v2-note" style="margin:0 0 10px">以下条目来自你上传的简历，系统发现它可能与已有经历相似。请选择新建为独立经历、合并到已有经历或忽略。</p>
+          ${pending.map(item => `
+            <div class="v2-review-item" data-resume-project="${esc(item.key)}">
+              <div class="v2-review-main">
+                <strong>${esc(item.title)}</strong>
+                <span class="v2-review-meta">${esc(item.period || '未填写时间')} · ${item.type === 'organization' ? '校园活动' : item.type === 'competition' ? '比赛经历' : item.type === 'internship' ? '实习经历' : '项目经历'}</span>
+                <p>${esc(String(item.notes || '').split(/\r?\n/)[0] || '')}</p>
+                ${(item.matches && item.matches.length) ? `<label class="v2-review-target">合并到 <select data-review-target>${item.matches.map(match => `<option value="${esc(match.id)}">${esc(match.title)}</option>`).join('')}</select></label>` : ''}
+              </div>
+              <div class="v2-review-actions">
+                <button class="v2-btn v2-btn--moss v2-btn--sm" type="button" data-review-decision="create">新建为独立经历</button>
+                ${(item.matches && item.matches.length) ? `<button class="v2-btn v2-btn--sm" type="button" data-review-decision="link">合并到所选经历</button>` : ''}
+                <button class="v2-btn v2-btn--quiet v2-btn--sm" type="button" data-review-decision="ignore">忽略</button>
+              </div>
+            </div>`).join('')}
+        </section>`;
+    }
+
     function renderDetail() {
       if (state.mode === 'new') {
         detailEl.innerHTML = `<div class="v2-detail v2-detail-edit">${renderForm(null, true)}</div>`;
@@ -612,7 +684,7 @@
         detailEl.innerHTML = `<div class="v2-detail v2-detail-edit">${renderForm(record, false)}</div>`;
         return;
       }
-      detailEl.innerHTML = `<div class="v2-detail">${renderView(record)}</div>`;
+      detailEl.innerHTML = `<div class="v2-detail">${renderResumeReview()}${renderView(record)}</div>`;
       if (record.isProject) loadProjectSourcesFor(record.id);
     }
 
@@ -660,7 +732,7 @@
 
     function selectRecord(id, openDetail = true) {
       if (state.mode !== 'view') state.mode = 'view';
-      if (state.selected !== id) state.previewMaterial = null;
+      if (state.selected !== id) { state.previewMaterial = null; state.editingFact = null; }
       state.selected = id;
       updateRowSelection();
       renderDetail();
@@ -902,9 +974,31 @@
         renderList();
         renderDetail();
         const count = Array.isArray(snapshot.projects) ? snapshot.projects.length : 0;
+        const pendingCount = Array.isArray(data.resumeProjectReview) ? data.resumeProjectReview.length : 0;
+        // ⑤ DOCX 简历自动识别为原生 Word 模板（保留原排版、字体、序号），作为主模板
+        let templateNote = '';
+        if (/\.docx$/i.test(file.name || '')) {
+          try {
+            const base = String(file.name).replace(/\.docx$/i, '').trim().slice(0, 30);
+            const tplName = '简历原版 · ' + (base || '我的简历');
+            const builder = await api.getBuilder();
+            const exists = (builder?.templates || []).some(t => !t.builtin && t.name === tplName);
+            if (!exists) {
+              await api.uploadWordTemplate(file, tplName + '.docx');
+              templateNote = `；已识别为 Word 主模板「${tplName}」`;
+            }
+          } catch (tplErr) {
+            console.warn('自动识别 Word 模板失败', tplErr);
+          }
+        }
+        const cov = data.resumeCoverage || null;
+        const unassignedCount = Array.isArray(data.resumeUnassigned) ? data.resumeUnassigned.length : (cov?.unassignedLines || 0);
+        const covNote = cov ? `（识别检查：原文 ${cov.linesTotal} 行，已归类 ${cov.linesMapped} 行${cov.ignoredLines ? `，忽略招聘信息 ${cov.ignoredLines} 行` : ''}${unassignedCount ? `，未归类 ${unassignedCount} 行` : ''}）${templateNote}` : templateNote;
         showToast(count
-          ? `已从简历导入 ${count} 段经历，事实以「待确认」入库，请在左侧核对后点「本人确认」。`
-          : '简历已上传并同步基础资料；未在简历中识别到经历条目，可点击「新建经历」补充。');
+          ? (pendingCount
+            ? `已从简历导入 ${Math.max(0, count - pendingCount)} 段经历，另有 ${pendingCount} 条疑似重复待复核${covNote}`
+            : `已从简历导入 ${count} 段经历，事实以「待确认」入库${covNote}`)
+          : `简历已上传并同步基础资料；未识别到经历条目${covNote}`);
       } catch (err) {
         showToast(err.message || '简历导入失败，请重试。');
       } finally {
@@ -929,6 +1023,117 @@
         showToast(nextStatus === 'user_confirmed' ? '已标记为「本人确认」，可用于 AI 简历。' : '已设为「待确认」。');
       } catch (err) {
         showToast(err.message || '更新核验状态失败。');
+      } finally {
+        state.busy = false;
+      }
+    }
+
+    async function handleConfirmAllFacts() {
+      if (state.busy || !state.selected) return;
+      state.busy = true;
+      try {
+        const updated = await api.postCareerProfile('/review-all', {
+          revision: state.revision,
+          experience: state.selected,
+        });
+        state.editingFact = null;
+        syncFromProfile(updated);
+        renderToolbar();
+        renderList();
+        renderDetail();
+        showToast('已将该经历的全部待确认事实设为「本人确认」。');
+      } catch (err) {
+        showToast(err.message || '一键确认失败，请重试。');
+      } finally {
+        state.busy = false;
+      }
+    }
+
+    async function handleSaveFactEdit() {
+      if (state.busy || !state.selected) return;
+      const input = $('[data-fact-edit-input]');
+      if (!input) return;
+      const factId = input.dataset.factEditInput;
+      const nextText = input.value.trim();
+      if (!nextText) { showToast('事实内容不能为空。'); return; }
+      if (nextText.length > 1000) { showToast('事实内容请控制在 1000 字以内。'); return; }
+      const rawExp = (state.raw?.profile?.experiences || []).find(item => item.id === state.selected);
+      const fact = rawExp?.facts?.find(item => item.id === factId);
+      if (!rawExp || !fact) { showToast('找不到该事实，请刷新后重试。'); return; }
+      if (fact.text === nextText) { state.editingFact = null; renderDetail(); return; }
+      state.busy = true;
+      try {
+        const experience = JSON.parse(JSON.stringify(rawExp));
+        experience.facts.find(item => item.id === factId).text = nextText;
+        const updated = await api.postCareerProfile('/edit', {
+          revision: state.revision,
+          experience,
+          evidence: [],
+        });
+        state.editingFact = null;
+        syncFromProfile(updated);
+        renderToolbar();
+        renderList();
+        renderDetail();
+        showToast('事实已更正，状态重置为「待确认」，请核对后再确认。');
+      } catch (err) {
+        showToast(err.message || '保存失败，请重试。');
+      } finally {
+        state.busy = false;
+      }
+    }
+
+    async function handleResolveResumeProject(button) {
+      if (state.busy) return;
+      const row = button.closest('[data-resume-project]');
+      if (!row) return;
+      const decision = button.dataset.reviewDecision;
+      const target = row.querySelector('[data-review-target]')?.value || '';
+      state.busy = true;
+      try {
+        const resume = await api.getResume();
+        const form = new FormData();
+        form.set('action', 'resolve-resume-project');
+        form.set('revision', resume.revision);
+        form.set('projectKey', row.dataset.resumeProject);
+        form.set('decision', decision);
+        form.set('target', target);
+        await api.putResumeForm(form);
+        const updated = await api.getCareerProfile();
+        syncFromProfile(updated);
+        renderToolbar();
+        renderList();
+        renderDetail();
+        showToast(decision === 'create' ? '已新建为独立经历。' : decision === 'link' ? '已合并到所选经历。' : '已忽略这条复核记录。');
+      } catch (err) {
+        showToast(err.message || '保存项目复核失败，请重试。');
+      } finally {
+        state.busy = false;
+      }
+    }
+
+    async function handleResolveUnassigned(button) {
+      if (state.busy) return;
+      const row = button.closest('[data-unassigned-index]');
+      if (!row) return;
+      const decision = button.dataset.unassignedDecision;
+      state.busy = true;
+      try {
+        const resume = await api.getResume();
+        const form = new FormData();
+        form.set('action', 'resolve-resume-unassigned');
+        form.set('revision', resume.revision);
+        form.set('index', row.dataset.unassignedIndex);
+        form.set('decision', decision);
+        await api.putResumeForm(form);
+        const updated = await api.getCareerProfile();
+        syncFromProfile(updated);
+        renderToolbar();
+        renderList();
+        renderDetail();
+        showToast(decision === 'create' ? '已把这条原文新建为独立经历。' : '已忽略这条未归类原文。');
+      } catch (err) {
+        showToast(err.message || '保存失败，请重试。');
       } finally {
         state.busy = false;
       }
@@ -1137,6 +1342,40 @@
       const reviewBtn = event.target.closest('[data-review-fact]');
       if (reviewBtn) {
         handleReviewFact(reviewBtn.dataset.reviewFact, reviewBtn.dataset.nextStatus);
+        return;
+      }
+      if (event.target.closest('[data-confirm-all-facts]')) {
+        handleConfirmAllFacts();
+        return;
+      }
+      const editFactBtn = event.target.closest('[data-edit-fact]');
+      if (editFactBtn) {
+        state.editingFact = editFactBtn.dataset.editFact;
+        renderDetail();
+        const editInput = $('[data-fact-edit-input]');
+        if (editInput) {
+          editInput.focus();
+          editInput.setSelectionRange(editInput.value.length, editInput.value.length);
+        }
+        return;
+      }
+      if (event.target.closest('[data-cancel-fact-edit]')) {
+        state.editingFact = null;
+        renderDetail();
+        return;
+      }
+      if (event.target.closest('[data-save-fact-edit]')) {
+        handleSaveFactEdit();
+        return;
+      }
+      const reviewDecisionBtn = event.target.closest('[data-review-decision]');
+      if (reviewDecisionBtn) {
+        handleResolveResumeProject(reviewDecisionBtn);
+        return;
+      }
+      const unassignedDecisionBtn = event.target.closest('[data-unassigned-decision]');
+      if (unassignedDecisionBtn) {
+        handleResolveUnassigned(unassignedDecisionBtn);
         return;
       }
       const row = event.target.closest('[data-select]');

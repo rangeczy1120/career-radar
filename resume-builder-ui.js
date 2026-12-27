@@ -178,7 +178,7 @@
       $('builder-contact').value = record.basics?.contact || '';
       const basics = record.basics || {};
       const defaults = [[basics.name, '姓名'], [basics.contact, '联系方式'], [basics.education?.length, '教育背景'],
-        [basics.campus?.length, '学工／校园活动'], [basics.skills?.length, '技能与证书']];
+        [basics.campus?.length, '校园经历'], [basics.skills?.length, '技能与证书']];
       const labels = defaults.filter(([value]) => value).map(([, label]) => label);
       $('builder-basics-note').textContent = labels.length ? '自动带入：' + labels.join('、') : '';
       $('builder-basics-note').hidden = !labels.length;

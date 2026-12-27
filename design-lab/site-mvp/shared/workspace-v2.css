@@ -209,7 +209,9 @@
 .v2-facts .fact-id{display:inline-block;padding:1px 6px;border-radius:4px;background:rgb(80 107 66 / 10%);font-family:var(--mono);font-size:11.5px;font-weight:600;color:var(--v2-deep);white-space:nowrap;margin-right:6px}
 .v2-facts .fact-source{width:82px;font-size:13px;font-weight:500;color:var(--v2-muted);white-space:nowrap}
 .v2-facts .fact-status{width:110px;white-space:nowrap}
-.v2-facts .fact-action{width:108px;white-space:nowrap}
+.v2-facts .fact-action{width:232px;white-space:nowrap}
+.v2-facts .fact-actions{display:inline-flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:8px}
+.v2-facts .fact-actions .v2-textbtn{white-space:nowrap}
 .v2-facts .v2-status{min-width:90px;justify-content:center;font-size:12px}
 /* 「本人确认」主动作按钮 & 「设为待核」次动作按钮（固定最小宽度，点击切换时整表零抖动） */
 .v2-facts button[data-review-fact]{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-width:86px;min-height:32px;padding:0 13px;border-radius:7px;font-family:var(--body);font-size:13px;font-weight:600;text-decoration:none;cursor:pointer;transition:background-color .22s var(--v2-spring),border-color .22s var(--v2-spring),transform .16s var(--v2-spring),box-shadow .22s var(--v2-spring)}
@@ -220,6 +222,41 @@
 .v2-facts button[data-review-fact]:active{transform:scale(.97)}
 .v2-facts button[data-material]{display:inline-flex;align-items:center;min-height:30px;padding:0 10px;border:1px solid var(--v2-line-strong);border-radius:6px;background:#fff;font-size:12.5px;font-weight:600;color:var(--v2-ink);text-decoration:none;margin-left:4px}
 .v2-facts button[data-material]:hover{border-color:var(--moss);color:var(--v2-deep)}
+/* 「事实有误」次动作 & 在线更正 */
+.v2-facts button[data-edit-fact]{display:inline-flex;align-items:center;justify-content:center;min-width:76px;min-height:32px;padding:0 11px;border:1px solid var(--v2-line-strong);border-radius:7px;background:#fff;font-family:var(--body);font-size:13px;font-weight:600;color:var(--v2-muted);cursor:pointer;transition:background-color .22s var(--v2-spring),border-color .22s var(--v2-spring),color .22s var(--v2-spring),transform .16s var(--v2-spring)}
+.v2-facts button[data-edit-fact]:hover{border-color:#B25B4B;background:#FDF4F1;color:#8A3A2E;transform:translateY(-1px)}
+.v2-facts button[data-edit-fact]:active{transform:scale(.97)}
+.v2-facts button[data-save-fact-edit]{display:inline-flex;align-items:center;justify-content:center;min-width:86px;min-height:32px;padding:0 13px;border:1px solid var(--v2-deep);border-radius:7px;background:var(--v2-deep);font-family:var(--body);font-size:13px;font-weight:600;color:#F7F5EE;cursor:pointer;box-shadow:0 2px 8px rgb(20 53 42 / 18%);transition:background-color .22s var(--v2-spring),border-color .22s var(--v2-spring),transform .16s var(--v2-spring)}
+.v2-facts button[data-save-fact-edit]:hover{background:#0E261E;border-color:#0E261E;color:#fff;transform:translateY(-1px)}
+.v2-facts button[data-save-fact-edit]:active{transform:scale(.97)}
+.v2-facts tr.is-editing td{background:#FBF8F1;vertical-align:top}
+.v2-facts .fact-edit-label{font-size:12.5px;font-weight:600;color:var(--v2-muted)}
+.v2-fact-edit{display:block;width:100%;min-height:88px;margin:8px 0 0;padding:10px 12px;border:1px solid var(--v2-line-strong);border-radius:8px;background:#fff;font-family:var(--body);font-size:14.5px;line-height:1.7;color:var(--ink);resize:vertical}
+.v2-fact-edit:focus{outline:none;border-color:var(--moss);box-shadow:0 0 0 3px rgb(80 107 66 / 14%)}
+.v2-fact-edit-hint{margin:6px 0 0;font-size:12px;line-height:1.5;color:var(--v2-muted)}
+.v2-confirm-all{white-space:nowrap}
+/* 简历同步待复核 */
+.v2-resume-review{margin:0 0 22px;padding:18px 20px 16px;border:1px solid rgb(200 132 46 / 38%);border-radius:12px;background:#FFFBF4}
+.v2-resume-review .v2-section-head{margin-bottom:8px}
+.v2-resume-review h2{color:#7A4510}
+.v2-resume-review h2 small{background:rgb(200 132 46 / 16%);color:#8C5214}
+.v2-review-item{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:12px 0;border-top:1px solid rgb(200 132 46 / 22%)}
+.v2-review-item:first-of-type{border-top:0}
+.v2-review-main{min-width:0;display:grid;gap:4px}
+.v2-review-main strong{font-size:15px;font-weight:700;color:var(--v2-deep);line-height:1.5}
+.v2-review-main p{margin:0;font-size:13px;color:var(--v2-muted);line-height:1.65}
+.v2-review-meta{font-size:12px;color:var(--v2-muted)}
+.v2-review-target{display:inline-flex;align-items:center;gap:6px;margin-top:4px;font-size:12.5px;color:var(--v2-muted)}
+.v2-review-target select{min-height:28px;padding:2px 8px;border:1px solid var(--v2-line-strong);border-radius:6px;background:#fff;font-size:12.5px;color:var(--v2-ink)}
+.v2-review-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;flex-shrink:0}
+.v2-review-actions .v2-btn{white-space:nowrap}
+/* 简历识别检查（覆盖率） */
+.v2-resume-coverage{border-color:rgb(80 107 66 / 28%);background:#F9FBF6}
+.v2-resume-coverage h2{color:var(--v2-deep)}
+.v2-coverage-tag{display:inline-flex;align-items:center;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
+.v2-coverage-tag[data-kind="ok"]{background:rgb(183 201 156 / 28%);color:#2E4A24;border:1px solid rgb(80 107 66 / 26%)}
+.v2-coverage-tag[data-kind="warn"]{background:#FDF3E3;color:#8C5214;border:1px solid rgb(200 132 46 / 36%)}
+.v2-coverage-line{margin:0;font-size:13px;line-height:1.6;color:var(--v2-muted)}
 
 /* materials — 放宽字号，操作改为清晰小按钮 */
 .v2-materials{display:grid;border-top:1px solid var(--v2-line)}
@@ -663,7 +700,7 @@
 /* ---------- 03 · AI 简历 studio · 文稿工作台 ---------- */
 /* 三栏工作台向两侧展开，把最大画布空间留给中间 A4 Word 实景预览 */
 .v2-resume .shell{width:min(1560px,calc(100% - 32px))}
-.v2-resume .studio-workbench{margin-top:16px;gap:14px}
+.v2-resume .studio-workbench{position:relative;margin-top:16px;gap:14px;--studio-assist-w:332px}
 /* 左右两侧圆润高质感面板，带轻柔纸面投影 */
 .v2-resume .studio-source,.v2-resume .studio-assist{display:grid;grid-template-columns:minmax(0,1fr);gap:0;align-content:start;border:1px solid var(--v2-line);border-radius:12px;background:rgb(251 248 241 / 92%);box-shadow:0 8px 24px rgb(20 53 42 / 5%);overflow:hidden}
 .v2-resume .studio-source .rail-card,.v2-resume .studio-assist .rail-card{min-width:0;border:0;border-radius:0;background:transparent;overflow:visible}
@@ -917,6 +954,7 @@
 .chat-patch-warn{margin:0;padding:5px 9px;border:1px solid rgb(200 132 46 / 35%);border-radius:6px;background:#FDF5EA;font-size:11.5px;line-height:1.5;color:#8C5A21}
 .chat-diff-box{display:grid;gap:5px;padding:8px 10px;border:1px solid rgb(80 107 66 / 22%);border-radius:7px;background:#F7FAF4;font-size:12px;line-height:1.62;color:#1D2E25}
 .chat-diff-meta{font-family:var(--body);font-size:11px;font-weight:600;color:var(--moss-deep)}
+.chat-diff-move{margin:0;padding:5px 9px;border-radius:6px;background:rgb(80 107 66 / 10%);font-size:12px;font-weight:600;line-height:1.5;color:var(--moss-deep)}
 .chat-diff-add{margin:0;padding-left:14px;position:relative}
 .chat-diff-add::before{content:"+";position:absolute;left:0;top:0;font-weight:700;color:var(--moss)}
 .chat-diff-old{font-size:11.5px;color:var(--v2-muted)}
@@ -934,19 +972,29 @@
 .chat-key-hint{margin-left:auto;font-family:var(--body);font-size:11px;color:var(--v2-faint)}
 .chat-send-btn{border-radius:7px!important;padding:0 13px!important;min-height:30px!important}
 
-/* 三栏宽度与折叠（≥1081px 时生效；收紧左右边栏，让中央 Word 实景预览接近 1:1 甚至微放大展示） */
+/* 三栏宽度与折叠（≥1081px 时生效；右侧 AI 助手栏可拖动自由缩放，宽度保存在本机） */
 @media (min-width:1360px){
-  .v2-resume .studio-workbench{grid-template-columns:230px minmax(0,1fr) 332px}
-  .v2-resume .studio-workbench.hide-left{grid-template-columns:minmax(0,1fr) 332px}
+  .v2-resume .studio-workbench{grid-template-columns:230px minmax(0,1fr) var(--studio-assist-w)}
+  .v2-resume .studio-workbench.hide-left{grid-template-columns:minmax(0,1fr) var(--studio-assist-w)}
   .v2-resume .studio-workbench.hide-right{grid-template-columns:230px minmax(0,1fr)}
   .v2-resume .studio-workbench.hide-left.hide-right{grid-template-columns:minmax(0,1fr)}
 }
 @media (min-width:1081px) and (max-width:1359px){
-  .v2-resume .studio-workbench{grid-template-columns:216px minmax(0,1fr) 304px}
-  .v2-resume .studio-workbench.hide-left{grid-template-columns:minmax(0,1fr) 304px}
+  .v2-resume .studio-workbench{grid-template-columns:216px minmax(0,1fr) var(--studio-assist-w);--studio-assist-w:304px}
+  .v2-resume .studio-workbench.hide-left{grid-template-columns:minmax(0,1fr) var(--studio-assist-w)}
   .v2-resume .studio-workbench.hide-right{grid-template-columns:216px minmax(0,1fr)}
   .v2-resume .studio-workbench.hide-left.hide-right{grid-template-columns:minmax(0,1fr)}
 }
+.v2-resume .studio-resizer{display:none}
+@media (min-width:1081px){
+  .v2-resume .studio-resizer{display:block;position:absolute;top:8px;bottom:8px;left:calc(100% - var(--studio-assist-w) - 14px);width:26px;margin-left:-5px;z-index:6;cursor:col-resize;border-radius:8px;touch-action:none;transition:background-color .18s ease}
+  .v2-resume .studio-resizer::before{content:"";position:absolute;left:50%;top:10px;bottom:10px;width:3px;margin-left:-1.5px;border-radius:2px;background:repeating-linear-gradient(180deg,rgb(80 107 66 / 55%) 0 4px,transparent 4px 8px);opacity:.85;transition:background-color .18s ease,opacity .18s ease}
+  .v2-resume .studio-resizer::after{content:"⇔";position:absolute;left:50%;top:50%;width:24px;height:24px;margin:-12px 0 0 -12px;display:grid;place-items:center;border-radius:50%;background:var(--v2-deep);color:#F7F5EE;font-family:var(--body);font-size:12px;line-height:1;box-shadow:0 2px 8px rgb(20 53 42 / 35%),0 0 0 2px rgb(251 248 241 / 85%);transition:transform .18s ease,background-color .18s ease}
+  .v2-resume .studio-resizer:hover,.v2-resume .studio-resizer.is-dragging{background:rgb(80 107 66 / 12%)}
+  .v2-resume .studio-resizer:hover::after,.v2-resume .studio-resizer.is-dragging::after{background:var(--moss);transform:scale(1.15)}
+  .v2-resume .studio-workbench.hide-right .studio-resizer{display:none}
+}
+body.is-resizing-assist{cursor:col-resize;user-select:none}
 @media (max-width:1080px){
   .v2-resume .studio-assist{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)}
   .v2-resume .studio-assist .rail-card + .rail-card{border-top:0;border-left:1px solid var(--v2-line)}
@@ -1333,3 +1381,26 @@
   .guide-fab{right:14px;bottom:14px;height:38px;padding:0 13px;font-size:12.5px}
   .guide-nudge{right:14px;bottom:62px}
 }
+
+/* 岗位重点归纳（生成草稿后的 AI 参考，不计入建议条数） */
+.suggest-focus-group .suggest-group-title{display:flex;align-items:center;gap:6px}
+.suggest-focus-group .suggest-group-title span{padding:1px 6px;border-radius:999px;background:rgb(80 107 66 / 10%);font-family:var(--body);font-size:10px;font-weight:500;letter-spacing:0;color:var(--v2-muted)}
+
+/* 对话改简历 · 逐条采纳勾选 */
+.chat-pick-hint{margin:0 0 2px;font-size:11.5px;color:var(--v2-muted)}
+.chat-diff-row{display:flex;align-items:flex-start;gap:6px;cursor:pointer}
+.chat-diff-row input[type="checkbox"]{flex:none;margin:3px 0 0;width:13px;height:13px;accent-color:var(--moss);cursor:pointer}
+.chat-diff-row input[type="checkbox"]:disabled{cursor:default;opacity:.55}
+.chat-diff-row .chat-diff-add{flex:1;min-width:0}
+
+/* 对话改简历 · 前后对比与批量应用 */
+.chat-bulk-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 10px;padding:8px 10px;border:1px dashed rgb(80 107 66 / 36%);border-radius:8px;background:rgb(183 201 156 / 18%);font-family:var(--body);font-size:12.5px;font-weight:600;color:var(--v2-deep)}
+.chat-bulk-bar .mini-btn{min-height:30px;padding:0 11px;font-size:12.5px}
+.chat-diff-change{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px;margin:0;padding:4px 0;font-size:12.5px;line-height:1.55}
+.chat-diff-key{flex:none;padding:1px 6px;border-radius:4px;background:rgb(80 107 66 / 12%);font-family:var(--body);font-size:11px;font-weight:600;color:var(--v2-deep)}
+.chat-diff-change del{color:var(--v2-muted);text-decoration:line-through;text-decoration-color:rgb(178 91 75 / 55%)}
+.chat-diff-arrow{color:var(--v2-faint)}
+.chat-diff-change ins{text-decoration:none;font-weight:600;color:var(--v2-deep)}
+.chat-diff-old-inline{display:grid;gap:4px;padding-bottom:4px;border-bottom:1px dashed rgb(80 107 66 / 18%)}
+.chat-diff-del{margin:0;padding-left:14px;position:relative;font-size:12px;line-height:1.62;color:var(--v2-muted);text-decoration:line-through;text-decoration-color:rgb(178 91 75 / 50%)}
+.chat-diff-del::before{content:"−";position:absolute;left:0;top:0;font-weight:700;color:#B25B4B;text-decoration:none}

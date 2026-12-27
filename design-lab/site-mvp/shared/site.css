@@ -12,7 +12,7 @@
   --wash:rgb(183 201 156 / 18%);
   --radius:8px; --radius-lg:12px; --shadow:0 10px 28px rgb(31 48 41 / 7%);
   --ease:cubic-bezier(.22,1,.36,1);
-  --display:"Bricolage Grotesque","Manrope","HarmonyOS Sans SC","MiSans","PingFang SC","Microsoft YaHei UI","Microsoft YaHei",sans-serif;
+  --display:"Bricolage Grotesque",system-ui,"Manrope","HarmonyOS Sans SC","MiSans","PingFang SC","Microsoft YaHei UI","Microsoft YaHei",sans-serif;
   --body:"Manrope","HarmonyOS Sans SC","MiSans","PingFang SC","Hiragino Sans GB","Microsoft YaHei UI","Microsoft YaHei","Noto Sans SC",sans-serif;
   --mono:"JetBrains Mono","IBM Plex Mono","Cascadia Mono","Consolas","PingFang SC","Microsoft YaHei UI","Microsoft YaHei",monospace;
   --touch:44px;

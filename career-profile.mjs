@@ -1,6 +1,6 @@
 import {
   CareerProfileError, archiveExperience, auditProfile, editExperience, emptyProfile, isProjectExperience, migrateProfile, migrationPreview,
-  planImport, portableProfile, profileForRecord, readPortable, replaceProfile, reviewFact, typeLabels,
+  planImport, portableProfile, profileForRecord, readPortable, replaceProfile, reviewAllFacts, reviewFact, typeLabels,
 } from './career-profile-core.mjs';
 import { legacyMaterialDisplay, readResume, resumeHeaders, resumeKey, writeResume } from './resume.mjs';
 import { callDeepSeek, deepSeekKeyFor, DeepSeekFormatError, scrubContacts } from './resume-builder.mjs';
@@ -50,6 +50,8 @@ function view(record, revision) {
   return {
     active: Boolean(record.careerProfile), revision: revision ?? 'new', profileRevision: record.profileRevision ?? 0,
     resumeProjectReview: record.resumeSync?.pending || [],
+    resumeUnassigned: record.resumeSync?.unassigned || [],
+    resumeCoverage: record.resumeSync?.coverage || null,
     hasLegacyRecord: Boolean(revision),
     profile: portableProfile(profile, true), issues: auditProfile(profile), backups: record.profileBackups || [],
   };
@@ -273,6 +275,7 @@ export async function careerProfileEndpoint(env, request, url) {
       }
       else if (action === '/archive') archiveExperience(record, data.id);
       else if (action === '/review') reviewFact(record, data);
+      else if (action === '/review-all') reviewAllFacts(record, data);
       else if (action === '/import/preview' || action === '/import/commit') {
         const incoming = readPortable(data.text, data.format);
         const { combined, ...preview } = planImport(profileForRecord(record), incoming);
