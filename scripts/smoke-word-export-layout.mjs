@@ -61,8 +61,8 @@ for (const template of f05Templates) {
   assert(!filled.includes('一、教育背景') && !filled.includes('二、实习经历') && !filled.includes('三、项目经历'), '编号前缀应被清除');
   const educationBullet = paragraphs(filled).find(p => pText(p).startsWith('学习成绩：'));
   assert(educationBullet && !hasNumPr(educationBullet) && !pText(educationBullet).startsWith('• '), '教育背景不得变成项目符号');
-  const projectBullet = paragraphs(filled).find(p => pText(p).startsWith('• 工程实现'));
-  assert(projectBullet, '项目要点保留模板项目符号样式');
+  const projectBullet = paragraphs(filled).find(p => pText(p).startsWith('•') && pText(p).includes('工程实现'));
+  assert(projectBullet && /<w:tab\/>/.test(projectBullet), '项目要点保留项目符号并用制表符对齐折行');
   const heading = paragraphs(filled).find(p => pText(p) === '教育背景');
   assert(/w:sz w:val="24"/.test(heading), '章节标题保留模板字号');
   const eduTitle = paragraphs(filled).find(p => pText(p).startsWith('xx大学'));

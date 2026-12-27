@@ -377,11 +377,21 @@ function setBold(run, enabled) {
   bold.setAttributeNS(ns, 'w:val', enabled ? '1' : '0');
 }
 
+function paragraphHanging(p) {
+  const properties = list(p, 'pPr').find(node => node.parentNode === p);
+  if (!properties) return 0;
+  const ind = list(properties, 'ind').find(node => node.parentNode === properties);
+  const hanging = Number(ind?.getAttributeNS(ns, 'hanging') || 0);
+  return hanging > 0 ? hanging : 0;
+}
+
 function fillPoint(row, point) {
   const cleaned = checkedContent(point).replace(/^[•●▪▸◆·]\s*/, '').trim();
   const hasBulletPrefix = /^[•●▪▸◆]\s/.test(row.text);
+  const hanging = paragraphHanging(row.p);
+  const bulletLead = hanging ? '•\t' : '• ';
   const { keyword, text } = splitResumePoint(cleaned);
-  replaceSpans(row, [hasBulletPrefix && !keyword ? '• ' + text : text]);
+  replaceSpans(row, [hasBulletPrefix && !keyword ? bulletLead + text : text]);
   // 统一剥离该段落中残留的空 run，确保整行严格沿用模板规范字体与字号
   for (const r of list(row.p, 'r')) {
     if (!owned(r, row.p)) continue;
@@ -400,8 +410,15 @@ function fillPoint(row, point) {
   if (properties) prefix.appendChild(properties.cloneNode(true));
   // 仅把能力标签前缀加粗；正文 run 的原有格式（如模板自带的加粗）保持不变，避免把上传模板的加粗样式抹掉
   setBold(prefix, true);
+  if (hasBulletPrefix) {
+    const bullet = doc.createElementNS(ns, 'w:t');
+    bullet.setAttributeNS(xmlNs, 'xml:space', 'preserve');
+    bullet.textContent = hanging ? '•' : '• ';
+    prefix.appendChild(bullet);
+    if (hanging) prefix.appendChild(doc.createElementNS(ns, 'w:tab'));
+  }
   const lead = doc.createElementNS(ns, 'w:t');
-  lead.textContent = (hasBulletPrefix ? '• ' : '') + keyword + '：';
+  lead.textContent = keyword + '：';
   prefix.appendChild(lead);
   original.parentNode.insertBefore(prefix, original);
 }

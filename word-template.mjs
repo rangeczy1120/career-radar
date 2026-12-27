@@ -216,7 +216,8 @@ export function classicFinanceWord() {
     run(right, { size: 20, bold: true }) + '</w:p>';
   const bulletLine = text =>
     '<w:p><w:pPr><w:ind w:left="240" w:hanging="180"/><w:spacing w:after="35" w:line="255" w:lineRule="auto"/></w:pPr>' +
-    run('• ' + text, { size: 19, color: '1F2937' }) + '</w:p>';
+    run('•', { size: 19, color: '1F2937' }) + '<w:r>' + rPr({ size: 19, color: '1F2937' }) + '<w:tab/></w:r>' +
+    run(text, { size: 19, color: '1F2937' }) + '</w:p>';
   const plainLine = text =>
     '<w:p><w:pPr><w:spacing w:after="35" w:line="255" w:lineRule="auto"/></w:pPr>' +
     run(text, { size: 19, color: '1F2937' }) + '</w:p>';
@@ -378,7 +379,8 @@ function themedResumeWord(theme) {
       } else if (kind === 'bullet') {
         paragraphs.push(
           '<w:p><w:pPr><w:ind w:left="240" w:hanging="180"/><w:spacing w:after="35" w:line="' + theme.line + '" w:lineRule="auto"/></w:pPr>' +
-          run('• ' + value[0], { size: theme.size, color: theme.bulletColor }) + '</w:p>'
+          run('•', { size: theme.size, color: theme.bulletColor }) + '<w:r>' + rPr({ size: theme.size, color: theme.bulletColor }) + '<w:tab/></w:r>' +
+          run(value[0], { size: theme.size, color: theme.bulletColor }) + '</w:p>'
         );
       } else {
         paragraphs.push(
