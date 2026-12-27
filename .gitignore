@@ -11,6 +11,7 @@
 .env.*
 !.env.example
 /.preview-data/
+/.local-data/
 /.local-archive/
 /.audit/
 /scratch/
