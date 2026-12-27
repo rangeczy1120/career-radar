@@ -157,6 +157,7 @@
       mobileDetail: false,
       busy: false,
       formBaseline: null, // 编辑表单初始展示的文本行（保存时用于区分「用户删除」与「表单未展示」）
+      personaTargetId: '', // 正在编辑的个人形象经历 id（空=新建）
     };
 
     const typeButtons = $$('[data-type-filter]');
@@ -585,6 +586,116 @@
       `;
     }
 
+    // 个人形象专用表单：按内容小标题分层（荣誉 / 技能 / 语言 / 特质 / 兴趣 / 其他补充）
+    function renderPersonaForm(record) {
+      const lines = (record?.rawExp?.facts || [])
+        .filter(f => f.verification?.status !== 'rejected')
+        .map(f => String(f.text || '').trim()).filter(Boolean);
+      const groups = { honors: [], skills: [], langs: [], traits: [], interests: [], others: [] };
+      for (const line of lines) {
+        let m;
+        if ((m = line.match(/^(?:荣誉|所获荣誉|获奖|奖励)[：:]\s*(.*)$/))) groups.honors.push(m[1]);
+        else if ((m = line.match(/^(?:技能|专业技能)[：:]\s*(.*)$/))) groups.skills.push(m[1]);
+        else if ((m = line.match(/^(?:语言|语言能力)[：:]\s*(.*)$/))) groups.langs.push(m[1]);
+        else if ((m = line.match(/^(?:特质|个人特质)[：:]\s*(.*)$/))) groups.traits.push(m[1]);
+        else if ((m = line.match(/^(?:兴趣|爱好|兴趣特长)[：:]\s*(.*)$/))) groups.interests.push(m[1]);
+        else groups.others.push(line);
+      }
+      const val = arr => esc(arr.filter(Boolean).join('\n'));
+      return `
+        <button class="v2-detail-back" type="button" data-back>${icon('chevron-left')}返回列表</button>
+        <div class="v2-detail-head">
+          <div class="v2-detail-head-main">
+            <p class="v2-detail-kicker">${record ? '编辑个人形象' : '新建个人形象'}</p>
+            <h2 class="v2-detail-title">个人形象</h2>
+          </div>
+        </div>
+        <form class="v2-form" data-persona-form novalidate>
+          <p class="v2-note" style="margin:0 0 10px">按你希望 HR 了解的方式填写，没有的项可以留空；保存后会以分层概述展示在经历库中，并可用于 AI 简历的「其他信息」。</p>
+          <div class="v2-form-grid">
+            <label class="v2-field">荣誉 / 奖项<textarea name="honors" rows="3" placeholder="如：国家奖学金；广东省数学竞赛一等奖">${val(groups.honors)}</textarea></label>
+            <label class="v2-field">技能<textarea name="skills" rows="3" placeholder="如：熟悉 AIGC 创作工作流；熟练使用 Excel 做数据分析">${val(groups.skills)}</textarea></label>
+            <label class="v2-field">语言<textarea name="langs" rows="2" placeholder="如：英语 CET-6 537；普通话二级甲等">${val(groups.langs)}</textarea></label>
+            <label class="v2-field">特质<textarea name="traits" rows="2" placeholder="如：热爱游戏与 UGC 内容，数据驱动、逻辑清晰">${val(groups.traits)}</textarea></label>
+            <label class="v2-field">兴趣<textarea name="interests" rows="2" placeholder="如：游戏·恐怖解谜；内容创作与摄影">${val(groups.interests)}</textarea></label>
+            <label class="v2-field">其他补充（可选）<textarea name="others" rows="2" placeholder="其他想展示的内容">${val(groups.others)}</textarea></label>
+          </div>
+          <label style="display:flex;align-items:center;gap:8px;font-size:13px;margin:4px 0 8px">
+            <input type="checkbox" name="autoConfirm" checked>
+            保存后将以上内容标记为「本人确认」（可直接用于 AI 简历生成）
+          </label>
+          <div class="v2-form-actions">
+            <button class="v2-btn v2-btn--primary" type="button" data-save-persona>保存</button>
+            <button class="v2-btn" type="button" data-cancel>取消</button>
+          </div>
+        </form>`;
+    }
+
+    async function savePersonaForm() {
+      if (state.busy) return;
+      const form = $('[data-persona-form]', detailEl);
+      if (!form) return;
+      const readLines = name => String(form.elements[name]?.value || '')
+        .split(/\r?\n/).map(line => line.trim().replace(/^[-–—*•·▪▸◆]\s*/, '')).filter(Boolean);
+      const withPrefix = (prefix, lines) => lines.map(line => new RegExp('^(?:' + prefix + ')[：:]').test(line) ? line : `${prefix}：${line}`);
+      const texts = [
+        ...withPrefix('荣誉', readLines('honors')),
+        ...withPrefix('技能', readLines('skills')),
+        ...withPrefix('语言', readLines('langs')),
+        ...withPrefix('特质', readLines('traits')),
+        ...withPrefix('兴趣', readLines('interests')),
+        ...readLines('others'),
+      ];
+      if (!texts.length) {
+        showToast('请至少填写一项内容（如荣誉、技能、语言、特质或兴趣）。');
+        return;
+      }
+      const existing = state.personaTargetId ? state.records.find(r => r.id === state.personaTargetId)?.rawExp : null;
+      const id = existing?.id || crypto.randomUUID();
+      const oldFacts = existing?.facts || [];
+      const byText = new Map(oldFacts.map(f => [String(f.text || '').trim(), f]));
+      const facts = texts.map(text => byText.get(text) ? { ...byText.get(text) } : {
+        id: crypto.randomUUID(), revision: 1,
+        kind: /^荣誉[：:]/.test(text) ? 'outcome' : 'contribution',
+        text: text.slice(0, 2000), scope: 'unknown', provenance: 'manual', evidenceIds: [], verification: { status: 'pending' },
+      });
+      const honors = texts.filter(t => /^荣誉[：:]/.test(t)).join('\n');
+      const oldBrief = existing?.brief || {};
+      const experience = {
+        id, type: 'other', title: '个人形象', state: 'active',
+        period: { start: null, end: null, status: 'unknown' },
+        facts,
+        brief: {
+          overview: '', contribution: '', methods: '', outcomes: honors,
+          notes: texts.join('\n'), sourceIds: oldBrief.sourceIds || [], manualFields: [], updatedAt: new Date().toISOString(),
+        },
+      };
+      const autoConfirm = form.elements.autoConfirm?.checked;
+      state.busy = true;
+      showToast('保存中…');
+      try {
+        let updated = await api.postCareerProfile('/edit', { revision: state.revision, experience, evidence: [] });
+        if (autoConfirm) updated = await api.postCareerProfile('/review-all', { revision: updated.revision, experience: id });
+        syncFromProfile(updated);
+        state.selected = id;
+        state.mode = 'view';
+        state.personaTargetId = '';
+        state.previewMaterial = null;
+        state.view = 'list';
+        browserEl.hidden = false;
+        galleryEl.hidden = true;
+        viewButtons.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.view === 'list')));
+        renderToolbar();
+        renderList();
+        renderDetail();
+        showToast('个人形象已保存。');
+      } catch (err) {
+        showToast(err.message || '保存失败，请重试。');
+      } finally {
+        state.busy = false;
+      }
+    }
+
     function renderForm(record, isNew) {
       const raw = record?.rawExp;
       const brief = raw?.brief || {};
@@ -681,6 +792,11 @@
     }
 
     function renderDetail() {
+      if (state.mode === 'persona') {
+        const record = state.personaTargetId ? state.records.find(item => item.id === state.personaTargetId) : null;
+        detailEl.innerHTML = `<div class="v2-detail v2-detail-edit">${renderPersonaForm(record)}</div>`;
+        return;
+      }
       if (state.mode === 'new') {
         detailEl.innerHTML = `<div class="v2-detail v2-detail-edit">${renderForm(null, true)}</div>`;
         return;
@@ -766,7 +882,8 @@
       if (isMobile()) {
         window.scrollTo({ top: browserEl.getBoundingClientRect().top + window.scrollY - 78, behavior: reduceMotion.matches ? 'auto' : 'smooth' });
       }
-      $('[data-exp-form] [name="title"]', detailEl)?.focus();
+      const focusTarget = $('[data-persona-form] textarea', detailEl) || $('[data-exp-form] [name="title"]', detailEl);
+      focusTarget?.focus();
     }
 
     async function saveForm() {
@@ -1338,10 +1455,28 @@
         browserEl.hidden = false;
         galleryEl.hidden = true;
         viewButtons.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.view === 'list')));
+        state.personaTargetId = '';
         openDetailMode('new');
         return;
       }
+      if (event.target.closest('[data-action="new-persona"]')) {
+        state.view = 'list';
+        browserEl.hidden = false;
+        galleryEl.hidden = true;
+        viewButtons.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.view === 'list')));
+        const existing = state.records.find(r => r.rawType === 'other' && r.title === '个人形象');
+        state.personaTargetId = existing ? existing.id : '';
+        if (existing) state.selected = existing.id;
+        openDetailMode('persona');
+        return;
+      }
       if (event.target.closest('[data-action="edit"]')) {
+        const record = state.records.find(r => r.id === state.selected);
+        if (record?.isOther && record.title === '个人形象') {
+          state.personaTargetId = record.id;
+          openDetailMode('persona');
+          return;
+        }
         openDetailMode('edit');
         return;
       }
@@ -1416,8 +1551,9 @@
         return;
       }
       if (event.target.closest('[data-cancel]')) {
-        const wasNew = state.mode === 'new';
+        const wasNew = state.mode === 'new' || state.mode === 'persona';
         state.mode = 'view';
+        state.personaTargetId = '';
         state.previewMaterial = null;
         if (wasNew) {
           state.mobileDetail = false;
@@ -1429,6 +1565,10 @@
       }
       if (event.target.closest('[data-save-exp]')) {
         saveForm();
+        return;
+      }
+      if (event.target.closest('[data-save-persona]')) {
+        savePersonaForm();
         return;
       }
       const sourceDelete = event.target.closest('[data-source-delete]');
