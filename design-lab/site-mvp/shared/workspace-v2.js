@@ -177,38 +177,6 @@
       throw new Error('时间格式请填写如 2026、2026.03 或 2026-03-15');
     }
 
-    // 其他经历（如个人形象）概述：根据内容（荣誉/技能/语言/证书/特质/兴趣等）自动生成一段概述性文字
-    function buildOtherOverview(lines, fallback = '') {
-      const clean = (lines || []).map(line => String(line || '').replace(/^[•●▪▸◆·\-\s]+/, '').trim()).filter(Boolean);
-      const groups = {};
-      const rest = [];
-      const labelRe = /^(荣誉|所获荣誉|获奖|奖励|技能|专业技能|语言|语言能力|证书|资格证书|特质|个人特质|兴趣|爱好|兴趣特长)[：:]\s*(.+)$/;
-      for (const line of clean) {
-        const m = line.match(labelRe);
-        if (m) { (groups[m[1]] = groups[m[1]] || []).push(m[2].trim()); }
-        else rest.push(line);
-      }
-      const clauses = [];
-      const honors = [...(groups['荣誉'] || []), ...(groups['所获荣誉'] || []), ...(groups['获奖'] || []), ...(groups['奖励'] || [])].join('；');
-      if (honors) {
-        const items = honors.split(/[；;、，,]/).map(x => x.trim()).filter(Boolean);
-        const top = items.slice(0, 2).join('、');
-        clauses.push(items.length > 2 ? `获${top}等 ${items.length} 项荣誉` : `获${top}`);
-      }
-      const skills = [...(groups['技能'] || []), ...(groups['专业技能'] || [])].join('；');
-      if (skills) clauses.push(`技能：${skills.slice(0, 120)}`);
-      const lang = [...(groups['语言'] || []), ...(groups['语言能力'] || [])].join('；');
-      if (lang) clauses.push(`语言：${lang.slice(0, 70)}`);
-      const cert = [...(groups['证书'] || []), ...(groups['资格证书'] || [])].join('；');
-      if (cert) clauses.push(`证书：${cert.slice(0, 70)}`);
-      const traits = [...(groups['特质'] || []), ...(groups['个人特质'] || [])].join('；');
-      if (traits) clauses.push(`特质：${traits.slice(0, 70)}`);
-      const interests = [...(groups['兴趣'] || []), ...(groups['爱好'] || []), ...(groups['兴趣特长'] || [])].join('；');
-      if (interests) clauses.push(`兴趣：${interests.slice(0, 70)}`);
-      if (rest.length) clauses.push(rest.slice(0, 2).join('；').slice(0, 90));
-      return clauses.join('；') || clean.slice(0, 2).join('；').slice(0, 120) || fallback;
-    }
-
     function buildRecord(exp, evidenceMap) {
       const uiType = TYPE_TO_UI[exp.type] || '项目经历';
       const startVal = exp.period?.start?.value || '';
@@ -242,11 +210,8 @@
       }
 
       const isOtherRecord = exp.type === 'other' || exp.type === 'skill';
-      const otherOverview = isOtherRecord
-        ? (brief.overview?.trim() || buildOtherOverview(activeFacts.map(f => f.text), exp.title))
-        : '';
-      const summary = otherOverview
-        || brief.overview?.trim()
+      const otherLines = isOtherRecord ? activeFacts.map(f => String(f.text || '').trim()).filter(Boolean) : [];
+      const summary = brief.overview?.trim()
         || cleanLine(brief.notes?.trim().split(/\r?\n/)[0])
         || activeFacts.find(f => f.kind === 'background' || f.kind === 'legacy_note')?.text
         || activeFacts[0]?.text
@@ -365,7 +330,7 @@
         type: uiType,
         rawType: exp.type,
         isOther: isOtherRecord,
-        overview: otherOverview,
+        otherLines,
         group,
         start: startFmt,
         end: endFmt,
@@ -588,7 +553,9 @@
         </div>
         ${record.isOther ? `<section class="v2-section">
           <div class="v2-section-head"><h2>概述</h2></div>
-          <p class="v2-note">${esc(record.overview || '暂无概述，点击「编辑」补充。')}</p>
+          ${record.otherLines.length
+            ? `<ul class="v2-bullets">${record.otherLines.map(line => `<li>${esc(line)}</li>`).join('')}</ul>`
+            : '<p class="v2-note">暂无内容，点击「编辑」补充。</p>'}
         </section>` : `<p class="v2-detail-summary">${esc(record.summary)}</p>
         <section class="v2-section">
           <div class="v2-section-head"><h2>职责与贡献</h2></div>
@@ -621,7 +588,7 @@
     function renderForm(record, isNew) {
       const raw = record?.rawExp;
       const brief = raw?.brief || {};
-      const defaultSummary = isNew ? '' : (brief.overview || (record.isOther ? record.overview : record.summary) || '');
+      const defaultSummary = isNew ? '' : (brief.overview || record.summary || '');
       const defaultContrib = isNew ? '' : (brief.contribution || record.facts.filter(f => !['outcome', 'credential'].includes(f.kindCode)).map(f => f.text).join('\n') || String(brief.notes || '').split(/\r?\n/).map(s => s.trim().replace(/^(?:[-–—*•·▪▸◆])\s*/, '')).filter(Boolean).join('\n'));
       const defaultOutcomes = isNew ? '' : (brief.outcomes || record.facts.filter(f => ['outcome', 'credential'].includes(f.kindCode)).map(f => f.text).join('\n'));
       const defaultMethods = isNew ? '' : (brief.methods || '');
