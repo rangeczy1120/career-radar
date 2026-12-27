@@ -115,6 +115,8 @@
   - **清理引导残留措辞**：`page-guide.js` AI 简历第 2 步 tip 去掉「系统不会自动删你的内容」。
   - 版本：`workspace.js?v=20261228a`、`page-guide.js?v=20261228h`（六个页面同步）、重建 dist 并重启 18777 预览。验证：`smoke-resume-chat/local/resume-faithful/resume-parser/word-export-layout/career-profile` 全部 PASS；Playwright 实测 18778 独立实例（真实 DeepSeek）通过。
 
+- **12-28 修复助手栏顶部按钮显示不全**：AI 辅助模式标签栏（AI 对话改简历 / 岗位建议 / 一键重置 / 撤销）在窄面板下横向溢出导致「撤销」被裁切。将「一键重置 / 撤销」包入 `.assist-tab-actions` 并允许标签栏换行（`flex-wrap:wrap`），操作按钮组右对齐自动换到第二行；`workspace-v2.css?v=20261228d`（8 个页面同步）。Playwright 验证：默认 330px 与 260px 面板下按钮完整可见、无横向溢出。
+
 ## 口径说明（避免误读）
 
 - 12-27 之前“视觉原型未接业务”的描述属于 12-10 视觉交付期；PR #8–#32 已把五大工作台接入真实接口，当前以实现为准。

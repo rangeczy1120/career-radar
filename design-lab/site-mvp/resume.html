@@ -19,7 +19,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="shared/site.css?v=20261228b">
 <link rel="stylesheet" href="shared/workspace.css?v=20261227c">
-<link rel="stylesheet" href="shared/workspace-v2.css?v=20261228c">
+<link rel="stylesheet" href="shared/workspace-v2.css?v=20261228d">
 <link rel="stylesheet" href="shared/layout-guard.css?v=20261210f">
 <script src="shared/auth-guard.js?v=20261221a"></script>
 </head>
@@ -151,8 +151,10 @@
             <span>岗位建议</span>
             <span class="assist-tab-badge" data-suggest-count>0</span>
           </button>
-          <button class="v2-textbtn assist-reset-btn" type="button" data-action="reset-edits" hidden title="恢复到最近一次生成/打开时的简历内容；不影响已保存版本与经历库">一键重置</button>
-          <button class="v2-textbtn assist-undo-btn" type="button" data-action="undo-patch" hidden>撤销</button>
+          <div class="assist-tab-actions">
+            <button class="v2-textbtn assist-reset-btn" type="button" data-action="reset-edits" hidden title="恢复到最近一次生成/打开时的简历内容；不影响已保存版本与经历库">一键重置</button>
+            <button class="v2-textbtn assist-undo-btn" type="button" data-action="undo-patch" hidden>撤销</button>
+          </div>
         </div>
 
         <div class="assist-panel" data-assist-panel="chat">
