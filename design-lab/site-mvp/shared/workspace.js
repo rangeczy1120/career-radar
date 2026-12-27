@@ -2254,7 +2254,7 @@
         return;
       }
       if (event.target.closest('[data-action="reset-device"]')) {
-        if (!confirm('确定要清空全部数据吗？\n\n将删除已上传简历、经历库、简历版本、申请记录与收藏，操作不可恢复。')) return;
+        if (!confirm('确定要清空全部数据吗？\n\n将删除已上传简历、经历库、简历版本、申请记录、收藏、草稿版本与 AI 对话记录，操作不可恢复。')) return;
         showToast('正在清空数据…');
         try {
           await api.resetDevice();
@@ -3015,7 +3015,7 @@
 
     document.addEventListener('click', async event => {
       if (event.target.closest('[data-action="reset-device"]')) {
-        if (!confirm('确定要清空全部数据吗？\n\n将删除已上传简历、经历库、简历版本、申请记录与收藏，操作不可恢复。')) return;
+        if (!confirm('确定要清空全部数据吗？\n\n将删除已上传简历、经历库、简历版本、申请记录、收藏、草稿版本与 AI 对话记录，操作不可恢复。')) return;
         showToast('正在清空数据…');
         try {
           await api.resetDevice();

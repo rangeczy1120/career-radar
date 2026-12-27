@@ -172,10 +172,22 @@
   }
   async function resetDevice() {
     await postJson('/api/reset-device', { confirm: true });
-    for (const k of [SAVED_KEY, VERSIONS_KEY, APPS_KEY, TODOS_KEY, DRAFTS_KEY, DRAFT_HISTORY_KEY]) {
-      try { localStorage.removeItem(`${k}-${currentScope}`); } catch {}
-      try { localStorage.removeItem(k); } catch {}
-    }
+    // 清空本机所有作用域下的账号数据缓存（含旧的无前缀键）、搜索记忆与 AI 对话记录
+    const bases = [SAVED_KEY, VERSIONS_KEY, APPS_KEY, TODOS_KEY, DRAFTS_KEY, DRAFT_HISTORY_KEY, DISCOVER_TASK_KEY, 'moowork-discover-memory-v1'];
+    try {
+      const keys = [];
+      for (let i = 0; i < localStorage.length; i++) keys.push(localStorage.key(i));
+      for (const key of keys) {
+        if (key && bases.some(base => key === base || key.startsWith(base + '-'))) localStorage.removeItem(key);
+      }
+    } catch {}
+    try {
+      const keys = [];
+      for (let i = 0; i < sessionStorage.length; i++) keys.push(sessionStorage.key(i));
+      for (const key of keys) {
+        if (key && key.startsWith('moowork-resume-chat-v1')) sessionStorage.removeItem(key);
+      }
+    } catch {}
     return { ok: true };
   }
 
