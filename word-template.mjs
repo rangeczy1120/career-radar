@@ -144,7 +144,16 @@ function structuredBodyParagraphs(source, entries) {
     if (!text || text.length > 1800) continue;
     const bold = entry.kind !== 'bullet';
     const ind = entry.kind === 'bullet' ? '<w:ind w:left="240" w:hanging="180"/>' : '';
-    const paragraphPr = pPr.replace('</w:pPr>', ind + '</w:pPr>');
+    let paragraphPr = pPr;
+    if (entry.kind === 'title') {
+      // 每个项目/经历条目标题单独成段：加粗（boldRPr）+ 段前距 + keepNext，与上方要点清晰隔开
+      paragraphPr = paragraphPr
+        .replace(/<w:spacing\b[^>]*\/>|<w:spacing\b[^>]*>[\s\S]*?<\/w:spacing>/g, '')
+        .replace('<w:pPr>', '<w:pPr><w:keepNext/>')
+        .replace('</w:pPr>', '<w:spacing w:before="140" w:after="40"/></w:pPr>');
+    } else {
+      paragraphPr = paragraphPr.replace('</w:pPr>', ind + '</w:pPr>');
+    }
     paragraphs.push('<w:p>' + paragraphPr + '<w:r>' +
       (bold ? boldRPr : rPr) + '<w:t xml:space="preserve">' + escapeXml(text) + '</w:t></w:r></w:p>');
   }

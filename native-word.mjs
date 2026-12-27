@@ -406,6 +406,31 @@ function fillPoint(row, point) {
   original.parentNode.insertBefore(prefix, original);
 }
 
+// 条目标题行强调：加粗 + 段前距 + keepNext，让 HR 一眼分辨每个经历/项目条目
+function emphasizeItemTitle(row, before = 140) {
+  const p = row.p;
+  for (const run of list(p, 'r')) {
+    if (list(run, 't').some(t => (t.textContent || '').length > 0)) setBold(run, true);
+  }
+  const properties = list(p, 'pPr').find(node => node.parentNode === p);
+  if (!properties) return;
+  const doc = p.ownerDocument;
+  if (!list(properties, 'keepNext').some(node => node.parentNode === properties)) {
+    const keep = doc.createElementNS(ns, 'w:keepNext');
+    const beforeNode = Array.from(properties.childNodes).find(node => node.nodeType === 1 && !['pStyle', 'keepLines'].includes(node.localName));
+    properties.insertBefore(keep, beforeNode || null);
+  }
+  let spacing = list(properties, 'spacing').find(node => node.parentNode === properties);
+  if (!spacing) {
+    spacing = doc.createElementNS(ns, 'w:spacing');
+    const afterNode = Array.from(properties.childNodes).find(node => node.nodeType === 1 &&
+      /^(?:ind|contextualSpacing|mirrorIndents|suppressOverlap|jc|textDirection|textAlignment|textboxTightWrap|outlineLvl|divId|cnfStyle|rPr|sectPr|pPrChange)$/.test(node.localName));
+    properties.insertBefore(spacing, afterNode || null);
+  }
+  spacing.setAttributeNS(ns, 'w:before', String(before));
+  spacing.setAttributeNS(ns, 'w:after', '40');
+}
+
 export function fillNativeResume(bytes, sections, identity) {
   const { archive, rows, docs } = native(bytes);
   const main = rows.filter(row => row.part === mainPart);
@@ -460,13 +485,14 @@ export function fillNativeResume(bytes, sections, identity) {
     const chapterBullet = styles.find(row => row.columns.length === 1 && isBullet(row)) ||
       styles.find(row => row !== chapterTitle && row.columns.length === 1) || chapterTitle;
     const bulletStyle = chapterBullet;
-    for (const item of section.items) {
+    for (const [itemIndex, item] of section.items.entries()) {
       const heading = [item.title, item.role, item.period].filter(Boolean).join(' · ').trim();
       if (heading) {
         const title = cloneBeforeAnchor(titleStyle);
         if (title.columns.length >= 3) fillRow(title, [item.title, item.role, item.period]);
         else if (title.columns.length === 2) fillRow(title, [item.title, [item.role, item.period].filter(Boolean).join(' · ')]);
         else replaceSpans(title, [heading]);
+        emphasizeItemTitle(title, itemIndex === 0 ? 70 : 140);
       }
       for (const point of item.bullets) {
         const bullet = cloneBeforeAnchor(bulletStyle);
