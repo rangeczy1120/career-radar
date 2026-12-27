@@ -85,6 +85,7 @@
   - 验证：`smoke-resume-chat` 新增 10 项差距断言全过；全部 smoke 通过；真实 DeepSeek `/gaps` 实测返回 5 条差距（3 可采纳 + 2 需补充）；Playwright E2E（独立 18778 模拟服务）覆盖重置/撤销重置/差距分析/逐项勾选/应用所选/撤销/管理入口，全部通过、0 控制台错误。
 - **23:50 后 AI 简历展示优先级修复**：用户指出 AI 简历应突出项目名称、成就、本人身份且前置。更新 `resume-builder.mjs` 的 `writingPrompt`/`chatCoachPrompt`/`gapCoachPrompt`（title 完整原名、role 真实身份、第一条要点优先成就/结果、禁用「项目交付/经历证据/素材核验/个人贡献/项目成果」泛化前缀）；`scripts/mock-resume-chat.mjs` 的「突出关键词」与差距补丁把成就型要点前置，`ACHIEVEMENT_LIKE` 支持 `70+`；`scripts/preview-career-profile.mjs` mock 草稿改为具体关键词、成就优先、纳入 `result` 成就文本、role 取自素材 tags。`smoke-resume-chat.mjs` 新增 3 项成就优先断言通过；独立 18778 mock 服务实测草稿：title=校园活动运营项目、role=活动策划与运营、首条=关键成果：70+ 名学员…。
 - **00:05 修复 AI 助手输入法 Enter 误发送**：`workspace.js` 聊天输入框增加 compositionstart/compositionend 状态跟踪 + `keyCode 229` 判断 + compositionend 后 120ms 拦截窗口，中文输入法确认候选词的 Enter 不再触发发送，Shift+Enter 换行、正常 Enter 发送保持不变（`workspace.js?v=20261227q`）；Playwright E2E 5 项通过。
+- **00:20 修复“AI 说已修正但预览没变”**：排查确认应用补丁后 Word 预览会即时刷新（Playwright 复现通过：对话修改与岗位差距应用后预览均变化）；真正原因是真实 DeepSeek 用“已按…重排”等过去时措辞，而补丁需点击「应用到简历」才写入，且回复可能提到未返回补丁的条目。修复：`chatCoachPrompt` 新增 6.4 规则（待应用措辞、明确提示点击应用、reply 提及的条目必须有补丁）；`mock-resume-chat.mjs` 回复同步改为“建议/将…点击后生效”；对话区存在 1 处待应用补丁时也显示提示条“点击卡片上的「应用到简历」后才会更新左侧预览”；`workspace.js?v=20261227r`。真实 DeepSeek 复测回复已改为“以上为待应用修改，请点击下方「应用到简历」或「一键全部应用」后才会同步到左侧预览”；smoke 新增回复措辞断言全部通过。
 - 知识库文档建立：`PROJECT_CONTEXT.md`、`PRODUCT_VISION.md`、`PRODUCT_REQUIREMENTS.md`、`DESIGN_GUIDELINES.md`、重写 `ARCHITECTURE.md`、`DEVELOPMENT_LOG.md`、`DECISION_LOG.md`、`TODO.md`。
 
 ## 口径说明（避免误读）

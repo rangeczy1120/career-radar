@@ -154,7 +154,7 @@ export function mockResumeChat(data) {
         return `「${cleanText(item?.title).slice(0, 24)}」→ ${SECTION_TITLE[p.category] || p.category}`;
       }).join('；');
       return {
-        reply: `明白，已按你的要求调整章节归属：${moves}。点击下方「应用到简历」即可更新，左侧 Word 预览会同步刷新（支持一键撤销）。`,
+        reply: `明白，将按你的要求调整章节归属：${moves}。点击下方「应用到简历」后才会写入简历，左侧 Word 预览会同步刷新（支持一键撤销）。`,
         patches,
       };
     }
@@ -189,7 +189,7 @@ export function mockResumeChat(data) {
     const removeTargets = mentionedItems(message, items);
     if (removeTargets.length) {
       return {
-        reply: `好的，已把${removeTargets.map(it => `「${itemLabel(it)}」`).join('、')}从当前简历中移除（经历库里的素材仍会保留，需要时可以在左侧重新勾选）。`,
+        reply: `好的，建议把${removeTargets.map(it => `「${itemLabel(it)}」`).join('、')}从当前简历中移除（经历库里的素材仍会保留，需要时可以在左侧重新勾选）。点击「从简历移除」后才会生效。`,
         patches: removeTargets.map(it => ({ itemIndex: it.itemIndex ?? 0, remove: true, reason: '按你的要求从当前简历移除' })),
       };
     }
@@ -228,7 +228,7 @@ export function mockResumeChat(data) {
     }
     if (patches.length) {
       return {
-        reply: `${overflow ? `当前简历共 ${pageCount} 页，已超出 A4 一页。` : '当前简历已在一页 A4 内，我也按你的要求做了进一步精简。'}已为 ${patches.length} 个条目压缩要点（每条保留不超过 3 条、尽量控制在 60 字内），点击「应用到简历」同步预览（支持撤销）。`,
+        reply: `${overflow ? `当前简历共 ${pageCount} 页，已超出 A4 一页。` : '当前简历已在一页 A4 内，我也按你的要求准备了进一步精简方案。'}将为 ${patches.length} 个条目压缩要点（每条保留不超过 3 条、尽量控制在 60 字内），点击「应用到简历」后才会更新预览（支持撤销）。`,
         patches,
       };
     }
@@ -261,7 +261,7 @@ export function mockResumeChat(data) {
     }
     if (patches.length) {
       return {
-        reply: `好的，已在 ${patches.length} 个条目的要点前加上「${keyword}」标签，方便 HR 扫读（只调整表述结构，不改动原有事实和数字）。点击「应用到简历」即可同步。`,
+        reply: `好的，将在 ${patches.length} 个条目的要点前加上「${keyword}」标签，方便 HR 扫读（只调整表述结构，不改动原有事实和数字）。点击「应用到简历」后才会同步到预览。`,
         patches,
       };
     }
@@ -277,7 +277,7 @@ export function mockResumeChat(data) {
     const role = cleanText(roleMatch[1]).slice(0, 48);
     if (role && role !== (target.role || '')) {
       return {
-        reply: `好的，已把「${cleanText(target.title)}」的角色改为「${role}」。点击「应用到简历」后左侧预览会同步更新（支持撤销）。`,
+        reply: `好的，建议把「${cleanText(target.title)}」的角色改为「${role}」。点击「应用到简历」后左侧预览才会同步更新（支持撤销）。`,
         patches: [{ itemIndex: target.itemIndex ?? 0, role, reason: `按你的要求把角色改为「${role}」`, bullets: target.bullets || [] }],
       };
     }
@@ -303,7 +303,7 @@ export function mockResumeChat(data) {
     const nextTitle = cleanText(target.title).split(piece).join('').replace(/^[\s·・/／|｜—–\-]+|[\s·・/／|｜—–\-]+$/g, '').trim();
     if (nextTitle && nextTitle !== target.title) {
       return {
-        reply: `好的，已把「${cleanText(target.title)}」的标题去掉「${piece}」，更新为「${nextTitle}」。`,
+        reply: `好的，建议把「${cleanText(target.title)}」的标题去掉「${piece}」，更新为「${nextTitle}」。点击「应用到简历」后生效。`,
         patches: [{ itemIndex: target.itemIndex ?? 0, title: nextTitle, reason: `按你的要求去掉标题中的「${piece}」`, bullets: target.bullets || [] }],
       };
     }
@@ -315,7 +315,7 @@ export function mockResumeChat(data) {
     const nextTitle = cleanText(titleSet[1]).slice(0, 60);
     if (nextTitle && nextTitle !== target.title) {
       return {
-        reply: `好的，已把标题改为「${nextTitle}」。`,
+        reply: `好的，建议把标题改为「${nextTitle}」。点击「应用到简历」后生效。`,
         patches: [{ itemIndex: target.itemIndex ?? 0, title: nextTitle, reason: '按你的要求修改标题', bullets: target.bullets || [] }],
       };
     }
@@ -326,7 +326,7 @@ export function mockResumeChat(data) {
     const period = cleanText(periodMatch[1]).slice(0, 48);
     if (period) {
       return {
-        reply: `好的，已把「${cleanText(target.title)}」的时间改为「${period}」。`,
+        reply: `好的，建议把「${cleanText(target.title)}」的时间改为「${period}」。点击「应用到简历」后生效。`,
         patches: [{ itemIndex: target.itemIndex ?? 0, period, reason: `按你的要求把时间改为「${period}」`, bullets: target.bullets || [] }],
       };
     }
@@ -339,7 +339,7 @@ export function mockResumeChat(data) {
     const line = cleanText(addBullet[1]).replace(/^[：:]\s*/, '').slice(0, 300);
     const bullets = [...(target.bullets || []), line];
     return {
-      reply: `好的，已把你提供的这条要点加入「${cleanText(target.title)}」（原样使用你的文字，未作编造）。点击「应用到简历」同步预览。`,
+      reply: `好的，将把你提供的这条要点加入「${cleanText(target.title)}」（原样使用你的文字，未作编造）。点击「应用到简历」后才会写入简历。`,
       patches: [{ itemIndex: target.itemIndex ?? 0, reason: '按你的要求补充一条要点', bullets }],
     };
   }
@@ -364,7 +364,7 @@ export function mockResumeChat(data) {
     if (idx >= bullets.length) return { reply: `「${cleanText(target.title)}」目前只有 ${bullets.length} 条要点，没有第 ${idx + 1} 条。`, patches: [] };
     bullets[idx] = cleanText(replaceBullet[2]).slice(0, 400);
     return {
-      reply: `好的，已把「${cleanText(target.title)}」的第 ${idx + 1} 条要点替换为你提供的内容。`,
+      reply: `好的，建议把「${cleanText(target.title)}」的第 ${idx + 1} 条要点替换为你提供的内容。点击「应用到简历」后生效。`,
       patches: [{ itemIndex: target.itemIndex ?? 0, reason: `替换第 ${idx + 1} 条要点`, bullets }],
     };
   }

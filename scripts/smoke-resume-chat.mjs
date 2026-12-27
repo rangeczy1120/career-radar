@@ -131,6 +131,14 @@ for (const message of ['商策和工行杯不要放在校园', '把新媒体部�
   check(noFabricatedNumbers(r, items, message), `不引入素材外新数字：「${message}」`);
 }
 
+// —— 回复措辞：待应用补丁不能说「已修改」，且提醒点击应用 ——
+{
+  for (const message of ['把新媒体部移到项目经历', '在工行杯里突出页面交互', '压缩到一页', '把《聊斋夜话》的标题改成 AI 恐怖解谜互动作品']) {
+    r = chat(message);
+    check(!/(已修改|已调整|已重排|已修正|已完成|已把)/.test(r.reply) && /应用到简历|点击/.test(r.reply), `待应用修改的回复不声称已生效并提示点击应用：「${message}」`);
+  }
+}
+
 // —— 岗位差距分析（岗位建议）：差距 + 改哪段 + 建议 + 理由 + 可逐项采纳补丁 ——
 {
   const gapInput = {

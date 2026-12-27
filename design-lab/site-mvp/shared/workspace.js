@@ -1205,8 +1205,10 @@
         : '';
 
       const bulkBar = pendingTotal > 1
-        ? `<div class="chat-bulk-bar"><span>共 ${pendingTotal} 处待应用修改</span><button class="mini-btn primary" type="button" data-apply-all-pending>一键全部应用（${pendingTotal}）</button></div>`
-        : '';
+        ? `<div class="chat-bulk-bar"><span>共 ${pendingTotal} 处待应用修改 · 点击应用后才会更新左侧预览</span><button class="mini-btn primary" type="button" data-apply-all-pending>一键全部应用（${pendingTotal}）</button></div>`
+        : pendingTotal === 1
+          ? '<div class="chat-bulk-bar is-hint"><span>有 1 处待应用修改 · 点击卡片上的「应用到简历」后才会更新左侧预览</span></div>'
+          : '';
 
       if (completed) {
         const summaryRows = appliedPatches.map(p => {
