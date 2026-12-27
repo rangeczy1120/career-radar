@@ -13,7 +13,7 @@ const check = (condition, label) => {
 
 const byTitle = title => snap.projects.find(item => item.title === title);
 
-check(snap.projects.length === 7, `识别 6 段经历 + 个人形象（实际 ${snap.projects.length}）`);
+check(snap.projects.length === 8, `识别 7 段经历（工行杯与商策已拆分）+ 个人形象（实际 ${snap.projects.length}）`);
 
 const union = byTitle('示例学院学生会');
 check(Boolean(union), '存在「示例大学学生会」（带日期后地点）');
@@ -26,9 +26,20 @@ const newMedia = byTitle('示例学院学生会 · 新媒体部');
 check(Boolean(newMedia), '存在「示例学院学生会 · 新媒体部」');
 check(newMedia?.tags?.[0] === '副部长' && newMedia?.period === '2025.9 – 2026.9', '新媒体部角色/日期正确');
 
-const cup = byTitle('产品设计 · 工行杯 / 国元证券·CFA深圳协会商业策划大赛');
-check(Boolean(cup) && !(cup.notes || '').includes('主席'), '工行杯条目不再吞入学生会主席内容');
-check(cup?.type === 'competition', `工行杯/商策归类为比赛经历而非校园活动（实际 ${cup?.type}）`);
+const cup = byTitle('产品设计 · 工行杯');
+const bizPlan = byTitle('国元证券·CFA深圳协会商业策划大赛');
+check(Boolean(cup) && Boolean(bizPlan), '工行杯与商策大赛拆分为两个独立比赛经历');
+check(!byTitle('产品设计 · 工行杯 / 国元证券·CFA深圳协会商业策划大赛'), '不再合并为单条「工行杯 / 商策」经历');
+check(cup?.type === 'competition' && bizPlan?.type === 'competition', `两个比赛均归类为比赛经历（实际 ${cup?.type}/${bizPlan?.type}）`);
+check((cup?.notes || '').includes('工银颐付') && !(cup?.notes || '').includes('ContractGuard'), '工行杯条目只包含工银颐付相关要点');
+check((bizPlan?.notes || '').includes('ContractGuard') && !(bizPlan?.notes || '').includes('工银颐付'), '商策条目只包含 ContractGuard 相关要点');
+check(!(cup?.notes || '').includes('主席') && !(bizPlan?.notes || '').includes('主席'), '两条比赛经历都不吞入学生会主席内容');
+check(JSON.stringify(cup?.outcomes || []) === JSON.stringify(['团队获省级三等奖、全国优秀入围奖']), `工行杯成果自动提取（实际 ${JSON.stringify(cup?.outcomes)}）`);
+check(JSON.stringify(bizPlan?.outcomes || []) === JSON.stringify(['团队获季军']), `商策成果自动提取含季军（实际 ${JSON.stringify(bizPlan?.outcomes)}）`);
+const liao = byTitle('《聊斋夜话》· 示例平台 × 示例学院 AI 实训营作品');
+check((liao?.outcomes || []).some(x => x.includes('最佳体验奖')), '聊斋夜话自动提取获奖成果');
+const personaOutcome = (byTitle('个人形象')?.outcomes || []).some(x => x.startsWith('荣誉：'));
+check(personaOutcome, '个人形象荣誉行自动提取为成果');
 
 const suya = byTitle('示例实训营 · 示例品牌小红书投放');
 check(suya?.period === '2026.10 – 2026.11', '苏雅实训营日期范围正确');

@@ -111,6 +111,56 @@ function splitAwardTitle(title) {
   const parts = String(title || '').split(/[|｜]/).map(part => part.trim()).filter(Boolean);
   return parts.length > 1 && parts.every(part => part.length >= 2 && awardHint.test(part)) ? parts : null;
 }
+// 成就/获奖抽取：成果摘要自动提取用（保留原句，不改写）
+const achievementPrefix = /^(?:(?:作品|项目|团队|小组|本人|个人)?\s*(?:荣获|获得|斩获|夺得|获|摘得)|获奖|荣誉[：:])/;
+const achievementCore = /(?:特等奖|一等奖|二等奖|三等奖|金奖|银奖|铜奖|优秀奖|最佳[^，。；;\n]{0,12}奖|入围(?:奖)?|优秀入围奖|冠军|亚军|季军|第[一二三1-3]名|TOP\s*\d+|[省国校院]级[^，。；;\n]{0,8}奖|奖学金)/i;
+const achievementClauseRe = /((?:团队|作品|项目|小组|个人|本人)?\s*(?:荣获|获得|斩获|夺得|获|摘得)[^。；;\n]{0,48}?(?:特等奖|一等奖|二等奖|三等奖|金奖|银奖|铜奖|优秀奖|最佳[^。；;\n]{0,12}奖|优秀入围奖|入围奖|入围|冠军|亚军|季军|第[一二三1-3]名|TOP\s*\d+|[省国校院]级[^。；;\n]{0,8}奖|奖学金)(?:[、，,][^。；;\n]{0,18}?(?:入围奖|奖|入围|第[一二三1-3]名|等奖))?)/gi;
+function extractResumeOutcomes(notes) {
+  const lines = String(notes || '').split(/\r?\n/).map(line => line.replace(/^[•●▪▸◆·]\s*/, '').trim()).filter(Boolean);
+  const out = [];
+  for (const line of lines) {
+    if (achievementPrefix.test(line) && achievementCore.test(line)) { out.push(line); continue; }
+    for (const match of line.matchAll(achievementClauseRe)) {
+      const clause = match[1].replace(/^[，,、；;\s]+|[，,、；;\s]+$/g, '').trim();
+      if (clause && achievementCore.test(clause)) out.push(clause);
+    }
+  }
+  return [...new Set(out)];
+}
+// 同一行写了两个独立比赛（如「产品设计 · 工行杯 / 国元证券·CFA深圳协会商业策划大赛」）：按要点分别拆成独立条目
+function splitCombinedCompetition(item) {
+  const title = String(item.title || '');
+  if (item.type !== 'competition') return [item];
+  const parts = title.split(/\s*[/／]\s*/).map(part => part.trim()).filter(Boolean);
+  if (parts.length !== 2 || parts.some(part => part.length < 2 || !awardHint.test(part))) return [item];
+  const lines = String(item.notes || '').split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+  if (lines.length < 2) return [item];
+  const tokensOf = part => {
+    const tokens = new Set();
+    for (const token of part.split(/[\s·・,，、|｜—–]+/).map(t => t.trim()).filter(Boolean)) {
+      if (token.length >= 2) tokens.add(token.toLowerCase());
+    }
+    for (const match of part.matchAll(/[一-龥A-Za-z0-9]{2,8}杯/g)) tokens.add(match[0].toLowerCase());
+    if (/商业策划|商策|商赛/.test(part)) { tokens.add('商策'); tokens.add('商赛'); tokens.add('商业策划'); }
+    return [...tokens].filter(t => t.length >= 2);
+  };
+  const tokenSets = parts.map(tokensOf);
+  const assign = lines.map(line => {
+    const low = line.toLowerCase();
+    return tokenSets.findIndex(tokens => tokens.some(token => low.includes(token)));
+  });
+  for (let i = 0; i < assign.length; i++) if (assign[i] < 0 && i > 0) assign[i] = assign[i - 1];
+  for (let i = assign.length - 1; i >= 0; i--) if (assign[i] < 0 && i + 1 < assign.length) assign[i] = assign[i + 1];
+  if (assign.some(idx => idx < 0)) return [item];
+  const buckets = parts.map((_, idx) => lines.filter((_, j) => assign[j] === idx));
+  if (buckets.some(bucket => !bucket.length)) return [item];
+  return parts.map((part, idx) => ({
+    ...item,
+    title: part,
+    notes: clipText(buckets[idx].join('\n'), 4000),
+  }));
+}
+
 function enrichResumeItem(item) {
   const title = String(item.title || '').trim();
   const result = { ...item, title };
@@ -436,10 +486,13 @@ export function parseResumeText(text, { mergeWrapped = true } = {}) {
       contact: [...new Set([...phones.slice(0, 1), ...mail.slice(0, 1)])].join(' · '), education,
       campus, skills },
     projects: [
-      ...projects,
-      ...campusMapped,
+      ...projects.flatMap(splitCombinedCompetition),
+      ...campusMapped.flatMap(splitCombinedCompetition),
       ...otherItems,
-    ],
+    ].map(item => {
+      const outcomes = extractResumeOutcomes(item.notes);
+      return { ...item, ...(outcomes.length ? { outcomes } : {}) };
+    }),
     coverage,
   };
 }

@@ -236,6 +236,23 @@
           .filter(f => ['outcome', 'credential'].includes(f.kind))
           .forEach(f => outcomes.push(f.text));
       }
+      if (!outcomes.length) {
+        // 旧数据兜底：自动从事实文本中提取获奖/成就语句，填充成果摘要
+        const achPrefix = /^(?:(?:作品|项目|团队|小组|本人|个人)?\s*(?:荣获|获得|斩获|夺得|获|摘得)|获奖|荣誉[：:])/;
+        const achCore = /(?:特等奖|一等奖|二等奖|三等奖|金奖|银奖|铜奖|优秀奖|最佳[^，。；;\n]{0,12}奖|优秀入围奖|入围(?:奖)?|冠军|亚军|季军|第[一二三1-3]名|TOP\s*\d+|[省国校院]级[^，。；;\n]{0,8}奖|奖学金)/i;
+        const achClause = /((?:团队|作品|项目|小组|个人|本人)?\s*(?:荣获|获得|斩获|夺得|获|摘得)[^。；;\n]{0,48}?(?:特等奖|一等奖|二等奖|三等奖|金奖|银奖|铜奖|优秀奖|最佳[^。；;\n]{0,12}奖|优秀入围奖|入围奖|入围|冠军|亚军|季军|第[一二三1-3]名|TOP\s*\d+|[省国校院]级[^。；;\n]{0,8}奖|奖学金)(?:[、，,][^。；;\n]{0,18}?(?:入围奖|奖|入围|第[一二三1-3]名|等奖))?)/gi;
+        const found = [];
+        activeFacts.forEach(f => {
+          const textLine = String(f.text || '').trim();
+          if (!textLine) return;
+          if (achPrefix.test(textLine) && achCore.test(textLine)) { found.push(textLine); return; }
+          for (const m of textLine.matchAll(achClause)) {
+            const clause = String(m[1] || '').replace(/^[，,、；;\s]+|[，,、；;\s]+$/g, '').trim();
+            if (clause && achCore.test(clause)) found.push(clause);
+          }
+        });
+        outcomes.push(...new Set(found));
+      }
 
       const facts = (exp.facts || []).map((f, idx) => {
         const meta = FACT_STATUS_META[f.verification?.status] || FACT_STATUS_META.pending;
@@ -422,15 +439,7 @@
           ${hasAny ? '<div style="padding:12px 20px"><button class="v2-textbtn" type="button" data-reset-filters>清除筛选</button></div>' : ''}`;
         return;
       }
-      const groups = [];
-      list.forEach(record => {
-        let group = groups.find(item => item.name === record.group);
-        if (!group) { group = { name: record.group, records: [] }; groups.push(group); }
-        group.records.push(record);
-      });
-      listEl.innerHTML = groups.map(group => `
-        <div class="v2-year">${esc(group.name)}<span>${group.records.length} 段</span></div>
-        ${group.records.map(record => `
+      listEl.innerHTML = list.map(record => `
           <button class="v2-row" type="button" data-select="${esc(record.id)}" aria-current="${String(record.id === state.selected)}">
             <span class="v2-row-top"><span class="v2-row-type">${esc(record.type)}</span><span>${esc(record.dates)}</span></span>
             <span class="v2-row-title">${esc(record.title)}</span>
@@ -440,8 +449,7 @@
               <span class="v2-status" data-kind="${record.statusKind}">${esc(record.status)}</span>
             </span>
           </button>
-        `).join('')}
-      `).join('');
+        `).join('');
     }
 
     function updateRowSelection() {

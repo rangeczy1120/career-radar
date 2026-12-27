@@ -110,9 +110,15 @@ function periodFromResume(value) {
 const isBulletLine = line => /^[•●▪▸◆·]\s*/.test(line);
 const stripBullet = line => line.replace(/^[•●▪▸◆·]\s*/, '');
 
-function briefFromResume(notes) {
-  // 仅保存原文；结构化字段留给「AI 整理项目」或用户编辑填充，避免覆盖人工内容
-  return { overview: '', contribution: '', methods: '', outcomes: '', notes, sourceIds: [], manualFields: [], updatedAt: new Date().toISOString() };
+const achievementPrefix = /^(?:(?:作品|项目|团队|小组|本人|个人)?\s*(?:荣获|获得|斩获|夺得|获|摘得)|获奖|荣誉[：:])/;
+const achievementCore = /(?:特等奖|一等奖|二等奖|三等奖|金奖|银奖|铜奖|优秀奖|最佳[^，。；;\n]{0,12}奖|优秀入围奖|入围(?:奖)?|冠军|亚军|季军|第[一二三1-3]名|TOP\s*\d+|[省国校院]级[^，。；;\n]{0,8}奖|奖学金)/i;
+const isOutcomeLine = value => achievementPrefix.test(value) && achievementCore.test(value);
+
+function briefFromResume(candidate) {
+  // 原文完整保留；成果摘要自动提取（parser 已从要点中抽取获奖/成就语句）
+  const notes = String(candidate?.notes || '');
+  const outcomes = Array.isArray(candidate?.outcomes) ? candidate.outcomes.filter(Boolean).join('\n') : '';
+  return { overview: '', contribution: '', methods: '', outcomes, notes, sourceIds: [], manualFields: [], updatedAt: new Date().toISOString() };
 }
 
 // 简历里的每条要点先作为「待确认」事实入库，供用户在经历库逐条核对
@@ -122,7 +128,7 @@ function factsFromResume(notes) {
     if (!textValue) return [];
     return [{
       id: crypto.randomUUID(), revision: 1,
-      kind: isBulletLine(line) ? 'contribution' : 'background',
+      kind: isOutcomeLine(textValue) ? 'outcome' : (isBulletLine(line) ? 'contribution' : 'background'),
       text: textValue, scope: 'unknown', provenance: 'document_extraction',
       evidenceIds: [], verification: { status: 'pending' },
     }];
@@ -139,7 +145,7 @@ function linkProject(profile, candidate, target) {
       ...(period && { period }),
       facts: candidate.notes ? factsFromResume(candidate.notes) : [],
     };
-    if (candidate.notes) target.brief = briefFromResume(candidate.notes);
+    if (candidate.notes) target.brief = briefFromResume(candidate);
     return { id: target.id, experiences: [target, ...profile.experiences], created: true };
   }
   const changes = {};
@@ -148,7 +154,7 @@ function linkProject(profile, candidate, target) {
   if (candidate.type === 'organization' && target.type === 'project') changes.type = 'organization';
   if (candidate.type === 'other' && target.type === 'project') changes.type = 'other';
   if (candidate.notes && !target.brief && !target.facts.length) {
-    changes.brief = briefFromResume(candidate.notes);
+    changes.brief = briefFromResume(candidate);
     changes.facts = factsFromResume(candidate.notes);
   }
   if (period && !target.period) changes.period = period;
@@ -200,6 +206,7 @@ export function syncUploadedResume(record, snapshot, fileUpdated, revision, forc
       ...(item.period && { period: text(item.period, 60) }),
       ...(item.organization && { organization: text(item.organization, 160) }),
       ...(Array.isArray(item.tags) && item.tags.length && { tags: item.tags.slice(0, 8).map(tag => text(tag, 80)).filter(Boolean) }),
+      ...(Array.isArray(item.outcomes) && item.outcomes.length && { outcomes: item.outcomes.slice(0, 8).map(out => text(out, 200)).filter(Boolean) }),
     };
     const target = alias || (exact.length === 1 ? exact[0] : archived);
     // 同名经历若上次被归到了别的类型（例如比赛曾被误判成校园活动），重同步时按新分类合并并纠正类型
