@@ -813,6 +813,35 @@
       resume: 'assets/mascot/moo-resume.png',
     };
 
+    function catTitleFor(cat) {
+      return (SECTION_CATEGORIES.find(([, cats]) => cats.includes(cat)) || [cat || ''])[0];
+    }
+
+    // 修改完成后卡片里的「最终结果」摘要：用补丁应用前的快照生成一句话
+    function describeAppliedPatch(p) {
+      const before = p.before || {};
+      const parts = [];
+      if (p.remove === true) parts.push('已从当前简历移除该条目（经历库保留）');
+      else if (p.hideSectionHeading === true) parts.push(`已隐藏「${catTitleFor(p.category || before.category)}」章节标题（内容保留）`);
+      else {
+        if (p.category && before.category && p.category !== before.category) parts.push(`章节：${catTitleFor(before.category)} → ${catTitleFor(p.category)}`);
+        if (typeof p.title === 'string' && cleanStr(p.title) !== cleanStr(before.title || '')) parts.push(cleanStr(p.title) ? `标题改为「${cleanStr(p.title)}」` : '去掉条目标题');
+        if (typeof p.role === 'string' && cleanStr(p.role) !== cleanStr(before.role || '')) parts.push(`角色改为「${cleanStr(p.role) || '空'}」`);
+        if (typeof p.period === 'string' && cleanStr(p.period) !== cleanStr(before.period || '')) parts.push(`时间改为「${cleanStr(p.period) || '空'}」`);
+        const oldBullets = Array.isArray(before.bullets) ? before.bullets.map(cleanStr) : [];
+        const newBullets = Array.isArray(p.bullets) ? p.bullets.map(cleanStr) : [];
+        const bulletsChanged = newBullets.length > 0 && (newBullets.length !== oldBullets.length || newBullets.some((b, i) => b !== oldBullets[i]));
+        if (bulletsChanged) {
+          const picked = Array.isArray(p.picked) && p.picked.length === newBullets.length
+            ? newBullets.filter((_, i) => p.picked[i] !== false)
+            : newBullets;
+          parts.push(picked.length < newBullets.length ? `已采纳要点 ${picked.length} 条` : `要点更新为 ${newBullets.length} 条`);
+        }
+      }
+      if (!parts.length) parts.push(cleanStr(p.reason || '') || '内容已更新');
+      return parts.join('；');
+    }
+
     function renderChatMessages() {
       if (!chatStream) return;
       syncUndoButton();
@@ -826,7 +855,7 @@
       </div>`;
 
       const itemsNow = activePreviewItems();
-      const rows = list.map(msg => {
+      const renderRow = msg => {
         if (msg.role === 'user') {
           return `<div class="chat-msg chat-msg--user"><div class="chat-bubble">${esc(msg.content)}</div></div>`;
         }
@@ -931,7 +960,21 @@
           </div>
           ${patchesHtml}
         </div>`;
-      }).join('');
+      };
+
+      const patchesOf = msg => (Array.isArray(msg.patches) ? msg.patches : []);
+      const patchReachable = pp => pp.itemId
+        ? state.items.some(it => it.id === pp.itemId)
+        : (Number.isInteger(Number(pp.itemIndex)) && Number(pp.itemIndex) >= 0 && Number(pp.itemIndex) < state.items.length);
+      const pendingTotal = list.reduce((sum, m) => sum + patchesOf(m).filter(pp => !pp.applied && patchReachable(pp)).length, 0);
+      const appliedPatches = list.flatMap(m => patchesOf(m).filter(p => p.applied));
+      let lastPatchMsgIdx = -1;
+      list.forEach((m, i) => { if (patchesOf(m).length) lastPatchMsgIdx = i; });
+      const lastPatchApplied = lastPatchMsgIdx >= 0 && patchesOf(list[lastPatchMsgIdx]).every(p => p.applied);
+      // 整份简历修改完成：没有待应用补丁、已应用过至少一处、最近一条修改建议已全部应用
+      const completed = !state.chatBusy && pendingTotal === 0 && appliedPatches.length > 0 && lastPatchApplied;
+
+      const rows = list.map(renderRow).join('');
 
       const thinking = state.chatBusy
         ? `<div class="chat-msg chat-msg--ai">
@@ -942,15 +985,40 @@
           </div>`
         : '';
 
-      const listAll = currentChatList();
-      const patchReachable = pp => pp.itemId
-        ? state.items.some(it => it.id === pp.itemId)
-        : (Number.isInteger(Number(pp.itemIndex)) && Number(pp.itemIndex) >= 0 && Number(pp.itemIndex) < state.items.length);
-      const pendingTotal = listAll.reduce((sum, m) => sum + (m.patches || []).filter(pp => !pp.applied && patchReachable(pp)).length, 0);
       const bulkBar = pendingTotal > 1
         ? `<div class="chat-bulk-bar"><span>共 ${pendingTotal} 处待应用修改</span><button class="mini-btn primary" type="button" data-apply-all-pending>一键全部应用（${pendingTotal}）</button></div>`
         : '';
-      chatStream.innerHTML = bulkBar + welcome + rows + thinking;
+
+      if (completed) {
+        const summaryRows = appliedPatches.map(p => {
+          const label = cleanStr(p.itemTitle || p.before?.title || p.title || '') || '经历条目';
+          return `<li><span class="chat-complete-item">${esc(label)}</span><span class="chat-complete-change">${esc(describeAppliedPatch(p))}</span></li>`;
+        }).join('');
+        const completionCard = `<div class="chat-complete-card" role="status">
+          <div class="chat-complete-head">
+            <img class="chat-moo-avatar" src="${MOO_AVATAR.cheer}" alt="" width="38" height="38">
+            <div>
+              <p class="chat-complete-title">修改完成 · 最终简历已更新</p>
+              <p class="chat-complete-sub">已应用 ${appliedPatches.length} 处修改，左侧 Word 实景预览即最终结果。核对后可保存版本、导出 Word，或到简历管理查看历史版本。</p>
+            </div>
+          </div>
+          <ul class="chat-complete-list">${summaryRows}</ul>
+          <div class="chat-complete-actions">
+            <button class="mini-btn primary" type="button" data-action="save-version">保存版本</button>
+            <button class="mini-btn" type="button" data-action="export-docx">导出 Word</button>
+            <a class="v2-textbtn" href="versions.html">简历管理</a>
+          </div>
+        </div>`;
+        const historyRows = list.slice(0, lastPatchMsgIdx + 1).map(renderRow).join('');
+        const tailRows = list.slice(lastPatchMsgIdx + 1).map(renderRow).join('');
+        const history = `<details class="chat-history-collapse">
+          <summary>查看本次修改对话记录（${lastPatchMsgIdx + 1} 条，含已应用的修改明细与撤销）</summary>
+          <div class="chat-history-body">${welcome}${historyRows}</div>
+        </details>`;
+        chatStream.innerHTML = completionCard + history + tailRows + thinking;
+      } else {
+        chatStream.innerHTML = bulkBar + welcome + rows + thinking;
+      }
       chatStream.scrollTop = chatStream.scrollHeight;
       $$('.chat-quick-chip').forEach(btn => { btn.disabled = state.chatBusy; });
       if (chatSendBtn) chatSendBtn.disabled = state.chatBusy;

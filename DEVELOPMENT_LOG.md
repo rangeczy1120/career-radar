@@ -78,6 +78,7 @@
   - 预览服务已从 worktree 重启（18777，数据目录 `.preview-data`，由 `/tmp` 的 `.local-data` 迁移）。
   - 未做的验证：真实浏览器实机点击本轮（因 Playwright 浏览器实例正被占用，用户可在正常 Chrome 刷新确认）；真实 DeepSeek 在本轮撤回后未再发请求。
 - **22:30 后「项目经历格式」澄清与修复**：用户明确问题为“分点太多、不明晰 → HR 一眼看不到有三个项目，应适当加粗或分段隔开”（不是减条数、不是章节改名）。修改 `native-word.mjs`（新增 `emphasizeItemTitle`：条目标题 run 加粗、段前 70/140 dxa、keepNext）、`word-template.mjs`（占位符模板 title 段落 `keepNext` + `spacing before=140 after=40`）、`workspace.css`（`.work-head` 上边距 11px，`v=20261227c`）；`smoke-word-export-layout.mjs` 增加 5 项断言；重建 dist、重启预览、全部 smoke 通过。
+- **22:50 后「完成修改后的交互」实现**：用户补充完整原文（完成整份简历修改后不再持续展示已完成建议、清晰呈现最终结果、保留查看与管理功能）。在 `workspace.js` 新增完成态判定与结果卡（已应用摘要 + 保存版本/导出 Word/简历管理），已应用建议卡与对话记录折叠进默认收起的 details，撤销/继续对话行为保持；`workspace-v2.css` 增加样式（`workspace.js?v=20261227o`、`workspace-v2.css?v=20261227t`）。用独立 18778 演示服务（`CAREER_RADAR_PREVIEW_LIVE_AI=0`）+ Playwright 跑通 6 项 E2E 断言（生成补丁→应用→结果卡→建议卡收起→管理入口保留→展开撤销→预览正常、0 控制台错误）。
 - 知识库文档建立：`PROJECT_CONTEXT.md`、`PRODUCT_VISION.md`、`PRODUCT_REQUIREMENTS.md`、`DESIGN_GUIDELINES.md`、重写 `ARCHITECTURE.md`、`DEVELOPMENT_LOG.md`、`DECISION_LOG.md`、`TODO.md`。
 
 ## 口径说明（避免误读）
