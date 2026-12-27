@@ -398,8 +398,8 @@ function fillPoint(row, point) {
   const prefix = original.cloneNode(false);
   const properties = Array.from(original.childNodes).find(node => node.localName === 'rPr');
   if (properties) prefix.appendChild(properties.cloneNode(true));
+  // 仅把能力标签前缀加粗；正文 run 的原有格式（如模板自带的加粗）保持不变，避免把上传模板的加粗样式抹掉
   setBold(prefix, true);
-  setBold(original, false);
   const lead = doc.createElementNS(ns, 'w:t');
   lead.textContent = (hasBulletPrefix ? '• ' : '') + keyword + '：';
   prefix.appendChild(lead);

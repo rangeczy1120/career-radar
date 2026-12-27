@@ -59,7 +59,7 @@
 
 ### 4.3 AI 对话改简历（已实现，main）
 - `POST /api/resume-builder/chat`：输入目标岗位 JD、当前简历条目（含 itemIndex、category、section）、已确认事实、最近 6 轮历史、是否超页；输出 `{reply, patches[]}`。
-- 补丁能力：修改 `title / role / period / category / bullets`；`remove:true` 移除整条（不改经历库）；`hideSectionHeading:true` 隐藏章节标题保留内容；`title:""` 去掉条目标题（「其他信息」类不显示条目大标题）。
+- 补丁能力：修改 `title / role / period / category / bullets`；`remove:true` 移除整条（不改经历库）；`hideSectionHeading:true` 隐藏章节标题保留内容；`title:""` 去掉条目标题（「其他信息」类不显示条目大标题）；**条目排序** `moveBefore` / `moveAfter`（移到参照条目的前面/后面，含最前/最后，可同章节或跨章节组合 category 使用；卡片显示「排序：移到「X」之前/之后」与「调整顺序」按钮，支持撤销）。
 - 真实性：新增数字返回 `unverifiedMetrics`，卡片显示「请核实数字是否准确」；拒绝编造经历/数字；超出能力明确说明替代路径。
 - 交互：修改前后对比卡（标题/角色/时间 `旧 → 新`，要点 `− 旧 / + 新`）、每条要点复选框（「应用所选（n/m）」）、单卡应用、「一键全部应用（N）」、跨消息撤销（最多 15 步）；冲突失效补丁标「条目已变更」。
 - 对话区：快捷指令（诊断简历问题 / 精简到一页 A4 / 贴合岗位 JD / 强化专业表达）、清空对话、`sessionStorage` 按账号+岗位保存对话。

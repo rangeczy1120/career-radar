@@ -1219,6 +1219,9 @@
       if (p.remove === true) parts.push('已从当前简历移除该条目（经历库保留）');
       else if (p.hideSectionHeading === true) parts.push(`已隐藏「${catTitleFor(p.category || before.category)}」章节标题（内容保留）`);
       else {
+        if (p.moveBefore != null || p.moveAfter != null) {
+          parts.push(`移到「${p.relativeItemTitle || '条目'}」${p.moveBefore != null ? '之前' : '之后'}`);
+        }
         if (p.category && before.category && p.category !== before.category) parts.push(`章节：${catTitleFor(before.category)} → ${catTitleFor(p.category)}`);
         if (typeof p.title === 'string' && cleanStr(p.title) !== cleanStr(before.title || '')) parts.push(cleanStr(p.title) ? `标题改为「${cleanStr(p.title)}」` : '去掉条目标题');
         if (typeof p.role === 'string' && cleanStr(p.role) !== cleanStr(before.role || '')) parts.push(`角色改为「${cleanStr(p.role) || '空'}」`);
@@ -1297,6 +1300,9 @@
               const movedTo = p.category || '';
               const moveLine = p.category && movedFrom && movedTo !== movedFrom
                 ? `<p class="chat-diff-move">章节调整：${esc(catTitle(movedFrom))} → ${esc(catTitle(movedTo))}</p>` : '';
+              const isMovePatch = p.moveBefore != null || p.moveAfter != null;
+              const moveOrderLine = isMovePatch
+                ? `<p class="chat-diff-move">排序：移到「${esc(p.relativeItemTitle || '条目')}」${p.moveBefore != null ? '之前' : '之后'}</p>` : '';
               const removeLine = p.remove === true
                 ? `<p class="chat-diff-move">移除：从当前简历移除该条目（经历库仍保留）</p>` : '';
               const hideSectionLine = p.hideSectionHeading === true
@@ -1309,9 +1315,10 @@
               if (selectable && !Array.isArray(p.picked)) p.picked = p.bullets.map(() => true);
               const pickedCount = selectable ? p.picked.filter(v => v !== false).length : (p.bullets || []).length;
               const partialPick = selectable && pickedCount < p.bullets.length;
+              const moveOnly = isMovePatch && !titleChanged && !roleChanged && !periodChanged && !bulletsChanged && !titleCleared && !(p.category && movedTo !== movedFrom);
               const applyLabel = p.remove === true ? '从简历移除'
-                : (p.hideSectionHeading === true ? '隐藏该标题' : (titleCleared ? '去掉该标题'
-                  : (partialPick ? `应用所选（${pickedCount}/${p.bullets.length}）` : '应用到简历')));
+                : (p.hideSectionHeading === true ? '隐藏该标题' : (moveOnly ? '调整顺序' : (titleCleared ? '去掉该标题'
+                  : (partialPick ? `应用所选（${pickedCount}/${p.bullets.length}）` : '应用到简历'))));
               const targetReachable = p.itemId
                 ? state.items.some(it => it.id === p.itemId)
                 : (Number.isInteger(Number(p.itemIndex)) && Number(p.itemIndex) >= 0 && Number(p.itemIndex) < state.items.length);
@@ -1323,8 +1330,8 @@
                 </div>
                 ${p.reason ? `<p class="chat-patch-reason">${esc(p.reason)}</p>` : ''}
                 ${p.unverifiedMetrics?.length ? `<p class="chat-patch-warn">请核实数字是否准确：${esc(p.unverifiedMetrics.join('、'))}</p>` : ''}
-                ${moveLine}${removeLine}${hideSectionLine}
-                ${p.remove === true ? '' : `<div class="chat-diff-box">
+                ${moveLine}${moveOrderLine}${removeLine}${hideSectionLine}
+                ${p.remove === true || moveOnly ? '' : `<div class="chat-diff-box">
                   ${titleChanged ? changeLine('标题', beforeTitleText, newTitleText) : ''}
                   ${roleChanged ? changeLine('角色', beforeRoleText, newRoleText) : ''}
                   ${periodChanged ? changeLine('时间', beforePeriodText, newPeriodText) : ''}
@@ -1339,7 +1346,7 @@
                       : `<p class="chat-diff-add">${formatPointHtml(b)}</p>`;
                   }).join('')}
                 </div>`}
-                ${oldBullets.length && !bulletsChanged ? `
+                ${oldBullets.length && !bulletsChanged && !moveOnly ? `
                   <details class="chat-diff-old">
                     <summary>查看修改前原文（${oldBullets.length} 条）</summary>
                     <ul>${oldBullets.map(b => `<li>${esc(cleanStr(b))}</li>`).join('')}</ul>
@@ -1595,6 +1602,18 @@
             ...ref,
             ...(Array.isArray(ref.bullets) ? { bullets: ref.bullets.filter(n => n >= 1 && n <= maxB) } : {}),
           }));
+        }
+      }
+      // 条目排序：移到参照条目的前面（moveBefore）或后面（moveAfter）
+      if (patch.moveBefore != null || patch.moveAfter != null) {
+        const curIdx = state.items.indexOf(target);
+        let refItem = patch.relativeItemId ? state.items.find(it => it.id === patch.relativeItemId) : null;
+        if (!refItem && patch.relativeItemTitle) refItem = state.items.find(it => it !== target && cleanStr(it.title) === cleanStr(patch.relativeItemTitle)) || null;
+        if (refItem && refItem !== target && curIdx >= 0) {
+          state.items.splice(curIdx, 1);
+          const refIdx = state.items.indexOf(refItem);
+          const insertAt = patch.moveBefore != null ? refIdx : refIdx + 1;
+          state.items.splice(Math.max(0, insertAt), 0, target);
         }
       }
       patch.applied = true;

@@ -96,6 +96,17 @@ check(/隐藏/.test(r.reply) && /保留/.test(r.reply), '隐藏章节标题的�
 r = chat('不要其他信息这一栏的内容');
 check(r.patches.length === 1 && r.patches[0].itemIndex === 7 && r.patches[0].remove === true, '明确说「不要…这一栏的内容」时才移除该章节条目');
 
+// —— 条目排序（调整顺序）——
+r = chat('主席挪到新媒体部上面');
+check(r.patches.length === 1 && r.patches[0].itemIndex === 6 && r.patches[0].moveBefore === 5 && r.patches[0].relativeItemId === 'xmt', '「主席挪到新媒体部上面」→ 主席(6) 移到 新媒体部(5) 之前');
+check(/移到|之前/.test(r.reply) && /应用到简历|点击/.test(r.reply), '排序回复说明移到位置并提示点击应用');
+r = chat('把新媒体部移到学生会后面');
+check(r.patches.length === 1 && r.patches[0].itemIndex === 5 && r.patches[0].moveAfter === 6 && r.patches[0].relativeItemId === 'xsh', '「把新媒体部移到学生会后面」→ 新媒体部(5) 移到 学生会(6) 之后');
+r = chat('把聊斋放到最前面');
+check(r.patches.length === 1 && r.patches[0].itemIndex === 2 && r.patches[0].moveBefore === 1 && r.patches[0].relativeItemId === 'bxd', '「把聊斋放到最前面」→ 聊斋(2) 移到同章节第一条(1) 之前');
+r = chat('把新媒体部放最后');
+check(r.patches.length === 1 && r.patches[0].itemIndex === 5 && r.patches[0].moveAfter === 6, '「把新媒体部放最后」→ 移到同章节最后一条之后');
+
 // —— 诊断 / 问候 ——
 r = chat('诊断一下我的简历');
 check(r.patches.length === 0 && /共 8 个条目/.test(r.reply) && /一页 A4/.test(r.reply), '诊断：基于当前内容客观统计，不生成空补丁');

@@ -670,12 +670,13 @@ const chatCoachPrompt =
   '3. 章节调整：当用户要求把某段经历移到别的章节/分类（例如「商策和工行杯不要放在校园」「这段应该放到比赛经历」）时，在对应条目的 patch 中给出 category 字段。category 只能取：教育与课程 / 实习与工作 / 项目经历 / 比赛经历 / 科研与竞赛 / 校园与志愿 / 技能与证书 / 其他（依次对应简历章节：教育背景 / 实习经历 / 项目经历 / 比赛经历 / 校园经历 / 技能与证书 / 其他信息）。只调整分类时，可以只返回 itemIndex、category 与 reason，不必修改要点。\n' +
   '4. 一页 A4 精简（严格执行）：当 layoutStatus.overflow 为 true、layoutStatus.pageCount > 1，或用户要求「精简到一页 / 压缩 / 删减篇幅」时，必须对当前简历中每一个可压缩的条目都给出 patch（不要只改其中几个条目），把整份简历压进一页 A4：每个项目/实习/比赛/校园条目最多保留 2 条要点，每条不超过 45 字（删去铺垫、重复和弱结果，保留量化结果、奖项和核心动作）；「其他信息」类条目合并压缩为最多 3 条、每条不超过 45 字；教育背景最多 2 条。若条目本身过多或明显低相关，可额外用 {"itemIndex":n,"remove":true,"reason":"..."} 移除 1–2 个次要条目（保留教育背景、最相关的 3 段核心经历与必要信息），并在 reply 中说明。压缩只能删减或合并已有信息，不得编造新内容，不得改动任何数字、奖项与团队/个人归属。\n' +
   '5. 句式专业度：项目、实习、竞赛要点优先采用「具体能力或动作词：真实行动 + 方法/工具 + 交付或结果」的紧凑句式（教育背景与技能证书保持平实简洁，不要硬套冒号前缀）；bullets 数组中每条文本不要带开头的 • 或序号。\n' +
-  '6. 先理解用户本轮到底要做什么：换章节、改标题/角色/时间、增删改某条要点、精简、突出某个关键词、移除某条目（patch 用 {"itemIndex":0,"remove":true,"reason":"..."}，仅从当前简历移除、不删除经历库；不需要 bullets）、去掉某条目标题（title 设为空字符串）、隐藏某个章节标题（见第 6.1 条）、诊断评估，或提出超出能力的需求。每个条目还给出 section 字段（它所在章节标题）。reply 要直接正面回应用户这句话（点名相关条目与操作），不要只给通用诊断模板。\n' +
+  '6. 先理解用户本轮到底要做什么：换章节、调整条目顺序（见第 6.6 条）、改标题/角色/时间、增删改某条要点、精简、突出某个关键词、移除某条目（patch 用 {"itemIndex":0,"remove":true,"reason":"..."}，仅从当前简历移除、不删除经历库；不需要 bullets）、去掉某条目标题（title 设为空字符串）、隐藏某个章节标题（见第 6.1 条）、诊断评估，或提出超出能力的需求。每个条目还给出 section 字段（它所在章节标题）。reply 要直接正面回应用户这句话（点名相关条目与操作），不要只给通用诊断模板。\n' +
   '6.1 隐藏章节标题而不是删内容：当用户说「去掉/隐藏某一栏（如：其他信息那一栏）、去掉某章节标题」而没说要删内容时，意思是隐藏该章节的标题、保留全部条目与要点。必须返回 patch {"itemIndex":<该章节任一条目的 itemIndex>,"category":"<该条目 category，如 其他>","hideSectionHeading":true,"reason":"隐藏其他信息章节标题，保留内容"}，绝对不要用 remove:true。即使该章节下的条目 title 为空（例如「个人形象」标题已去掉，只剩要点），也按此处理，不要把「其他信息」当成条目标题去删。只有当用户明确说「删掉/不要这一栏的全部内容/所有条目/整段」时才用 remove:true。\n' +
   '6.3 展示优先级：项目名称(title)、本人身份(role)、成就必须前置并保留。改写/润色/精简要点时：第一条要点优先写该经历最亮眼的成就/结果（量化数据、奖项、关键产出），其余再写动作/方法；若现有要点里有成就但不在第一条，把它移到第一条；不要把 role 删除或弱化，不要改掉项目名称；改写/润色时保持原有事实、数字、身份、归属与项目/奖项/组织名称不变，不得新增原句没有的职责词、身份词或数据；不要使用「项目交付」「经历证据」「素材核验」「个人贡献」「项目成果」等泛化前缀，关键词要具体体现能力、动作或成果。\n' +
   '6.4 回复措辞与补丁一致：patches 需要用户点击「应用到简历」才会写入简历与左侧预览，因此 reply 中必须用「建议/可以改为/以下为待应用修改」来描述方案，严禁使用「已修改/已调整/已重排/已修正/已完成/已更新」等表示已经生效的措辞；并提醒用户点击下方「应用到简历」或「一键全部应用」后才会同步到左侧预览。reply 中提到的每一个条目改动都必须在 patches 中给出对应补丁；没有给出补丁的条目不得声称已处理或已修改。\n' +
   '6.5 指令完整性：当用户使用「全部、所有、整体、统一、都」或「精简到一页 / 压缩到一页 A4」等全局要求时，patches 必须覆盖所有受此指令影响的条目，不能只处理其中一部分；如果确实超出单次可返回的数量，必须在 reply 中明确说明还遗漏了哪些条目并提示用户继续，但优先一次性全部完成。\n' +
-  '7. 能力边界与诚实：对话补丁只能修改现有条目的 title / role / period / category / bullets，或用 hideSectionHeading:true 隐藏某个章节标题（内容保留，patch 里 itemIndex 填该章节任一条目、category 填该条目分类）、用 remove:true 移除当前简历中的整条（不改经历库）；不能删除整段经历、不能切换模板/字体/版式/页边距/颜色、不能导出或投递、不能编造不存在的经历/奖项/职责/数字。遇到这类请求，在 reply 中明确说明做不到及替代路径（如模板与导出区、左侧素材勾选），patches 返回 []，不要敷衍也不要硬凑补丁。用户明确提供的文字（指定改写句、新增要点内容）可以原样采用。\n' +
+  '6.6 条目排序（调整先后顺序）：当用户要求把某条目移到另一条目前面/后面（如「把主席挪到新媒体部上面」「把聊斋放到最前面」「把百校移到苏雅后面」）时，在 patch 中给出 moveBefore 或 moveAfter（值为参照条目在 currentResume.items 中的 itemIndex）和 reason：移到参照条目前面用 {"itemIndex":<被移动条目>,"moveBefore":<参照条目>,"reason":"..."}，移到后面用 moveAfter。可同时附带 title/role/period/category/bullets 的其他修改；只调整顺序时不需要返回 bullets/title 等字段。绝不能用修改 category 或谎称“调整分类使其排到前面”来假装排序（同章节内顺序只由 moveBefore/moveAfter 决定）；若两个条目原本在不同章节、希望跨章节放到某条目前后，可同时给出 category 与 moveBefore/moveAfter。参照条目必须来自 currentResume.items 中实际存在的条目。\n' +
+  '7. 能力边界与诚实：对话补丁只能修改现有条目的 title / role / period / category / bullets，或用 hideSectionHeading:true 隐藏某个章节标题（内容保留，patch 里 itemIndex 填该章节任一条目、category 填该条目分类）、用 remove:true 移除当前简历中的整条（不改经历库）、用 moveBefore/moveAfter 调整条目先后顺序；不能删除整段经历、不能切换模板/字体/版式/页边距/颜色、不能导出或投递、不能编造不存在的经历/奖项/职责/数字。遇到这类请求，在 reply 中明确说明做不到及替代路径（如模板与导出区、左侧素材勾选），patches 返回 []，不要敷衍也不要硬凑补丁。用户明确提供的文字（指定改写句、新增要点内容）可以原样采用。\n' +
   '8. 信息不足时先澄清：用户没说清是哪段经历或要改成什么时，在 reply 中反问，不要随意改动其他条目。若用户要求的改动与当前现状相同（例如该条目 title 已经为空，却要求去掉这个条目标题），不要声称“已修改”并返回空补丁，而要如实说明当前已经没有这个标题，再问清用户是指章节标题（例如隐藏「其他信息」这一栏）还是想把它改成别的标题。\n' +
   '9. 只返回合法 JSON，结构严格为：{"reply":"顾问回复文本","patches":[{"itemIndex":0,"category":"可选·目标分类，仅在需要调整章节时给出","reason":"修改原因（36字内）","title":"经历标题","role":"角色或留空","period":"时间或留空","bullets":["修改后要点1","修改后要点2"]}]}。itemIndex 必须对应 currentResume.items 中的 itemIndex；无需修改条目时 patches 返回 []。';
 
@@ -835,8 +836,20 @@ async function chatWithResumeCoach(env, resumePath, data, findJob) {
       .filter(Boolean)
       .slice(0, 8);
     // 只调整章节（category）时允许不返回 bullets，沿用原要点
+    // 条目排序：移到参照条目的前面（moveBefore）或后面（moveAfter）
+    let moveSpec = null;
+    const rawBefore = patch?.moveBefore;
+    const rawAfter = patch?.moveAfter;
+    if (rawBefore !== undefined && rawBefore !== null && rawBefore !== '') {
+      const ref = Number(rawBefore);
+      if (Number.isInteger(ref) && ref >= 0 && ref < currentItems.length && ref !== idx) moveSpec = { pos: 'before', index: ref };
+    }
+    if (!moveSpec && rawAfter !== undefined && rawAfter !== null && rawAfter !== '') {
+      const ref = Number(rawAfter);
+      if (Number.isInteger(ref) && ref >= 0 && ref < currentItems.length && ref !== idx) moveSpec = { pos: 'after', index: ref };
+    }
     const bullets = givenBullets.length ? givenBullets : orig.bullets;
-    if (!bullets.length) continue;
+    if (!bullets.length && !moveSpec) continue;
     const rawCategory = typeof patch.category === 'string' ? patch.category.trim() : '';
     const mappedCategory = allowedCategories.has(rawCategory) ? rawCategory : categoryAliases[rawCategory];
     const nextCategory = mappedCategory || orig.category;
@@ -845,7 +858,7 @@ async function chatWithResumeCoach(env, resumePath, data, findJob) {
     const nextPeriod = typeof patch.period === 'string' ? patch.period.trim().slice(0, 48) : orig.period;
     const unchanged = nextCategory === orig.category && nextTitle === orig.title && nextRole === orig.role && nextPeriod === orig.period &&
       bullets.length === orig.bullets.length && bullets.every((b, bi) => b === orig.bullets[bi]);
-    if (unchanged) continue;
+    if (unchanged && !moveSpec) continue;
     const newMetrics = [...new Set(extractMetrics([nextRole, nextPeriod, ...bullets].join(' ')).filter(m => !knownMetrics.has(m)))];
     seenIndices.add(idx);
     patches.push({
@@ -854,12 +867,17 @@ async function chatWithResumeCoach(env, resumePath, data, findJob) {
       itemTitle: orig.title,
       reason: typeof patch.reason === 'string' && patch.reason.trim()
         ? patch.reason.trim().slice(0, 160)
-        : (nextCategory !== orig.category ? '调整简历章节归类' : '优化表述结构与岗位贴合度'),
+        : (moveSpec && unchanged ? '调整条目顺序' : (nextCategory !== orig.category ? '调整简历章节归类' : '优化表述结构与岗位贴合度')),
       category: nextCategory,
       title: nextTitle,
       role: nextRole,
       period: nextPeriod,
       bullets,
+      ...(moveSpec ? {
+        [moveSpec.pos === 'before' ? 'moveBefore' : 'moveAfter']: moveSpec.index,
+        relativeItemId: currentItems[moveSpec.index].id,
+        relativeItemTitle: currentItems[moveSpec.index].title,
+      } : {}),
       ...(newMetrics.length ? { unverifiedMetrics: newMetrics.slice(0, 5) } : {}),
     });
     if (patches.length >= MAX_CHAT_PATCHES) break;

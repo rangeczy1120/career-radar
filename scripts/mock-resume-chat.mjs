@@ -24,7 +24,7 @@ const SECTION_BY_WORD = [
 
 const GENERIC_BIGRAMS = new Set(['产品','经理','角色','职位','职务','标题','时间','日期','经历','条目','项目','比赛','竞赛','校园','章节','分类','要点','内容','能力','数据','分析','优化','精简','压缩','突出','强调','修改','改成','删除','新增','添加','补充','模板','字体','排版','工作','实习','技能','其他','教育','生成','简历','版本','调整','移动','不要','放大','夸大','编造','帮我','一下','可以','怎么','什么','需要','如果','以及','然后']);
 const CATEGORY_TITLES = '教育背景 / 实习经历 / 项目经历 / 比赛经历 / 校园经历 / 技能与证书 / 其他信息';
-const HELP = `我可以帮你：改写/精简/增删要点、修改标题/角色/时间、把条目换到其他章节（${CATEGORY_TITLES}）、移除不想要的条目，或诊断当前简历。`;
+const HELP = `我可以帮你：改写/精简/增删要点、修改标题/角色/时间、调整条目顺序（如「把主席挪到新媒体部上面」）、把条目换到其他章节（${CATEGORY_TITLES}）、移除不想要的条目，或诊断当前简历。`;
 
 function cleanText(value) {
   return String(value ?? '').replace(/\r?\n/g, ' ').replace(/\s+/g, ' ').trim();
@@ -103,11 +103,81 @@ export function mockResumeChat(data) {
 
   // 2) 版式 / 模板 / 导出类：对话做不了，指引到对应区域
   const asksCompress = /(压缩|精简|缩短|瘦身|压到一页|缩到一页|精简到一页|一页内|太长了|超页|超出一页)/.test(message);
-  if (!asksCompress && /(模板|字体|字号|排版|页边距|边距|页眉|页脚|颜色|配色|照片|头像|导出|下载|发送给|投递|两页|二页|2\s*页|多一页|加一页|分页|调整顺序|换顺序|顺序)/.test(message)) {
+  if (!asksCompress && /(模板|字体|字号|排版|页边距|边距|页眉|页脚|颜色|配色|照片|头像|导出|下载|发送给|投递|两页|二页|2\s*页|多一页|加一页|分页)/.test(message)) {
     return {
       reply: '这部分不在「对话改简历」的能力范围内：我只能修改简历正文（标题、角色、时间、要点和章节归属）。模板、字体、页边距、颜色与导出请在右侧「WORD 模板与导出」区域操作；需要直接改文字可切到「直接编辑文字」。',
       patches: [],
     };
+  }
+
+  // 1.8) 调整条目顺序：把 A 挪到 B 上面 / 下面，或把 A 放到最前 / 最后
+  {
+    const relocate = message.match(/^(?:请|帮我)?(?:把|将)?\s*(.+?)\s*(?:挪|移动|移到|挪到|放|放到|调|调整|提|排)(?:到|至|成)?\s*(最前面|最后面|最前|最后|首位|末尾|第一个|最后一个)\s*[。.!！]?$/);
+    const relative = message.match(/^(?:请|帮我)?(?:把|将)?\s*(.+?)\s*(?:挪|移动|移到|挪到|放|放到|调|调整|提|排)(?:到|至)?\s*(.+?)\s*(?:的)?\s*(上面|前面|之前|上方|后面|下面|之后|下方)\s*[。.!！]?$/);
+    const findPhraseItem = rawPhrase => {
+      const phrase = cleanText(rawPhrase).replace(/^(?:把|将|请把|帮我|简历里的|那个|这个)/, '').replace(/(?:这?一段|这一条|条目|经历|项目|部分|的)$/, '').trim();
+      if (!phrase) return null;
+      let best = null;
+      let bestScore = 0;
+      for (const item of items) {
+        const title = cleanText(item.title);
+        const role = cleanText(item.role);
+        const tags = cleanText(item.tags);
+        const label = itemLabel(item);
+        let score = 0;
+        if (title && (title.includes(phrase) || phrase.includes(title))) {
+          const ratio = title.length ? Math.min(1, phrase.length / title.length) : 0;
+          score = Math.max(score, 4 + ratio * 4);
+        }
+        if (role.includes(phrase) || tags.includes(phrase)) score = Math.max(score, 5);
+        if (label.includes(phrase)) score = Math.max(score, 4);
+        if (title.split(/[\s·・/／|｜—–\-]+/).some(seg => seg.length >= 2 && (seg.includes(phrase) || phrase.includes(seg)))) score = Math.max(score, 4);
+        if (!score) {
+          const chars = [...phrase].filter(ch => /[一-鿿A-Za-z0-9]/.test(ch));
+          if (chars.length && chars.every(ch => (title + role + tags).includes(ch))) score = 2;
+        }
+        if (score > bestScore) { bestScore = score; best = item; }
+      }
+      return best;
+    };
+    if (relocate) {
+      const from = findPhraseItem(relocate[1]);
+      if (from) {
+        const toFirst = /^(?:最前|最前面|首位|第一个)$/.test(relocate[2]);
+        const sameCat = items.filter(it => it.category === from.category && it.itemIndex !== from.itemIndex);
+        if (sameCat.length) {
+          const ref = toFirst ? sameCat[0] : sameCat[sameCat.length - 1];
+          const fromTitle = cleanText(from.title) || itemLabel(from);
+          const refTitle = cleanText(ref.title) || itemLabel(ref);
+          return {
+            reply: `明白，将把「${fromTitle}」移到${toFirst ? '最前面' : '最后面'}（位于「${refTitle}」${toFirst ? '之前' : '之后'}）。点击下方「应用到简历」后才会写入简历并更新左侧预览（支持撤销）。`,
+            patches: [{
+              itemIndex: from.itemIndex ?? 0, itemId: from.id, relativeItemId: ref.id, relativeItemTitle: refTitle,
+              [toFirst ? 'moveBefore' : 'moveAfter']: ref.itemIndex ?? 0,
+              reason: `把「${fromTitle.slice(0, 14)}」移到${toFirst ? '最前面' : '最后面'}`,
+              bullets: from.bullets || [],
+            }],
+          };
+        }
+      }
+    } else if (relative) {
+      const from = findPhraseItem(relative[1]);
+      const ref = findPhraseItem(relative[2]);
+      if (from && ref && from.itemIndex !== ref.itemIndex) {
+        const after = /^(?:后面|下面|之后|下方)$/.test(relative[3]);
+        const fromTitle = cleanText(from.title) || itemLabel(from);
+        const refTitle = cleanText(ref.title) || itemLabel(ref);
+        return {
+          reply: `明白，将把「${fromTitle}」移到「${refTitle}」${after ? '之后' : '之前'}。点击下方「应用到简历」后才会写入简历并更新左侧预览（支持撤销）。`,
+          patches: [{
+            itemIndex: from.itemIndex ?? 0, itemId: from.id, relativeItemId: ref.id, relativeItemTitle: refTitle,
+            [after ? 'moveAfter' : 'moveBefore']: ref.itemIndex ?? 0,
+            reason: `把「${fromTitle.slice(0, 14)}」移到「${refTitle.slice(0, 14)}」${after ? '之后' : '之前'}`,
+            bullets: from.bullets || [],
+          }],
+        };
+      }
+    }
   }
 
   // 删除某条要点（不删除整段经历）的识别放在要点操作里；整段移除在后面处理
