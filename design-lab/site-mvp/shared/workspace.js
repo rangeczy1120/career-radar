@@ -239,6 +239,7 @@
       docxOverflow: false,
       assistTab: 'chat',
       chatBusy: false,
+      chatStreaming: null, // { msgId, fullText, revealed } AI 回复逐字显示状态
       chatByJob: {},
       undoStack: [],
       baseline: null, // { jobKey, items, name, contact, target } 最近一次生成/打开时的快照（一键重置）
@@ -431,8 +432,8 @@
       updateStatus('正在保存草稿…', '保存中…', 'info');
       draftSaveTimer = setTimeout(() => {
         const saved = saveDraftForCurrentJob();
-        if (saved) updateStatus('草稿已自动保存', '已保存', 'ok');
-        else updateStatus('草稿保存失败，请检查浏览器存储', '保存失败', 'err');
+        if (saved) updateStatus('草稿已保存', '已保存', 'ok');
+        else updateStatus('草稿保存失败', '保存失败', 'err');
       }, 800);
     }
     // 离开页面前同步落盘，避免未保存内容丢失
@@ -808,8 +809,8 @@
       if (paper) paper.hidden = next !== 'edit';
       if (stageHint) {
         stageHint.textContent = next === 'docx'
-          ? '当前直接渲染导出级 .docx Word 文档（还原真实页边距、字体、制表位与 A4 分页）；可切至「直接编辑文字」手改，或在右侧与 AI 助手对话修改。'
-          : '直接编辑模式：点击姓名、联系方式、经历标题、角色、时间或任一要点即可修改；切回「Word 实景预览」即可查看真实 Word 排版。';
+          ? '可切换「直接编辑文字」手改，或让右侧 AI 助手修改。'
+          : '点击任意文字即可修改；切回「Word 实景预览」查看真实 Word 排版。';
       }
       if (next === 'docx') {
         refreshDocxPreview();
@@ -1236,10 +1237,12 @@
       return parts.join('；');
     }
 
-    function renderChatMessages() {
+    function renderChatMessages({ scrollMode = 'preserve', anchorId = '' } = {}) {
       if (!chatStream) return;
       syncUndoButton();
       syncResetButton();
+      const prevScrollTop = chatStream.scrollTop;
+      const wasAtBottom = chatStream.scrollHeight - chatStream.scrollTop - chatStream.clientHeight < 36;
       const list = currentChatList();
       const job = currentJob();
       const welcome = `<div class="chat-msg chat-msg--ai">
@@ -1252,8 +1255,12 @@
       const itemsNow = activePreviewItems();
       const renderRow = msg => {
         if (msg.role === 'user') {
-          return `<div class="chat-msg chat-msg--user"><div class="chat-bubble">${esc(msg.content)}</div></div>`;
+          return `<div class="chat-msg chat-msg--user" data-chat-msg="${esc(msg.id)}"><div class="chat-bubble">${esc(msg.content)}</div></div>`;
         }
+        const streamingNow = Boolean(state.chatStreaming && state.chatStreaming.msgId === msg.id);
+        const shownContent = streamingNow
+          ? state.chatStreaming.fullText.slice(0, state.chatStreaming.revealed)
+          : msg.content;
         const patches = Array.isArray(msg.patches) ? msg.patches : [];
         const unappliedCount = patches.filter(p => !p.applied).length;
         const anyApplied = patches.some(p => p.applied);
@@ -1264,7 +1271,7 @@
             : patches.length
               ? MOO_AVATAR.resume
               : MOO_AVATAR.wave;
-        const patchesHtml = patches.length ? `
+        const patchesHtml = !streamingNow && patches.length ? `
           <div class="chat-patches">
             ${patches.length > 1 ? `
               <div class="chat-patch-head-bar">
@@ -1348,10 +1355,10 @@
             }).join('')}
           </div>` : '';
 
-        return `<div class="chat-msg chat-msg--ai${msg.error ? ' is-error' : ''}">
+        return `<div class="chat-msg chat-msg--ai${msg.error ? ' is-error' : ''}${streamingNow ? ' is-streaming' : ''}" data-chat-msg="${esc(msg.id)}">
           <div class="chat-ai-row">
             <img class="chat-moo-avatar" src="${avatarSrc}" alt="哞工助手" width="38" height="38">
-            <div class="chat-bubble">${esc(msg.content)}</div>
+            <div class="chat-bubble">${esc(shownContent)}</div>
           </div>
           ${patchesHtml}
         </div>`;
@@ -1371,7 +1378,7 @@
 
       const rows = list.map(renderRow).join('');
 
-      const thinking = state.chatBusy
+      const thinking = state.chatBusy && !state.chatStreaming
         ? `<div class="chat-msg chat-msg--ai">
             <div class="chat-ai-row">
               <img class="chat-moo-avatar is-thinking" src="${MOO_AVATAR.thinking}" alt="哞工正在思考" width="38" height="38">
@@ -1415,10 +1422,69 @@
       } else {
         chatStream.innerHTML = bulkBar + welcome + rows + thinking;
       }
-      chatStream.scrollTop = chatStream.scrollHeight;
+      // 滚动策略：发送后贴底；AI 回复出现时锚定到回复顶部（从上往下看）；其余渲染保持用户当前位置
+      const escapeId = id => (window.CSS && CSS.escape ? CSS.escape(String(id)) : String(id).replace(/["\\]/g, '\\$&'));
+      if (scrollMode === 'bottom') {
+        chatStream.scrollTop = chatStream.scrollHeight;
+      } else if (scrollMode === 'anchor' && anchorId) {
+        const el = chatStream.querySelector(`[data-chat-msg="${escapeId(anchorId)}"]`);
+        if (el) {
+          const box = chatStream.getBoundingClientRect();
+          const r = el.getBoundingClientRect();
+          chatStream.scrollTop = Math.max(0, chatStream.scrollTop + (r.top - box.top) - 8);
+        } else {
+          chatStream.scrollTop = chatStream.scrollHeight;
+        }
+      } else if (wasAtBottom) {
+        chatStream.scrollTop = chatStream.scrollHeight;
+      } else {
+        chatStream.scrollTop = prevScrollTop;
+      }
       $$('.chat-quick-chip').forEach(btn => { btn.disabled = state.chatBusy; });
       if (chatSendBtn) chatSendBtn.disabled = state.chatBusy;
       syncDraftHistoryUi();
+    }
+
+    /* ---------- AI 回复逐字生成（从上往下） ---------- */
+    let chatStreamTimer = 0;
+    const escapeChatId = id => (window.CSS && CSS.escape ? CSS.escape(String(id)) : String(id).replace(/["\\]/g, '\\$&'));
+    function cancelChatStream() {
+      clearTimeout(chatStreamTimer);
+      chatStreamTimer = 0;
+      state.chatStreaming = null;
+    }
+    function finishChatStream(msg) {
+      clearTimeout(chatStreamTimer);
+      chatStreamTimer = 0;
+      state.chatStreaming = null;
+      state.chatBusy = false;
+      renderChatMessages({ scrollMode: 'preserve' });
+    }
+    function startChatStream(msg) {
+      const full = String(msg.content || '');
+      if (!full) { finishChatStream(msg); return; }
+      state.chatStreaming = { msgId: msg.id, fullText: full, revealed: 0 };
+      renderChatMessages({ scrollMode: 'anchor', anchorId: msg.id });
+      const total = full.length;
+      const tickMs = 20;
+      const perTick = Math.max(3, Math.ceil(total / 70)); // 约 0.7s–1.4s 逐字显示，长文不拖沓
+      const step = () => {
+        if (!state.chatStreaming || state.chatStreaming.msgId !== msg.id) return;
+        state.chatStreaming.revealed = Math.min(total, state.chatStreaming.revealed + perTick);
+        const el = chatStream?.querySelector(`[data-chat-msg="${escapeChatId(msg.id)}"] .chat-bubble`);
+        if (el) {
+          el.textContent = full.slice(0, state.chatStreaming.revealed);
+          const msgEl = el.closest('.chat-msg');
+          if (msgEl && chatStream) {
+            const r = msgEl.getBoundingClientRect();
+            const box = chatStream.getBoundingClientRect();
+            if (r.bottom > box.bottom - 8) chatStream.scrollTop += Math.min(64, r.bottom - box.bottom + 14);
+          }
+        }
+        if (state.chatStreaming.revealed < total) chatStreamTimer = setTimeout(step, tickMs);
+        else chatStreamTimer = setTimeout(() => finishChatStream(msg), 90);
+      };
+      chatStreamTimer = setTimeout(step, 50);
     }
 
 
@@ -1641,7 +1707,7 @@
     }
 
     async function handleSendChat(rawText) {
-      if (state.chatBusy) return;
+      if (state.chatBusy || state.chatStreaming) return;
       const text = String(rawText ?? chatInput?.value ?? '').trim();
       if (!text) {
         chatInput?.focus();
@@ -1664,7 +1730,7 @@
       if (chatInput && rawText === undefined) chatInput.value = '';
       state.chatBusy = true;
       setAssistTab('chat');
-      renderChatMessages();
+      renderChatMessages({ scrollMode: 'bottom' });
 
       const overflowNow = state.previewMode === 'docx'
         ? state.docxOverflow
@@ -1698,24 +1764,26 @@
           applied: false,
           before: snapshotMap.get(Number(p.itemIndex)) || null,
         }));
-        list.push({
+        const aiMsg = {
           id: 'a-' + Date.now(),
           role: 'assistant',
           content: res.reply || '已为你整理如下简历优化建议：',
           patches,
-        });
+        };
+        list.push(aiMsg);
         persistChatHistoryToSession();
+        startChatStream(aiMsg);
       } catch (err) {
-        list.push({
+        const errMsg = {
           id: 'e-' + Date.now(),
           role: 'assistant',
           error: true,
           content: err.message || 'AI 助手暂时无法响应，请稍后重试。',
           patches: [],
-        });
-      } finally {
+        };
+        list.push(errMsg);
         state.chatBusy = false;
-        renderChatMessages();
+        renderChatMessages({ scrollMode: 'anchor', anchorId: errMsg.id });
       }
     }
 
@@ -1765,7 +1833,7 @@
         const overflow = state.previewMode === 'docx'
           ? Boolean(docxRes?.overflow)
           : Boolean(paper && paper.scrollHeight > paper.clientHeight + 4);
-        updateStatus('草稿已就绪并自动保存 · 可在右侧对话微调或直接编辑', '岗位定制', 'ok');
+        updateStatus('简历已生成并保存', '已生成', 'ok');
         if (overflow && !trim) {
           // 不再自动删减内容：保留你的全部原句，只提示超页，由你决定是否精简
           const pages = docxRes?.pageCount || 2;
@@ -1916,6 +1984,7 @@
     // Events
     jobSelect?.addEventListener('change', () => {
       // F-07：切换前保留原岗位草稿（含未保存编辑）；只读写本机存储，不产生任何 AI 调用
+      if (state.chatStreaming) { cancelChatStream(); state.chatBusy = false; }
       if (state.selectedJobId && state.draft && state.items.length) saveDraftForCurrentJob();
       state.selectedJobId = jobSelect.value;
       state.draft = null;
@@ -1927,10 +1996,10 @@
       if (restoreDraftForJob(state.selectedJobId)) {
         renderPaper();
         renderSuggestions();
-        updateStatus('已恢复该岗位最近草稿', '已恢复', 'ok');
+        updateStatus('已恢复草稿', '已恢复', 'ok');
         showToast('已恢复该岗位最近保存的草稿。');
       } else {
-        updateStatus('当前为导出 Word 实景预览；可点击「生成简历」或右侧对话微调', '待生成', 'warn');
+        updateStatus('', '待生成', 'warn');
         showToast('已切换目标岗位，右侧 AI 助手已同步切换岗位上下文。');
       }
       renderChatMessages();
@@ -2067,7 +2136,7 @@
           renderJobMeta();
           renderPaper();
           const sync = state.resume.resumeSync;
-          updateStatus('简历已解析并同步到模板', '已同步', 'ok');
+          updateStatus('简历已同步', '已同步', 'ok');
           showToast(`「${file.name}」已解析，同步了基本信息与 ${sync?.detected || 0} 段经历。`);
         } else {
           updateStatus('简历已上传', '已上传', 'ok');
@@ -2137,6 +2206,7 @@
         return;
       }
       if (event.target.closest('[data-action="clear-chat"]')) {
+        if (state.chatStreaming) { cancelChatStream(); state.chatBusy = false; }
         state.chatByJob[chatJobKey()] = [];
         persistChatHistoryToSession();
         renderChatMessages();
@@ -2176,7 +2246,7 @@
           state.items = [];
           renderPdfStatus();
           renderPaper();
-          updateStatus('已删除上传的简历文件', '已删除', 'warn');
+          updateStatus('已删除简历', '已删除', 'warn');
           showToast('已删除已上传的简历文件及摘要。');
         } catch (err) {
           showToast(err.message || '删除简历失败。');
@@ -2287,7 +2357,7 @@
             loadChatHistoryFromSession();
             renderPaper();
             renderChatMessages();
-            updateStatus(`已载入历史版本「${savedVer.title}」`, '已载入版本', 'ok');
+            updateStatus(`已载入版本「${savedVer.title}」`, '已载入', 'ok');
             return;
           }
         }
@@ -2300,9 +2370,9 @@
         if (restoreDraftForJob(state.selectedJobId)) {
           renderPaper();
           renderSuggestions();
-          updateStatus('已恢复最近草稿 · 正在显示导出 Word 实景版式', '已恢复', 'ok');
+          updateStatus('已恢复草稿', '已恢复', 'ok');
         } else {
-          updateStatus('Word 实景预览已就绪 · 可生成岗位定制版或在右侧对话修改', '实景预览', 'ok');
+          updateStatus('', '实景预览', 'ok');
         }
         renderChatMessages();
         if (paramJob) syncResumeUrl();

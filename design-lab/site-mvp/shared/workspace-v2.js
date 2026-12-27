@@ -623,26 +623,21 @@
     function renderResumeReview() {
       const pending = Array.isArray(state.raw?.resumeProjectReview) ? state.raw.resumeProjectReview : [];
       const unassigned = Array.isArray(state.raw?.resumeUnassigned) ? state.raw.resumeUnassigned : [];
-      const coverage = state.raw?.resumeCoverage || null;
-      const coverageHtml = coverage ? `
-        <section class="v2-resume-review v2-resume-coverage" aria-label="简历识别检查">
-          <div class="v2-section-head">
-            <h2>简历识别检查</h2>
-            <span class="v2-coverage-tag" data-kind="${(unassigned.length || coverage.unassignedLines) ? 'warn' : 'ok'}">${(unassigned.length || coverage.unassignedLines) ? `未归类 ${unassigned.length || coverage.unassignedLines} 行` : '原文全部已归类'}</span>
-          </div>
-          <p class="v2-coverage-line">原文 ${coverage.linesTotal} 行 · 已归入经历/基本信息 ${coverage.linesMapped} 行${coverage.ignoredLines ? ` · 招聘信息等已忽略 ${coverage.ignoredLines} 行` : ''}${(unassigned.length || coverage.unassignedLines) ? ` · 未归类 ${unassigned.length || coverage.unassignedLines} 行` : ''}</p>
-          ${unassigned.length ? `<p class="v2-note" style="margin:6px 0 8px">以下原文没有归入任何经历，请选择新建为独立经历或忽略。</p>
-            ${unassigned.map((item, index) => `
-              <div class="v2-review-item" data-unassigned-index="${index}">
-                <div class="v2-review-main">
-                  <strong>${esc(item.section || '未归类')}</strong>
-                  <p>${esc(item.text)}</p>
-                </div>
-                <div class="v2-review-actions">
-                  <button class="v2-btn v2-btn--moss v2-btn--sm" type="button" data-unassigned-decision="create">新建为经历</button>
-                  <button class="v2-btn v2-btn--quiet v2-btn--sm" type="button" data-unassigned-decision="ignore">忽略</button>
-                </div>
-              </div>`).join('')}` : ''}
+      const coverageHtml = unassigned.length ? `
+        <section class="v2-resume-review" aria-label="未归入的经历">
+          <div class="v2-section-head"><h2>未归入的经历</h2></div>
+          <p class="v2-note" style="margin:0 0 10px">以下几段原文还没有归入任何经历，请选择新建为独立经历或忽略。</p>
+          ${unassigned.map((item, index) => `
+            <div class="v2-review-item" data-unassigned-index="${index}">
+              <div class="v2-review-main">
+                <strong>${esc(item.section || '未归类')}</strong>
+                <p>${esc(item.text)}</p>
+              </div>
+              <div class="v2-review-actions">
+                <button class="v2-btn v2-btn--moss v2-btn--sm" type="button" data-unassigned-decision="create">新建为经历</button>
+                <button class="v2-btn v2-btn--quiet v2-btn--sm" type="button" data-unassigned-decision="ignore">忽略</button>
+              </div>
+            </div>`).join('')}
         </section>` : '';
       if (!pending.length) return coverageHtml;
       return `${coverageHtml}
@@ -991,14 +986,10 @@
             console.warn('自动识别 Word 模板失败', tplErr);
           }
         }
-        const cov = data.resumeCoverage || null;
-        const unassignedCount = Array.isArray(data.resumeUnassigned) ? data.resumeUnassigned.length : (cov?.unassignedLines || 0);
-        const covNote = cov ? `（识别检查：原文 ${cov.linesTotal} 行，已归类 ${cov.linesMapped} 行${cov.ignoredLines ? `，忽略招聘信息 ${cov.ignoredLines} 行` : ''}${unassignedCount ? `，未归类 ${unassignedCount} 行` : ''}）${templateNote}` : templateNote;
-        showToast(count
-          ? (pendingCount
-            ? `已从简历导入 ${Math.max(0, count - pendingCount)} 段经历，另有 ${pendingCount} 条疑似重复待复核${covNote}`
-            : `已从简历导入 ${count} 段经历，事实以「待确认」入库${covNote}`)
-          : `简历已上传并同步基础资料；未识别到经历条目${covNote}`);
+        const unassignedCount = Array.isArray(data.resumeUnassigned) ? data.resumeUnassigned.length : (data.resumeCoverage?.unassignedLines || 0);
+        const imported = pendingCount ? Math.max(0, count - pendingCount) : count;
+        const extra = pendingCount ? `，另有 ${pendingCount} 条疑似重复待复核` : (unassignedCount ? `，另有 ${unassignedCount} 条原文未归入经历` : '');
+        showToast(count ? `已从简历导入 ${imported} 段经历${extra}${templateNote}` : `简历已同步，未识别到经历条目${templateNote}`);
       } catch (err) {
         showToast(err.message || '简历导入失败，请重试。');
       } finally {

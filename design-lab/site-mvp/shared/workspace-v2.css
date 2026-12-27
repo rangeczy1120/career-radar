@@ -1481,3 +1481,8 @@ body.is-resizing-assist{cursor:col-resize;user-select:none}
 .dh-detail li{display:flex;justify-content:space-between;gap:8px;color:var(--v2-ink)}
 .dh-detail small{color:var(--v2-muted);white-space:nowrap}
 
+
+/* AI 回复逐字生成光标 */
+.chat-msg.is-streaming .chat-bubble{min-height:1.45em}
+.chat-msg.is-streaming .chat-bubble::after{content:"▍";display:inline-block;margin-left:2px;color:var(--moss);animation:chatCaret 1s steps(2,start) infinite}
+@keyframes chatCaret{to{visibility:hidden}}
