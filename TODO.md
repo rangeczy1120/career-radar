@@ -47,7 +47,7 @@
 
 ## P1 — 发布与工程
 
-- [ ] **部署到线上**：线上 `career-radar-workbench.netlify.app` 仍是 12-24 旧构建；需站点负责人重新部署 `main`（含 PR #32 与本轮分支合并后）。本地无权操作，需协调。
+- [x] **部署到线上**：已将包含 PR #32 的主分支版本发布至[正式站](https://moowork-career-radar-workbench.netlify.app/app/)。
 - [ ] 业务侧其他分支修复同步（PR #31 回归等）——验证主分支上 `smoke-*.mjs` 全绿（本轮已跑）。
 - [ ] 给本轮分支开 PR 到 `rangeczy1120/career-radar` `main` 并跟进合并（分支 `feat/moowork-ai-resume-ux-20261227`，Fork `yuedou455-afk/career-radar`）。
 - [ ] 简历解析第 ③ 层：AI 抽取兜底 + 原文引文 exact-match 校验（用户尚未明确批准实施）。

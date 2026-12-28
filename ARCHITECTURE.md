@@ -106,7 +106,7 @@ Cloudflare Worker（worker.mjs，构建成 dist/server/index.js）
 - 本地预览：`node scripts/preview-career-profile.mjs [port] [dataDir]`（默认 18777；`preview-storage.mjs` 目录桶存储；`/app/` 静态服务 `design-lab/site-mvp`；模拟身份/登录；支持 `.env` 真实 DeepSeek 与内存异步搜岗执行体）。
 - 构建：`node build.mjs dist/offline.html`（生成 `dist/offline.html`、`dist/server/*`）。
 - 测试：`scripts/smoke-*.mjs`（本地 Worker 级测试，含 `smoke-resume-parser`、`smoke-resume-chat`、`smoke-word-export-layout`、`smoke-career-profile`、`smoke-versions`、`smoke-applications`、`smoke-auth` 等）。
-- 线上：README 记载在线体验 https://career-radar-workbench.netlify.app ；`.openai/hosting.json` 保留早期 Sites 托管配置；部署/环境变量由站点负责人维护（仓库内无 Netlify 配置文件）。本地无 `DEEPSEEK_API_KEY` 时自动退回演示模式。
+- 线上：README 记载在线体验 https://moowork-career-radar-workbench.netlify.app/app/ ；`.openai/hosting.json` 保留早期 Sites 托管配置；部署/环境变量由站点负责人维护（仓库内无 Netlify 配置文件）。本地无 `DEEPSEEK_API_KEY` 时自动退回演示模式。
 - 生产注意：通过可信网关/Sites 注入身份；若直接开放 Worker 需补应用层鉴权；密钥只放环境变量或账号加密存储。
 
 ## 8. 已知边界（来自代码与审计）
