@@ -393,9 +393,19 @@ function paragraphHanging(p) {
   return hanging > 0 ? hanging : 0;
 }
 
+const bulletGlyphOnly = /^[•●▪▸◆]$/;
+// 要点行的项目符号被单独放在第一列（如内置模板「• 制表符 正文」拆成两列）：返回符号列文本，否则返回空串
+function bulletGlyphColumn(row) {
+  if (row.columns.length !== 2) return '';
+  const first = row.raw.slice(row.columns[0].start, row.columns[0].end).trim();
+  return bulletGlyphOnly.test(first) ? first : '';
+}
+
 function fillPoint(row, point) {
   const cleaned = checkedContent(point).replace(/^[•●▪▸◆·]\s*/, '').trim();
-  const hasBulletPrefix = /^[•●▪▸◆]\s/.test(row.text);
+  const glyph = bulletGlyphColumn(row);
+  // 符号列与正文列分开时保留模板自带的符号列，只替换正文列（不再往符号列里塞整条要点）
+  const hasBulletPrefix = !glyph && /^[•●▪▸◆]\s/.test(row.text);
   const hanging = paragraphHanging(row.p);
   const bulletLead = hanging ? '•\t' : '• ';
   const { keyword, text } = splitResumePoint(cleaned);
@@ -404,7 +414,9 @@ function fillPoint(row, point) {
   // 若直接沿用首个 run 的格式会把整条要点染成粗体；取末尾正文 run 才能保留模板正文样式。
   const templateTextRuns = row.runs.filter(run => run.node?.parentNode?.parentNode === row.p && String(run.node.textContent || '').trim());
   const bodyBold = templateTextRuns.length ? runIsBold(templateTextRuns[templateTextRuns.length - 1].node.parentNode) : false;
-  replaceSpans(row, [hasBulletPrefix && !keyword ? bulletLead + text : text]);
+  const bodyText = keyword || glyph ? text : (hasBulletPrefix ? bulletLead + text : text);
+  if (glyph) replaceSpans(row, [glyph, bodyText]);
+  else replaceSpans(row, [bodyText]);
   // 统一剥离该段落中残留的空 run，确保整行严格沿用模板规范字体与字号
   for (const r of list(row.p, 'r')) {
     if (!owned(r, row.p)) continue;
@@ -418,7 +430,7 @@ function fillPoint(row, point) {
     }
     return;
   }
-  const { start, end } = row.columns[0];
+  const { start, end } = glyph ? row.columns[1] : row.columns[0];
   const targetRun = row.runs.find(run => run.end > start && run.start < end && run.node.parentNode?.parentNode === row.p);
   if (!targetRun) return;
   const original = targetRun.node.parentNode;
@@ -473,7 +485,7 @@ export function fillNativeResume(bytes, sections, identity) {
   const headings = main.filter(row => row.kind === 'heading' && !/^(个人简历|求职简历)$/.test(row.cleanText || row.text));
   const content = main.filter(row => row.kind === 'content');
   if (!content.length) throw new TemplateError('这份模板的正文没有可填写的文字段落。');
-  const isBullet = row => list(row.p, 'numPr').some(node => owned(node, row.p)) || /^[•●▪▸◆]\s/.test(row.text);
+  const isBullet = row => list(row.p, 'numPr').some(node => owned(node, row.p)) || /^[•●▪▸◆]\s/.test(row.text) || Boolean(bulletGlyphColumn(row));
   const chapters = headings.map(heading => ({
     heading, lines: content.filter(row => row.section === heading.section),
   })).filter(chapter => chapter.lines.length);
@@ -518,7 +530,8 @@ export function fillNativeResume(bytes, sections, identity) {
     const chapterTitle = styles.find(row => row.columns.length > 1 && !isBullet(row)) ||
       styles.find(row => !isBullet(row));
     const titleStyle = chapterTitle || globalTitle || content[0];
-    const chapterBullet = styles.find(row => row.columns.length === 1 && isBullet(row)) ||
+    // 要点样式优先取该章节的要点行（含「符号列 + 正文列」两列的模板要点行），其次单列正文行，最后才退回标题行
+    const chapterBullet = styles.find(row => row !== chapterTitle && isBullet(row)) ||
       styles.find(row => row !== chapterTitle && row.columns.length === 1) || chapterTitle;
     const bulletStyle = chapterBullet;
     for (const [itemIndex, item] of section.items.entries()) {

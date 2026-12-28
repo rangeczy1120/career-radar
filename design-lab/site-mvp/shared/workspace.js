@@ -128,10 +128,14 @@
     // AI 助手栏可拖动自由缩放：宽度存本机（双击恢复默认）
     const studioResizer = $('[data-studio-resizer]', studio);
     const ASSIST_WIDTH_KEY = 'moowork-assist-width';
-    const defaultAssistWidth = () => (window.innerWidth >= 1360 ? 332 : 304);
+    const defaultAssistWidth = () => (window.innerWidth >= 1360 ? 332 : window.innerWidth >= 1081 ? 304 : 276);
     const clampAssistWidth = value => {
-      const available = (studio.clientWidth || window.innerWidth) - 420;
-      const max = Math.max(280, Math.min(760, available));
+      // 中间预览至少预留约 340px：按当前素材栏宽度（及是否收起）动态计算助手栏上限，保证左右对照着改
+      const vw = window.innerWidth;
+      const leftCol = studio.classList.contains('hide-left') ? 0 : (vw >= 1360 ? 230 : vw >= 1081 ? 216 : vw >= 901 ? 204 : 0);
+      const gaps = leftCol ? 28 : 14;
+      const available = (studio.clientWidth || vw) - leftCol - gaps - 340;
+      const max = Math.max(260, Math.min(760, available));
       return Math.max(260, Math.min(max, Math.round(value)));
     };
     const applyAssistWidth = (value, persist = false) => {
