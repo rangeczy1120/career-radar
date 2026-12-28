@@ -256,8 +256,28 @@
     }
   });
 
+  // 清空本机数据缓存：与服务器端 reset-device 同步，移除所有作用域下的数据键与 AI 对话记录
+  function clearLocalAccountData() {
+    const bases = ['career-radar-saved', 'moowork-resume-versions-v1', 'moowork-applications-v1', 'moowork-todos-v1',
+      'moowork-resume-drafts-v1', 'moowork-resume-draft-history-v1', 'moowork-discover-task', 'moowork-discover-memory-v1'];
+    try {
+      const keys = [];
+      for (let i = 0; i < localStorage.length; i++) keys.push(localStorage.key(i));
+      for (const key of keys) {
+        if (key && bases.some(base => key === base || key.startsWith(base + '-'))) localStorage.removeItem(key);
+      }
+    } catch {}
+    try {
+      const keys = [];
+      for (let i = 0; i < sessionStorage.length; i++) keys.push(sessionStorage.key(i));
+      for (const key of keys) {
+        if (key && key.startsWith('moowork-resume-chat-v1')) sessionStorage.removeItem(key);
+      }
+    } catch {}
+  }
+
   $('[data-account-reset]')?.addEventListener('click', async event => {
-    if (!confirm('确定要清空全部数据吗？\n\n将删除已上传简历、经历库、简历版本、申请记录与收藏，操作不可恢复。')) return;
+    if (!confirm('确定要清空全部数据吗？\n\n将删除已上传简历、经历库、简历版本、申请记录、草稿与 AI 对话记录，操作不可恢复。')) return;
     const btn = event.currentTarget;
     btn.disabled = true;
     btn.textContent = '正在清空…';
@@ -270,6 +290,7 @@
       let data = null;
       try { data = await res.json(); } catch {}
       if (!res.ok) throw new Error(data?.error || '清空失败，请稍后重试。');
+      clearLocalAccountData();
       showMsg('已清空，即将刷新…', 'ok');
       setTimeout(() => location.reload(), 600);
     } catch (err) {

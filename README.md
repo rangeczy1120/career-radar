@@ -88,6 +88,7 @@ node scripts/smoke-career-profile.mjs
 
 ## 文档
 
+- [项目知识库入口](PROJECT_CONTEXT.md)（[产品愿景](PRODUCT_VISION.md) · [需求与状态](PRODUCT_REQUIREMENTS.md) · [设计规范](DESIGN_GUIDELINES.md) · [开发日志](DEVELOPMENT_LOG.md) · [决策记录](DECISION_LOG.md) · [待办](TODO.md)）
 - [架构与功能边界](ARCHITECTURE.md)
 - [数据结构](DATA_SCHEMA.md)
 - [项目资料与经历事实库](docs/career-profile.md)

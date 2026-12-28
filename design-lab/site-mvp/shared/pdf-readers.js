@@ -42,7 +42,7 @@ var ProjectMaterials = (() => {
     readResumeSnapshot: () => readResumeSnapshot
   });
 
-  // node_modules/fflate/esm/browser.js
+  // ../../../../private/tmp/career-radar-pr32/node_modules/fflate/esm/browser.js
   var u8 = Uint8Array;
   var u16 = Uint16Array;
   var i32 = Int32Array;
@@ -1027,6 +1027,7 @@ var ProjectMaterials = (() => {
   var campusHeading = /^(?:(?:校园|组织|社团|学工|学生工作|志愿服务)(?:经历|活动|经验)?|学工[／/与及]校园活动|课外活动|activities|extracurricular(?:activities)?|leadership|volunteer(?:ing|experience)?)[：:]?$/i;
   var skillsHeading = /^(?:(?:专业|技术|个人)?技[能巧](?:(?:与|及|和|[、／/])?证书)?|资格证书|skills|certifications)[：:]?$/i;
   var otherHeading = /^(?:(?:比赛|竞赛|实习|工作|校园|组织|社会实践|志愿服务|活动|培训|游戏|兴趣|爱好|特长)(?:经历|经验|爱好)?|(?:专业|技术|个人)?技能(?:与证书|及证书|证书)?|其他(?:信息)?|资格证书|个人(?:简介|总结|兴趣|爱好)|所获荣誉|获奖情况|获奖(?:经历|奖项)?|荣誉(?:奖项)?|奖项|语言能力|(?:work|professional|internship)experience|gamingexperience|gameexperience|hobbies|interests|activities|skills|awards|certifications)[：:]?$/i;
+  var ignoredHeading = /^(?:招聘岗位信息|岗位信息|职位信息|招聘信息|目标岗位信息|目标岗位|职位描述|岗位职责|工作职责|岗位责任|任职要求|任职资格|岗位要求|岗位条件|团队介绍|公司介绍|企业介绍|关于我们|投递方式|内推信息|招聘流程|招聘说明|备注|来源|数据来源)[：:]?$/i;
   var monthNum = "20\\d{2}\\s*[.\u5E74/\\-]\\s*(?:1[0-2]|0?[1-9])(?:\u6708)?";
   var enMonths = "jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t|tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?";
   var monthEn = "(?:" + enMonths + ")\\.?\\s+20\\d{2}";
@@ -1036,7 +1037,7 @@ var ProjectMaterials = (() => {
   var dateUnitLoose = "(?:" + monthNum + "|" + monthEnLoose + ")";
   var dateUnitEnd = "(?:" + monthNum + "|" + monthEn + "|\u81F3\u4ECA|\u4ECA|Present)";
   var datePrefix = new RegExp("^(" + dateUnitStart + "(?:" + dateRange + dateUnitEnd + ")?)\\s*", "i");
-  var dateEnd = new RegExp("(?:\\s+|[\uFF08(])(" + dateUnitLoose + "(?:" + dateRange + dateUnitEnd + ")?)(?:\\s*[\uFF08(](?:expected|\u9884\u8BA1)[\uFF09)])?[\uFF09)]?$", "i");
+  var dateEnd = new RegExp("(?:\\s+|[\uFF08(])(" + dateUnitLoose + "(?:" + dateRange + dateUnitEnd + ")?)(?:\\s*[\uFF08(](?:expected|\u9884\u8BA1)[\uFF09)])?(?:\\s*[\uFF08(][^\uFF09)]{1,24}[\uFF09)])?(?:\\s*[\xB7\u2022\uFF5C|]\\s*[^\xB7\u2022\uFF5C|,\uFF0C\u3002;\uFF1B]{1,32})?[\uFF09)]?$", "i");
   var puaBullet = /^[\uE000-\uF8FF\u25A0-\u25FF\u2022\u2023\u25E6\u2043\u2219]+\s*/u;
   var strayPua = /[\uE000-\uF8FF]/gu;
   var bullet = /^(?:[•●▪▸◆·]|[-–—*]\s)/;
@@ -1048,6 +1049,12 @@ var ProjectMaterials = (() => {
     line = line.replace(/([《「『【（(])\s+/g, "$1").replace(/\s+([》」』】）)])/g, "$1").replace(/\s+([，。、；：？！])/g, "$1").replace(/([，。、；：？！])\s+/g, "$1").replace(/([㐀-鿿])\s*([,;:?!])\s*/g, (match, prev, punct) => prev + (halfToFull[punct] || punct)).replace(/([0-9])\s*([,;:?!])\s*(?=[㐀-鿿])/g, (match, prev, punct) => prev + (halfToFull[punct] || punct)).replace(/([，。、；：？！])\s+(?=[A-Za-z0-9])/g, "$1").replace(/([A-Za-z0-9%)\]])\s*([,;])\s*(?=[㐀-鿿])/g, (match, prev, punct) => prev + (halfToFull[punct] || punct)).replace(/([A-Za-z0-9])\s+-\s+([A-Za-z0-9])/g, "$1-$2").replace(/(\d)\s+([A-Z]{1,2})(?![A-Za-z])/g, "$1$2").replace(/([A-Za-z]{4,}) s(?=[,.;:)\]\s]|$)/g, "$1s");
     if (puaBullet.test(line)) line = "\u2022 " + line.replace(puaBullet, "").trim();
     return line.replace(strayPua, "").replace(/\s+/g, " ").trim();
+  }
+  function isIgnoredHeading(line) {
+    if (line.length > 24) return false;
+    const compact = line.replace(/\s+/g, "");
+    const label = compact.replace(/[A-Za-z&＆·|｜].*$/, "");
+    return ignoredHeading.test(label) || ignoredHeading.test(compact);
   }
   function sectionType(line) {
     const compact = line.replace(/\s+/g, "").toLowerCase();
@@ -1069,7 +1076,7 @@ var ProjectMaterials = (() => {
     return trailing ? { period: trailing[1], title: line.slice(0, trailing.index).trim() } : null;
   }
   var closedSentence = /[。！？!?…]\s*[」』"'）)]?$/;
-  var cjkChar = /[\u3400-\u9FFF\uF900-\uFAFF]/;
+  var cjkChar = /[㐀-鿿豈-﫿]/;
   function joinWrapped(prev, next) {
     const last = prev.slice(-1);
     const first = next.slice(0, 1);
@@ -1090,9 +1097,115 @@ var ProjectMaterials = (() => {
   }
   var awardHint = /(?:奖|杯|竞赛|大赛|挑战赛|cup|award|prize|honorable|mention|contest|finalist|冠军|亚军|季军|优秀|入围)/i;
   var roleTail = /(?:^|[\s·｜|—–、,，]+)(项目组长|项目负责人|组长|负责人|队长|主席|部长|助理)\s*$/;
+  var roleKeyword = /(?:主席|部长|副部长|干事|负责人|组长|队长|成员|助理|实习|运营|策划|设计|交互|开发|工程|研究|分析|创作|主讲|团长|社长|会长|委员|主管|经理|专员|顾问|教练|leader|lead|intern|assistant|manager|engineer|designer|director|coordinator|member|head)/i;
+  var notRoleStart = /^(?:负责|参与|完成|搭建|实现|协助|主导|组织|策划并|制作|撰写|维护|设计并|通过|针对|为|在)/;
   function splitAwardTitle(title) {
     const parts = String(title || "").split(/[|｜]/).map((part) => part.trim()).filter(Boolean);
     return parts.length > 1 && parts.every((part) => part.length >= 2 && awardHint.test(part)) ? parts : null;
+  }
+  var achievementPrefix = /^(?:(?:作品|项目|团队|小组|本人|个人)?\s*(?:荣获|获得|斩获|夺得|获评|被评为|获|摘得)|获奖|荣誉[：:])/;
+  var achievementCore = /(?:特等奖|一等奖|二等奖|三等奖|金奖|银奖|铜奖|优秀奖|优胜奖|佳作奖|创意奖|人气奖|优秀入围奖|入围(?:奖|名单)?|提名奖?|最佳[^，。；;\n]{0,12}奖?|冠军|亚军|季军|殿军|前[一二三1-3]名|第[一二三四五六七八九十百\d]{1,3}名|TOP\s*\d+|(?:省|国家|国|校|院|市)级[^，。；;\n]{0,8}(?:奖|立项|荣誉)|奖学金|(?:优秀|先进)(?:个人|团队|学生|干部|志愿者|毕业生|作品)?|标兵|荣誉称号|立项|结项|专利|软著|著作权)/i;
+  var achievementClauseRe = /((?:团队|作品|项目|小组|个人|本人)?\s*(?:荣获|获得|斩获|夺得|获评|被评为|获|摘得|取得|入选)[^。；;\n]{0,48}?(?:特等奖|一等奖|二等奖|三等奖|金奖|银奖|铜奖|优秀奖|优胜奖|佳作奖|创意奖|人气奖|优秀入围奖|入围奖|入围|提名奖?|最佳[^。；;\n]{0,12}奖?|冠军|亚军|季军|殿军|前[一二三1-3]名|第[一二三四五六七八九十百\d]{1,3}名|TOP\s*\d+|(?:省|国家|国|校|院|市)级[^。；;\n]{0,8}(?:奖|立项|荣誉)|奖学金|标兵|荣誉称号|立项|结项|专利|软著|著作权)(?:[、，,][^。；;\n]{0,18}?(?:入围奖|奖|入围|第[一二三四五六七八九十\d]{1,3}名|等奖))?)/gi;
+  function extractResumeOutcomes(notes) {
+    const lines = String(notes || "").split(/\r?\n/).map((line) => line.replace(/^[•●▪▸◆·]\s*/, "").trim()).filter(Boolean);
+    const out = [];
+    for (const line of lines) {
+      if (achievementPrefix.test(line) && achievementCore.test(line)) {
+        out.push(line);
+        continue;
+      }
+      for (const match of line.matchAll(achievementClauseRe)) {
+        const clause = match[1].replace(/^[，,、；;\s]+|[，,、；;\s]+$/g, "").trim();
+        if (clause && achievementCore.test(clause)) out.push(clause);
+      }
+    }
+    return [...new Set(out)];
+  }
+  function competitionTitleParts(title) {
+    for (const sep of [/\s*[/／|｜]\s*/, /\s*[、,，＆&+＋]\s*/]) {
+      const parts = String(title || "").split(sep).map((part) => part.trim()).filter(Boolean);
+      if (parts.length > 1) return parts;
+    }
+    return [title];
+  }
+  function competitionTokens(part) {
+    const raw = /* @__PURE__ */ new Set();
+    const abbr = /* @__PURE__ */ new Set();
+    const segments = String(part || "").split(/[\s·・|｜/／,，、＆&+＋()（）—–\-]+/).map((s) => s.trim()).filter((s) => s.length >= 2);
+    for (const seg of segments) raw.add(seg.toLowerCase());
+    for (const run of String(part || "").match(/[一-龥]{4,}/g) || []) {
+      for (const offset of [0, 1]) {
+        const initials = [];
+        for (let i2 = offset; i2 + 1 < run.length; i2 += 2) initials.push(run[i2]);
+        const joined = initials.join("");
+        for (let i2 = 0; i2 < joined.length; i2++) {
+          for (let len = 2; len <= 3 && i2 + len <= joined.length; len++) abbr.add(joined.slice(i2, i2 + len));
+        }
+      }
+    }
+    const generic = /* @__PURE__ */ new Set(["\u9879\u76EE", "\u6BD4\u8D5B", "\u7ADE\u8D5B", "\u5927\u8D5B", "\u6D3B\u52A8", "\u8BA1\u5212", "\u8BBE\u8BA1", "\u7B56\u5212", "\u4EA7\u54C1", "\u521B\u610F", "\u529F\u80FD", "\u5B9E\u8DF5", "\u56E2\u961F", "\u5DE5\u4F5C"]);
+    return { raw: [...raw].filter((t) => !generic.has(t)), abbr: [...abbr].filter((t) => !generic.has(t)) };
+  }
+  function normalizedForSimilarity(text) {
+    return String(text || "").toLowerCase().replace(/[^一-龥a-z0-9]/g, "");
+  }
+  function bigramDice(a, b) {
+    if (a.length < 2 || b.length < 2) return 0;
+    const grams = (s) => {
+      const map = /* @__PURE__ */ new Map();
+      for (let i2 = 0; i2 < s.length - 1; i2++) {
+        const g = s.slice(i2, i2 + 2);
+        map.set(g, (map.get(g) || 0) + 1);
+      }
+      return map;
+    };
+    const ga = grams(a);
+    const gb = grams(b);
+    let overlap = 0;
+    let totalA = 0;
+    let totalB = 0;
+    for (const count of ga.values()) totalA += count;
+    for (const count of gb.values()) totalB += count;
+    for (const [g, count] of ga) overlap += Math.min(count, gb.get(g) || 0);
+    return totalA + totalB ? 2 * overlap / (totalA + totalB) : 0;
+  }
+  function scoreLineForPart(line, part) {
+    const low = String(line || "").toLowerCase();
+    const { raw, abbr } = competitionTokens(part);
+    let score = 0;
+    for (const token of raw) if (token.length >= 2 && low.includes(token)) score = Math.max(score, 20 + Math.min(10, token.length));
+    for (const token of abbr) if (token.length >= 2 && low.includes(token)) score = Math.max(score, 6 + Math.min(6, token.length));
+    score += bigramDice(normalizedForSimilarity(line), normalizedForSimilarity(part)) * 6;
+    return score;
+  }
+  function splitCombinedCompetition(item) {
+    if (item.type !== "competition") return [item];
+    const parts = competitionTitleParts(item.title);
+    if (parts.length < 2 || parts.length > 4 || parts.some((part) => part.length < 2 || !awardHint.test(part))) return [item];
+    const lines = String(item.notes || "").split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+    if (lines.length < parts.length) return [item];
+    const assign = lines.map((line) => {
+      let best = -1;
+      let bestScore = 1.2;
+      parts.forEach((part, idx) => {
+        const score = scoreLineForPart(line, part);
+        if (score > bestScore) {
+          bestScore = score;
+          best = idx;
+        }
+      });
+      return best;
+    });
+    for (let i2 = 0; i2 < assign.length; i2++) if (assign[i2] < 0 && i2 > 0) assign[i2] = assign[i2 - 1];
+    for (let i2 = assign.length - 1; i2 >= 0; i2--) if (assign[i2] < 0 && i2 + 1 < assign.length) assign[i2] = assign[i2 + 1];
+    if (assign.some((idx) => idx < 0)) return [item];
+    const buckets = parts.map((_, idx) => lines.filter((_2, j) => assign[j] === idx));
+    if (buckets.some((bucket) => !bucket.length)) return [item];
+    return parts.map((part, idx) => ({
+      ...item,
+      title: part,
+      notes: clipText(buckets[idx].join("\n"), 4e3)
+    }));
   }
   function enrichResumeItem(item) {
     const title = String(item.title || "").trim();
@@ -1120,12 +1233,22 @@ var ProjectMaterials = (() => {
       const cut = title.slice(0, role.index).replace(/[\s·｜|]+$/, "").trim();
       if (cut.length >= 2) result.title = cut;
     }
+    const noteLines = String(result.notes || "").split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+    if (noteLines.length && !result.tags?.length) {
+      const first = noteLines[0];
+      const roleLike = first.length <= 32 && !/[，,。；;．.!?！？]/.test(first) && !bullet.test(first) && !/^\d/.test(first) && !notRoleStart.test(first) && roleKeyword.test(first);
+      if (roleLike) {
+        result.tags = [first];
+        result.notes = noteLines.slice(1).join("\n");
+      }
+    }
     return result;
   }
-  function groupedProjects(lines, merge = true) {
+  function groupedProjects(lines, merge = true, consumed = null) {
     const groups = [];
     let current = null;
     let pendingTitle = "";
+    let pendingIndex = -1;
     const pushGroup = (title, period) => {
       let clean = String(title || "").trim().slice(0, 120);
       let groupPeriod = period;
@@ -1138,62 +1261,90 @@ var ProjectMaterials = (() => {
       }
       if (clean.length < 2) {
         pendingTitle = "";
-        return;
+        pendingIndex = -1;
+        return false;
       }
       current = { title: clean, notes: [], ...groupPeriod ? { period: groupPeriod } : {} };
       groups.push(current);
       pendingTitle = "";
+      pendingIndex = -1;
+      return true;
+    };
+    const flushPending = (period) => {
+      if (!pendingTitle) return;
+      const ok = pushGroup(pendingTitle, period);
+      if (ok && pendingIndex >= 0) consumed?.add(pendingIndex);
     };
     for (let index = 0; index < lines.length; index++) {
       const line = lines[index];
       if (bullet.test(line)) {
-        if (pendingTitle) pushGroup(pendingTitle);
-        if (current) current.notes.push(line);
+        if (pendingTitle) flushPending();
+        if (current) {
+          current.notes.push(line);
+          consumed?.add(index);
+        }
         continue;
       }
       const date = datedLine(line);
       if (date && date.title) {
+        const before = groups.length;
         const awards = splitAwardTitle(date.title);
         if (awards) {
           for (const part of awards) pushGroup(part, date.period);
         } else pushGroup(date.title, date.period);
+        if (groups.length > before) consumed?.add(index);
         continue;
       }
       if (date && !date.title) {
-        if (pendingTitle) pushGroup(pendingTitle, date.period);
+        if (pendingTitle) flushPending(date.period);
         else if (current && !current.period) current.period = date.period;
+        consumed?.add(index);
         continue;
       }
       if (/^20\d{2}$/.test(line.trim())) {
-        if (pendingTitle) pushGroup(pendingTitle, line.trim());
+        if (pendingTitle) flushPending(line.trim());
         else if (current && !current.period) current.period = line.trim();
+        consumed?.add(index);
         continue;
       }
       const labelled = line.match(/^(?:项目|比赛|竞赛)(?:名称)?\s*[：:]\s*(.+)$/)?.[1];
       if (labelled && (!current || pendingTitle)) {
         pushGroup(labelled);
+        consumed?.add(index);
         continue;
       }
       if (line.length <= 80 && !/[，,。；;．.!?！？]/.test(line)) {
         const nextDate = index + 1 < lines.length ? datedLine(lines[index + 1]) : null;
-        if (!current || /\b20\d{2}\b/.test(line) || nextDate && !nextDate.title) pendingTitle = line;
-        else pushNote(current, line, merge);
+        if (!current || /\b20\d{2}\b/.test(line) || nextDate && !nextDate.title) {
+          pendingTitle = line;
+          pendingIndex = index;
+        } else {
+          pushNote(current, line, merge);
+          consumed?.add(index);
+        }
         continue;
       }
-      if (pendingTitle) pushGroup(pendingTitle);
-      if (current) pushNote(current, line, merge);
-      else pendingTitle = line;
+      if (pendingTitle) flushPending();
+      if (current) {
+        pushNote(current, line, merge);
+        consumed?.add(index);
+      } else {
+        pendingTitle = line;
+        pendingIndex = index;
+      }
     }
-    if (pendingTitle) pushGroup(pendingTitle);
-    return groups.map((item) => ({ title: item.title, ...item.period ? { period: item.period } : {}, notes: clipText(item.notes.join("\n"), 1200) })).slice(0, 24);
+    if (pendingTitle) flushPending();
+    return groups.map((item) => ({ title: item.title, ...item.period ? { period: item.period } : {}, notes: clipText(item.notes.join("\n"), 4e3) })).slice(0, 60);
   }
-  function groupedEducation(lines, merge = true) {
+  function groupedEducation(lines, merge = true, consumed = null) {
     const entries = [];
     let date = "";
-    for (const line of lines) {
+    for (let index = 0; index < lines.length; index++) {
+      const line = lines[index];
       const item = datedLine(line);
       if (item && !item.title) {
         date = item.period;
+        consumed?.add(index);
         continue;
       }
       const text = item?.title || line.replace(bullet, "").trim();
@@ -1202,48 +1353,65 @@ var ProjectMaterials = (() => {
         entries.push({
           school: school[1],
           period: item?.period || date,
-          details: clipText(text.slice(school[0].length).replace(/^[，,、｜|·]\s*/, ""), 400),
+          details: clipText(text.slice(school[0].length).replace(/^[，,、｜|·]\s*/, ""), 800),
           firstDetail: true
         });
         date = "";
-      } else if (entries.length && entries.at(-1).details.length + text.length < 400) {
+        consumed?.add(index);
+      } else if (entries.length && entries.at(-1).details.length + text.length < 800) {
         const entry = entries.at(-1);
         if (!entry.details) entry.details = text;
         else if (merge && !entry.firstDetail && !closedSentence.test(entry.details) && !/^[^:：]{1,24}[:：]/.test(text)) entry.details = joinWrapped(entry.details, text);
         else entry.details += " \xB7 " + text;
         entry.firstDetail = false;
+        consumed?.add(index);
       }
     }
-    return entries.slice(0, 5).map(({ firstDetail, ...entry }) => entry);
+    return entries.slice(0, 12).map(({ firstDetail, ...entry }) => entry);
   }
-  function groupedBullets(lines, merge = true) {
+  function groupedBullets(lines, merge = true, consumed = null) {
     const entries = [];
     let bulleted = false;
-    for (const line of lines) {
+    for (let index = 0; index < lines.length; index++) {
+      const line = lines[index];
       if (bullet.test(line)) {
         bulleted = true;
         entries.push(line.replace(bullet, "").trim());
+        consumed?.add(index);
       } else if (merge && bulleted && entries.length) {
         entries[entries.length - 1] = joinWrapped(entries[entries.length - 1], line);
+        consumed?.add(index);
       } else {
         entries.push(line);
+        consumed?.add(index);
       }
     }
-    return entries.filter(Boolean).slice(0, 6).map((item) => clipText(item, 450));
+    return entries.filter(Boolean).slice(0, 12).map((item) => clipText(item, 1200));
   }
   var campusHint = /(?:学生会|研究生会|学生社团|社团联合会|社联|社团|协会|团委|团总支|团支部|党支部|党总支|班委|班委会|班长|团支书|学习委员|宣传委员|组织委员|生活委员|体育委员|文艺委员|学生助理|辅导员助理|助管|导生|迎新|支教|志愿服务|青年志愿者|志愿者|红十字会|艺术团|礼仪队|主持队|广播站|辩论队|记者团|校友会|校园大使|学生代表|学代会|自管会|朋辈|学生工作)/;
   function parseResumeText(text, { mergeWrapped = true } = {}) {
     const lines = String(text || "").split(/\r?\n/).map(cleanPdfLine).filter(Boolean);
-    const blocks = { header: [], education: [], projects: [], competitions: [], internships: [], campus: [], skills: [], other: [] };
+    const blocks = { header: [], education: [], projects: [], competitions: [], internships: [], campus: [], skills: [], other: [], ignored: [] };
     const otherBlocks = [];
+    const ignoredHeadings = [];
     let current = "header";
     let currentOther = null;
     for (const line of lines) {
+      if (isIgnoredHeading(line)) {
+        current = "ignored";
+        currentOther = null;
+        ignoredHeadings.push(line.replace(/\s+/g, " ").trim());
+        continue;
+      }
       const heading2 = sectionType(line);
       if (heading2) {
         current = heading2;
         currentOther = heading2 === "other" ? { heading: line.replace(/\s+/g, " ").trim(), lines: [] } : null;
         if (currentOther) otherBlocks.push(currentOther);
+        continue;
+      }
+      if (current === "ignored") {
+        blocks.ignored.push(line);
         continue;
       }
       if (current === "other" && currentOther) {
@@ -1262,48 +1430,115 @@ var ProjectMaterials = (() => {
     const competitionHint = /(?:竞赛|大赛|挑战赛|数模|建模|APMCM|杯|cup|competition|award|prize|honorable|finalist|contest)/i;
     const classify = (item, fallback) => {
       const title = String(item?.title || "");
-      if (fallback !== "competition" && campusHint.test(title)) return "campus";
       if (fallback !== "competition" && competitionHint.test(title)) return "competition";
+      if (fallback !== "competition" && campusHint.test(title)) return "campus";
       if (fallback === "other" && campusHint.test(String(item?.notes || ""))) return "campus";
       return fallback;
     };
-    const mapped = (blockLines, fallback) => groupedProjects(blockLines, mergeWrapped).map((item) => enrichResumeItem({ ...item, type: classify(item, fallback) }));
+    const unassigned = [];
+    const addUnassigned = (blockLines, consumed, section) => {
+      for (let i2 = 0; i2 < blockLines.length; i2++) {
+        if (!consumed.has(i2) && blockLines[i2].trim()) unassigned.push({ text: blockLines[i2], section });
+      }
+    };
+    const mapped = (blockLines, fallback, consumed, section) => {
+      const items = groupedProjects(blockLines, mergeWrapped, consumed).map((item) => enrichResumeItem({ ...item, type: classify(item, fallback) }));
+      addUnassigned(blockLines, consumed, section);
+      return items;
+    };
     const otherItems = [];
     for (const block of otherBlocks) {
       const label = block.heading.replace(/\s*[A-Za-z&＆|｜·].*$/, "").replace(/[：:]$/, "").trim() || block.heading;
       const bulletList = block.lines.length > 0 && bullet.test(block.lines[0]);
+      const consumed = /* @__PURE__ */ new Set();
+      if (bulletList && /(?:其他信息|个人信息|个人概况|个人总结|个人简介|自我评价|附加信息|其他)$/.test(label)) {
+        const notes = clipText(block.lines.map((line) => line.replace(bullet, "").trim()).filter(Boolean).join("\n"), 4e3);
+        if (notes) {
+          otherItems.push({ title: "\u4E2A\u4EBA\u5F62\u8C61", notes, type: "other" });
+          block.lines.forEach((_, i2) => consumed.add(i2));
+          addUnassigned(block.lines, consumed, label);
+          continue;
+        }
+      }
       if (!bulletList) {
-        const groups = groupedProjects(block.lines, mergeWrapped);
+        const groups = groupedProjects(block.lines, mergeWrapped, consumed);
         if (groups.length) {
           for (const item of groups) {
             const fallback = /奖|荣誉|冠军|亚军|季军/.test(item.title || "") ? "competition" : "other";
             otherItems.push(enrichResumeItem({ ...item, type: classify(item, fallback) }));
           }
+          addUnassigned(block.lines, consumed, label);
           continue;
         }
       }
       if (block.lines.length && /(?:经历|经验|活动|爱好)$/.test(label)) {
-        const notes = clipText(block.lines.map((line) => line.replace(bullet, "").trim()).filter(Boolean).join("\n"), 1200);
-        if (notes) otherItems.push({ title: label.slice(0, 60), notes, type: classify({ title: label, notes }, "other") });
+        const notes = clipText(block.lines.map((line) => line.replace(bullet, "").trim()).filter(Boolean).join("\n"), 4e3);
+        if (notes) {
+          otherItems.push({ title: label.slice(0, 60), notes, type: classify({ title: label, notes }, "other") });
+          block.lines.forEach((_, i2) => consumed.add(i2));
+        }
       }
+      addUnassigned(block.lines, consumed, label);
     }
+    const eduConsumed = /* @__PURE__ */ new Set();
+    const education = groupedEducation(blocks.education, mergeWrapped, eduConsumed);
+    addUnassigned(blocks.education, eduConsumed, "\u6559\u80B2\u80CC\u666F");
+    const skillsConsumed = /* @__PURE__ */ new Set();
+    const skills = groupedBullets(blocks.skills, mergeWrapped, skillsConsumed);
+    addUnassigned(blocks.skills, skillsConsumed, "\u6280\u80FD");
+    const campusBulletsConsumed = /* @__PURE__ */ new Set();
+    const campus = groupedBullets(blocks.campus, mergeWrapped, campusBulletsConsumed);
+    const projConsumed = /* @__PURE__ */ new Set();
+    const internConsumed = /* @__PURE__ */ new Set();
+    const compConsumed = /* @__PURE__ */ new Set();
+    const campusProjectConsumed = /* @__PURE__ */ new Set();
+    const projects = [
+      ...mapped(blocks.projects, "project", projConsumed, "\u9879\u76EE\u7ECF\u5386"),
+      ...mapped(blocks.internships, "internship", internConsumed, "\u5B9E\u4E60/\u5B9E\u8DF5\u7ECF\u5386"),
+      ...mapped(blocks.competitions, "competition", compConsumed, "\u6BD4\u8D5B\u7ECF\u5386")
+    ];
+    const campusMapped = mapped(blocks.campus, "campus", campusProjectConsumed, "\u6821\u56ED\u6D3B\u52A8");
+    const campusAllConsumed = /* @__PURE__ */ new Set([...campusBulletsConsumed, ...campusProjectConsumed]);
+    const campusRows = unassigned.filter((item) => item.section === "\u6821\u56ED\u6D3B\u52A8");
+    const campusUnassigned = [];
+    for (let i2 = 0; i2 < blocks.campus.length; i2++) {
+      if (!campusAllConsumed.has(i2) && blocks.campus[i2].trim()) campusUnassigned.push({ text: blocks.campus[i2], section: "\u6821\u56ED\u6D3B\u52A8" });
+    }
+    for (const row of campusRows) {
+      const idx = unassigned.indexOf(row);
+      if (idx >= 0) unassigned.splice(idx, 1);
+    }
+    unassigned.push(...campusUnassigned);
+    const rawTextFull = lines.join("\n");
+    const ignoredLines = blocks.ignored.length;
+    const coverage = {
+      linesTotal: lines.length,
+      linesMapped: Math.max(0, lines.length - unassigned.length - ignoredLines),
+      ignoredLines,
+      ignoredSections: [...new Set(ignoredHeadings)].slice(0, 8),
+      unassignedLines: unassigned.length,
+      unassigned: unassigned.slice(0, 80),
+      truncated: rawTextFull.length > 2e4 || unassigned.length > 80 || lines.length > 400
+    };
     return {
       readable: lines.length > 0,
-      rawText: lines.join("\n").slice(0, 7800),
+      rawText: rawTextFull.slice(0, 2e4),
       basics: {
         name,
         contact: [.../* @__PURE__ */ new Set([...phones.slice(0, 1), ...mail.slice(0, 1)])].join(" \xB7 "),
-        education: groupedEducation(blocks.education, mergeWrapped),
-        campus: groupedBullets(blocks.campus, mergeWrapped),
-        skills: groupedBullets(blocks.skills, mergeWrapped)
+        education,
+        campus,
+        skills
       },
       projects: [
-        ...mapped(blocks.projects, "project"),
-        ...mapped(blocks.internships, "internship"),
-        ...mapped(blocks.competitions, "competition"),
-        ...mapped(blocks.campus, "campus"),
+        ...projects.flatMap(splitCombinedCompetition),
+        ...campusMapped.flatMap(splitCombinedCompetition),
         ...otherItems
-      ]
+      ].map((item) => {
+        const outcomes = extractResumeOutcomes(item.notes);
+        return { ...item, ...outcomes.length ? { outcomes } : {} };
+      }),
+      coverage
     };
   }
 

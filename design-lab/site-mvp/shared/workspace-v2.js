@@ -61,10 +61,11 @@
       competition: '比赛经历',
       research: '比赛经历',
       skill: '技能',
-      education: '技能',
+      education: '教育背景',
       other: '其他经历',
     };
     const UI_TO_TYPE = {
+      '教育背景': 'education',
       '项目经历': 'project',
       '实习经历': 'internship',
       '校园活动': 'organization',
@@ -153,9 +154,12 @@
       view: 'list',
       mode: 'view',
       previewMaterial: null,
+      editingFact: null,
       mobileDetail: false,
       busy: false,
       formBaseline: null, // 编辑表单初始展示的文本行（保存时用于区分「用户删除」与「表单未展示」）
+      personaTargetId: '', // 正在编辑的个人形象经历 id（空=新建）
+      eduTargetId: '', // 正在编辑的教育背景经历 id（空=新建）
     };
 
     const typeButtons = $$('[data-type-filter]');
@@ -208,7 +212,13 @@
         status = '待补充'; statusKind = 'warn';
       }
 
+      const isOtherRecord = exp.type === 'other' || exp.type === 'skill';
+      const isEducationRecord = exp.type === 'education';
+      const otherLines = isOtherRecord || isEducationRecord ? activeFacts.map(f => String(f.text || '').trim()).filter(Boolean) : [];
       const summary = brief.overview?.trim()
+        || (isEducationRecord
+          ? (activeFacts.find(f => /(?:专业|学历|本科|学士|硕士|博士|在读)/.test(String(f.text || '')))?.text || '')
+          : '')
         || cleanLine(brief.notes?.trim().split(/\r?\n/)[0])
         || activeFacts.find(f => f.kind === 'background' || f.kind === 'legacy_note')?.text
         || activeFacts[0]?.text
@@ -234,6 +244,23 @@
         activeFacts
           .filter(f => ['outcome', 'credential'].includes(f.kind))
           .forEach(f => outcomes.push(f.text));
+      }
+      if (!outcomes.length) {
+        // 旧数据兜底：自动从事实文本中提取获奖/成就语句，填充成果摘要
+        const achPrefix = /^(?:(?:作品|项目|团队|小组|本人|个人)?\s*(?:荣获|获得|斩获|夺得|获评|被评为|获|摘得|取得|入选)|获奖|荣誉[：:])/;
+        const achCore = /(?:特等奖|一等奖|二等奖|三等奖|金奖|银奖|铜奖|优秀奖|优胜奖|佳作奖|创意奖|人气奖|优秀入围奖|入围(?:奖|名单)?|提名奖?|最佳[^，。；;\n]{0,12}奖?|冠军|亚军|季军|殿军|前[一二三1-3]名|第[一二三四五六七八九十百\d]{1,3}名|TOP\s*\d+|(?:省|国家|国|校|院|市)级[^，。；;\n]{0,8}(?:奖|立项|荣誉)|奖学金|(?:优秀|先进)(?:个人|团队|学生|干部|志愿者|毕业生|作品)?|标兵|荣誉称号|立项|结项|专利|软著|著作权)/i;
+        const achClause = /((?:团队|作品|项目|小组|个人|本人)?\s*(?:荣获|获得|斩获|夺得|获评|被评为|获|摘得|取得|入选)[^。；;\n]{0,48}?(?:特等奖|一等奖|二等奖|三等奖|金奖|银奖|铜奖|优秀奖|优胜奖|佳作奖|创意奖|人气奖|优秀入围奖|入围奖|入围|提名奖?|最佳[^。；;\n]{0,12}奖?|冠军|亚军|季军|殿军|前[一二三1-3]名|第[一二三四五六七八九十百\d]{1,3}名|TOP\s*\d+|(?:省|国家|国|校|院|市)级[^。；;\n]{0,8}(?:奖|立项|荣誉)|奖学金|标兵|荣誉称号|立项|结项|专利|软著|著作权)(?:[、，,][^。；;\n]{0,18}?(?:入围奖|奖|入围|第[一二三四五六七八九十\d]{1,3}名|等奖))?)/gi;
+        const found = [];
+        activeFacts.forEach(f => {
+          const textLine = String(f.text || '').trim();
+          if (!textLine) return;
+          if (achPrefix.test(textLine) && achCore.test(textLine)) { found.push(textLine); return; }
+          for (const m of textLine.matchAll(achClause)) {
+            const clause = String(m[1] || '').replace(/^[，,、；;\s]+|[，,、；;\s]+$/g, '').trim();
+            if (clause && achCore.test(clause)) found.push(clause);
+          }
+        });
+        outcomes.push(...new Set(found));
       }
 
       const facts = (exp.facts || []).map((f, idx) => {
@@ -309,12 +336,15 @@
         title: exp.title,
         type: uiType,
         rawType: exp.type,
+        isOther: isOtherRecord,
+        isEducation: isEducationRecord,
+        otherLines,
         group,
         start: startFmt,
         end: endFmt,
         dates,
         sort,
-        org: exp.organization || (exp.type === 'project' ? '个人 / 团队项目' : '未填写组织'),
+        org: exp.organization || (exp.type === 'project' ? '个人 / 团队项目' : exp.type === 'education' ? '' : '未填写组织'),
         role: (exp.tags && exp.tags.length ? exp.tags.slice(0, 3).join(' · ') : (roleFact ? roleFact.text.slice(0, 24) : uiType)),
         status,
         statusKind,
@@ -421,26 +451,17 @@
           ${hasAny ? '<div style="padding:12px 20px"><button class="v2-textbtn" type="button" data-reset-filters>清除筛选</button></div>' : ''}`;
         return;
       }
-      const groups = [];
-      list.forEach(record => {
-        let group = groups.find(item => item.name === record.group);
-        if (!group) { group = { name: record.group, records: [] }; groups.push(group); }
-        group.records.push(record);
-      });
-      listEl.innerHTML = groups.map(group => `
-        <div class="v2-year">${esc(group.name)}<span>${group.records.length} 段</span></div>
-        ${group.records.map(record => `
+      listEl.innerHTML = list.map(record => `
           <button class="v2-row" type="button" data-select="${esc(record.id)}" aria-current="${String(record.id === state.selected)}">
-            <span class="v2-row-top"><span class="v2-row-type">${esc(record.type)}</span><span>${esc(record.dates)}</span></span>
+            <span class="v2-row-top"><span class="v2-row-type">${esc(record.type)}</span>${record.isOther ? '' : `<span>${esc(record.dates)}</span>`}</span>
             <span class="v2-row-title">${esc(record.title)}</span>
-            <span class="v2-row-org">${esc(record.org)} · ${esc(record.role)}</span>
+            ${record.isOther ? '' : `<span class="v2-row-org">${esc([record.org, record.role].filter(Boolean).join(' · '))}</span>`}
             <span class="v2-row-summary">${esc(record.summary)}</span>
             <span class="v2-row-meta">
               <span class="v2-status" data-kind="${record.statusKind}">${esc(record.status)}</span>
             </span>
           </button>
-        `).join('')}
-      `).join('');
+        `).join('');
     }
 
     function updateRowSelection() {
@@ -450,6 +471,7 @@
     }
 
     function renderView(record) {
+      const pendingCount = record.facts.filter(fact => fact.rawStatus === 'pending').length;
       const facts = record.facts.length ? `
         <table class="v2-facts">
           <thead><tr><th>事实</th><th>来源</th><th>状态</th><th>核验操作</th></tr></thead>
@@ -457,14 +479,35 @@
             const isApproved = ['user_confirmed', 'evidence_checked'].includes(fact.rawStatus);
             const nextStatus = isApproved ? 'pending' : 'user_confirmed';
             const btnLabel = isApproved ? '设为待核' : '本人确认';
+            if (state.editingFact === fact.id) {
+              return `
+              <tr class="is-editing">
+                <td class="fact-main">
+                  <span class="fact-id">${esc(fact.code)}</span><span class="fact-edit-label">修改这条事实</span>
+                  <textarea class="v2-fact-edit" data-fact-edit-input="${esc(fact.id)}" rows="3" aria-label="修改事实内容">${esc(fact.text)}</textarea>
+                  <p class="v2-fact-edit-hint">保存后该事实会重置为「待确认」，请核对后再确认。</p>
+                </td>
+                <td class="fact-source">${esc(fact.source)}</td>
+                <td class="fact-status"><span class="v2-status" data-kind="${fact.kind}">${esc(fact.status)}</span></td>
+                <td class="fact-action">
+                  <span class="fact-actions">
+                    <button class="v2-textbtn" type="button" data-save-fact-edit="${esc(fact.id)}">保存修改</button>
+                    <button class="v2-textbtn" type="button" data-cancel-fact-edit>取消</button>
+                  </span>
+                </td>
+              </tr>`;
+            }
             return `
             <tr>
               <td class="fact-main"><span class="fact-id">${esc(fact.code)}</span><span class="fact-text">${esc(fact.text)}</span></td>
               <td class="fact-source">${esc(fact.source)}</td>
               <td class="fact-status"><span class="v2-status" data-kind="${fact.kind}">${esc(fact.status)}</span></td>
-              <td class="fact-action" style="white-space:nowrap">
-                <button class="v2-textbtn" type="button" data-review-fact="${esc(fact.id)}" data-next-status="${nextStatus}">${btnLabel}</button>
-                ${fact.material ? ` · <button class="v2-textbtn" type="button" data-material="${esc(fact.material)}">查看</button>` : ''}
+              <td class="fact-action">
+                <span class="fact-actions">
+                  <button class="v2-textbtn" type="button" data-review-fact="${esc(fact.id)}" data-next-status="${nextStatus}">${btnLabel}</button>
+                  <button class="v2-textbtn" type="button" data-edit-fact="${esc(fact.id)}">事实有误</button>
+                  ${fact.material ? `<button class="v2-textbtn" type="button" data-material="${esc(fact.material)}">查看</button>` : ''}
+                </span>
               </td>
             </tr>`;
           }).join('')}</tbody>
@@ -506,9 +549,9 @@
         <button class="v2-detail-back" type="button" data-back>${icon('chevron-left')}返回列表</button>
         <div class="v2-detail-head">
           <div class="v2-detail-head-main">
-            <p class="v2-detail-kicker">${esc(record.type)} · ${esc(record.dates)}</p>
+            <p class="v2-detail-kicker">${record.isOther ? esc(record.type) : (record.isEducation && !record.dates ? esc(record.type) : `${esc(record.type)} · ${esc(record.dates)}`)}</p>
             <h2 class="v2-detail-title" tabindex="-1">${esc(record.title)}</h2>
-            <p class="v2-detail-meta"><span>${esc(record.org)}</span><span>${esc(record.role)}</span></p>
+            ${record.isOther ? '' : `<p class="v2-detail-meta">${record.org && record.org !== '未填写组织' ? `<span>${esc(record.org)}</span>` : ''}${record.role && record.role !== record.type && record.role !== '未填写组织' ? `<span>${esc(record.role)}</span>` : ''}</p>`}
           </div>
           <div class="v2-detail-actions">
             <span class="v2-status" data-kind="${record.statusKind}">${esc(record.status)}</span>
@@ -516,7 +559,17 @@
             <button class="v2-btn v2-btn--sm" type="button" data-action="archive">删除</button>
           </div>
         </div>
-        <p class="v2-detail-summary">${esc(record.summary)}</p>
+        ${record.isOther ? `<section class="v2-section">
+          <div class="v2-section-head"><h2>概述</h2></div>
+          ${record.otherLines.length
+            ? `<ul class="v2-bullets">${record.otherLines.map(line => `<li>${esc(line)}</li>`).join('')}</ul>`
+            : '<p class="v2-note">暂无内容，点击「编辑」补充。</p>'}
+        </section>` : record.isEducation ? `<section class="v2-section">
+          <div class="v2-section-head"><h2>教育信息</h2></div>
+          ${record.otherLines.length
+            ? `<ul class="v2-bullets">${record.otherLines.map(line => `<li>${esc(line)}</li>`).join('')}</ul>`
+            : '<p class="v2-note">暂无教育信息，点击「编辑」补充。</p>'}
+        </section>` : `<p class="v2-detail-summary">${esc(record.summary)}</p>
         <section class="v2-section">
           <div class="v2-section-head"><h2>职责与贡献</h2></div>
           ${record.contributions.every(item => item.startsWith('暂无'))
@@ -528,9 +581,12 @@
           ${record.outcomes.every(item => item.startsWith('暂无'))
             ? `<p class="v2-note">${esc(record.outcomes[0])}</p>`
             : `<ul class="v2-bullets">${record.outcomes.map(item => `<li>${esc(item)}</li>`).join('')}</ul>`}
-        </section>
+        </section>`}
         <section class="v2-section">
-          <div class="v2-section-head"><h2>相关事实 <small>${record.facts.length} 条</small></h2></div>
+          <div class="v2-section-head">
+            <h2>相关事实 <small>${record.facts.length} 条</small></h2>
+            ${pendingCount ? `<button class="v2-btn v2-btn--moss v2-btn--sm v2-confirm-all" type="button" data-confirm-all-facts>一键确认全部（${pendingCount} 条待确认）</button>` : ''}
+          </div>
           ${facts}
         </section>
         <section class="v2-section">
@@ -540,6 +596,263 @@
         </section>
         <p class="v2-note" style="margin-top:18px">将事实设为「本人确认」或完善项目简介后，即可在 <a href="resume.html">AI 简历</a> 中选用。</p>
       `;
+    }
+
+    // 教育背景专用表单：学校 / 专业学历 / 时间 / 城市 / 绩点排名 / 荣誉奖学金 / 主要科目 / 其他补充
+    function renderEducationForm(record) {
+      const raw = record?.rawExp;
+      const facts = (raw?.facts || []).filter(f => f.verification?.status !== 'rejected').map(f => String(f.text || '').trim()).filter(Boolean);
+      const stripLabel = (line, re) => line.replace(re, '').trim();
+      const pick = (re, exclude = []) => facts.find(line => re.test(line) && !exclude.some(x => line.includes(x))) || '';
+      const major = (raw?.tags || [])[0] || '';
+      const city = facts.filter(line => /^城市[：:]/.test(line)).map(line => stripLabel(line, /^城市[：:]\s*/)).join('；')
+        || facts.find(line => line.length <= 10 && /(?:中国|省|市|广州|深圳|北京|上海|珠海|校区)/.test(line) && !/\d/.test(line)) || '';
+      const gpaFacts = facts.filter(line => /^(?:GPA|绩点|排名|绩点\s*\/\s*排名|GPA\s*\/\s*排名)[：:]?/i.test(line));
+      const gpa = gpaFacts.map(line => stripLabel(line, /^(?:GPA\s*\/\s*排名|绩点\s*\/\s*排名|GPA|绩点|排名)[：:]?\s*/i)).join('\n');
+      const honorFacts = facts.filter(line => /^(?:荣誉\s*\/\s*奖学金|荣誉|奖学金|获奖|奖项)[：:]/.test(line) || (/奖学金|获奖/.test(line) && !gpaFacts.includes(line)));
+      const honors = honorFacts.map(line => stripLabel(line, /^(?:荣誉\s*\/\s*奖学金|荣誉|奖学金|获奖|奖项)[：:]\s*/)).join('\n');
+      const courseFacts = facts.filter(line => /^(?:主要科目|主修课程|核心课程)[：:]/.test(line));
+      const courses = courseFacts.map(line => stripLabel(line, /^(?:主要科目|主修课程|核心课程)[：:]\s*/)).join('\n');
+      const used = new Set([...gpaFacts, ...honorFacts, ...courseFacts, ...facts.filter(line => /^城市[：:]/.test(line) || line === city || /^专业\s*\/\s*学历[：:]/.test(line))]);
+      const extras = facts.filter(line => !used.has(line) && !/^(?:专业\s*\/\s*学历)[：:]/.test(line)).join('\n');
+      const start = raw?.period?.start?.value || '';
+      const end = raw?.period?.status === 'ongoing' ? '至今' : (raw?.period?.end?.value || '');
+      return `
+        <button class="v2-detail-back" type="button" data-back>${icon('chevron-left')}返回列表</button>
+        <div class="v2-detail-head">
+          <div class="v2-detail-head-main">
+            <p class="v2-detail-kicker">${record ? '编辑教育背景' : '新建教育背景'}</p>
+            <h2 class="v2-detail-title">教育背景</h2>
+          </div>
+        </div>
+        <form class="v2-form" data-edu-form novalidate>
+          <p class="v2-note" style="margin:0 0 10px">填写后会展示在经历库的「教育背景」，并自动写入 AI 简历的教育背景章节。</p>
+          <div class="v2-form-grid">
+            <label class="v2-field">学校名称<input name="school" type="text" value="${record ? esc(raw?.title || '') : ''}" placeholder="如：中山大学岭南学院" required></label>
+            <label class="v2-field">专业 / 学历<input name="major" type="text" value="${esc(major)}" placeholder="如：金融学 · 本科在读"></label>
+            <label class="v2-field">开始时间（如 2023-09）<input name="start" type="text" value="${esc(start)}" placeholder="2023-09"></label>
+            <label class="v2-field">结束时间（留空或填 至今）<input name="end" type="text" value="${esc(end)}" placeholder="2027-06 或 至今"></label>
+            <label class="v2-field">城市（可选）<input name="city" type="text" value="${esc(city)}" placeholder="如：广州"></label>
+            <label class="v2-field">绩点 / 排名<textarea name="gpa" rows="2" placeholder="如：GPA 3.85/4.0，专业排名前 12%">${esc(gpa)}</textarea></label>
+            <label class="v2-field">荣誉 / 奖学金<textarea name="honors" rows="3" placeholder="如：国家奖学金；校优秀学生一等奖学金">${esc(honors)}</textarea></label>
+            <label class="v2-field">主要科目<textarea name="courses" rows="3" placeholder="如：中级微观经济学、公司金融、计量经济学">${esc(courses)}</textarea></label>
+          </div>
+          <label class="v2-field">其他补充（可选）<textarea name="extras" rows="2" placeholder="如：辅修专业、交换经历等">${esc(extras)}</textarea></label>
+          <label style="display:flex;align-items:center;gap:8px;font-size:13px;margin:4px 0 8px">
+            <input type="checkbox" name="autoConfirm" checked>
+            保存后将以上内容标记为「本人确认」（可直接用于 AI 简历生成）
+          </label>
+          <div class="v2-form-actions">
+            <button class="v2-btn v2-btn--primary" type="button" data-save-edu>保存</button>
+            <button class="v2-btn" type="button" data-cancel>取消</button>
+          </div>
+        </form>`;
+    }
+
+    async function saveEducationForm() {
+      if (state.busy) return;
+      const form = $('[data-edu-form]', detailEl);
+      if (!form) return;
+      const school = form.elements.school.value.trim();
+      if (!school) { form.elements.school.focus(); showToast('请填写学校名称。'); return; }
+      let startObj = null;
+      let endObj = null;
+      let periodStatus = 'unknown';
+      try {
+        startObj = parseSchemaDate(form.elements.start.value);
+        const endRaw = form.elements.end.value.trim();
+        if (endRaw === '至今' || endRaw.toLowerCase() === 'ongoing') {
+          periodStatus = 'ongoing';
+          endObj = null;
+        } else if (endRaw) {
+          endObj = parseSchemaDate(endRaw);
+          periodStatus = 'ended';
+        }
+      } catch (err) {
+        showToast(err.message);
+        return;
+      }
+      const readLines = name => String(form.elements[name]?.value || '').split(/\r?\n/).map(line => line.trim().replace(/^[-–—*•·▪▸◆]\s*/, '')).filter(Boolean);
+      const prefixed = (prefix, pattern, lines) => lines.map(line => (pattern.test(line) ? line : `${prefix}${line}`));
+      const city = form.elements.city.value.trim();
+      const major = form.elements.major.value.trim();
+      const gpaLines = prefixed('绩点 / 排名：', /^(?:GPA|绩点|排名|绩点\s*\/\s*排名)[：:]?/i, readLines('gpa'));
+      const honorLines = readLines('honors').map(line => {
+        const stripped = line.replace(/^(?:荣誉\s*\/\s*奖学金|荣誉|奖学金|获奖|奖项)[：:]\s*/, '').trim();
+        return `荣誉 / 奖学金：${stripped}`;
+      });
+      const courseLines = readLines('courses').map(line => {
+        const stripped = line.replace(/^(?:主要科目|主修课程|核心课程)[：:]\s*/, '').trim();
+        return `主要科目：${stripped}`;
+      });
+      const extraLines = readLines('extras').map(line => line.replace(/^(?:其他补充|其他)[：:]\s*/, '').trim());
+      const texts = [
+        ...(city ? [`城市：${city}`] : []),
+        ...(major ? [`专业 / 学历：${major}`] : []),
+        ...gpaLines,
+        ...honorLines,
+        ...courseLines,
+        ...extraLines,
+      ].filter(Boolean);
+      if (!texts.length) {
+        showToast('请至少填写专业、绩点、荣誉/奖学金或主要科目中的一项。');
+        return;
+      }
+      const existing = state.eduTargetId ? state.records.find(r => r.id === state.eduTargetId)?.rawExp : null;
+      const id = existing?.id || crypto.randomUUID();
+      const oldFacts = existing?.facts || [];
+      const byText = new Map(oldFacts.map(f => [String(f.text || '').trim(), f]));
+      const facts = texts.map(text => byText.get(text) ? { ...byText.get(text) } : {
+        id: crypto.randomUUID(), revision: 1,
+        kind: /^荣誉\s*\/\s*奖学金[：:]/.test(text) ? 'outcome' : 'background',
+        text: text.slice(0, 2000), scope: 'individual', provenance: 'manual', evidenceIds: [], verification: { status: 'pending' },
+      });
+      const oldBrief = existing?.brief || {};
+      const experience = {
+        id, type: 'education', title: school.slice(0, 120), state: 'active',
+        period: { start: startObj, end: endObj, status: periodStatus },
+        facts,
+        ...(major ? { tags: [major.slice(0, 80)] } : {}),
+        brief: {
+          overview: '', contribution: '', methods: '',
+          outcomes: honorLines.join('\n'), notes: texts.join('\n'),
+          sourceIds: oldBrief.sourceIds || [], manualFields: [], updatedAt: new Date().toISOString(),
+        },
+      };
+      const autoConfirm = form.elements.autoConfirm?.checked;
+      state.busy = true;
+      showToast('保存中…');
+      try {
+        let updated = await api.postCareerProfile('/edit', { revision: state.revision, experience, evidence: [] });
+        if (autoConfirm) updated = await api.postCareerProfile('/review-all', { revision: updated.revision, experience: id });
+        syncFromProfile(updated);
+        state.selected = id;
+        state.mode = 'view';
+        state.eduTargetId = '';
+        state.previewMaterial = null;
+        state.view = 'list';
+        browserEl.hidden = false;
+        galleryEl.hidden = true;
+        viewButtons.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.view === 'list')));
+        renderToolbar();
+        renderList();
+        renderDetail();
+        showToast('教育背景已保存。');
+      } catch (err) {
+        showToast(err.message || '保存失败，请重试。');
+      } finally {
+        state.busy = false;
+      }
+    }
+
+    // 个人形象专用表单：按内容小标题分层（荣誉 / 技能 / 语言 / 特质 / 兴趣 / 其他补充）
+    function renderPersonaForm(record) {
+      const lines = (record?.rawExp?.facts || [])
+        .filter(f => f.verification?.status !== 'rejected')
+        .map(f => String(f.text || '').trim()).filter(Boolean);
+      const groups = { honors: [], skills: [], langs: [], traits: [], interests: [], others: [] };
+      for (const line of lines) {
+        let m;
+        if ((m = line.match(/^(?:荣誉|所获荣誉|获奖|奖励)[：:]\s*(.*)$/))) groups.honors.push(m[1]);
+        else if ((m = line.match(/^(?:技能|专业技能)[：:]\s*(.*)$/))) groups.skills.push(m[1]);
+        else if ((m = line.match(/^(?:语言|语言能力)[：:]\s*(.*)$/))) groups.langs.push(m[1]);
+        else if ((m = line.match(/^(?:特质|个人特质)[：:]\s*(.*)$/))) groups.traits.push(m[1]);
+        else if ((m = line.match(/^(?:兴趣|爱好|兴趣特长)[：:]\s*(.*)$/))) groups.interests.push(m[1]);
+        else groups.others.push(line);
+      }
+      const val = arr => esc(arr.filter(Boolean).join('\n'));
+      return `
+        <button class="v2-detail-back" type="button" data-back>${icon('chevron-left')}返回列表</button>
+        <div class="v2-detail-head">
+          <div class="v2-detail-head-main">
+            <p class="v2-detail-kicker">${record ? '编辑个人形象' : '新建个人形象'}</p>
+            <h2 class="v2-detail-title">个人形象</h2>
+          </div>
+        </div>
+        <form class="v2-form" data-persona-form novalidate>
+          <p class="v2-note" style="margin:0 0 10px">按你希望 HR 了解的方式填写，没有的项可以留空；保存后会以分层概述展示在经历库中，并可用于 AI 简历的「其他信息」。</p>
+          <div class="v2-form-grid">
+            <label class="v2-field">荣誉 / 奖项<textarea name="honors" rows="3" placeholder="如：国家奖学金；广东省数学竞赛一等奖">${val(groups.honors)}</textarea></label>
+            <label class="v2-field">技能<textarea name="skills" rows="3" placeholder="如：熟悉 AIGC 创作工作流；熟练使用 Excel 做数据分析">${val(groups.skills)}</textarea></label>
+            <label class="v2-field">语言<textarea name="langs" rows="2" placeholder="如：英语 CET-6 537；普通话二级甲等">${val(groups.langs)}</textarea></label>
+            <label class="v2-field">特质<textarea name="traits" rows="2" placeholder="如：热爱游戏与 UGC 内容，数据驱动、逻辑清晰">${val(groups.traits)}</textarea></label>
+            <label class="v2-field">兴趣<textarea name="interests" rows="2" placeholder="如：游戏·恐怖解谜；内容创作与摄影">${val(groups.interests)}</textarea></label>
+            <label class="v2-field">其他补充（可选）<textarea name="others" rows="2" placeholder="其他想展示的内容">${val(groups.others)}</textarea></label>
+          </div>
+          <label style="display:flex;align-items:center;gap:8px;font-size:13px;margin:4px 0 8px">
+            <input type="checkbox" name="autoConfirm" checked>
+            保存后将以上内容标记为「本人确认」（可直接用于 AI 简历生成）
+          </label>
+          <div class="v2-form-actions">
+            <button class="v2-btn v2-btn--primary" type="button" data-save-persona>保存</button>
+            <button class="v2-btn" type="button" data-cancel>取消</button>
+          </div>
+        </form>`;
+    }
+
+    async function savePersonaForm() {
+      if (state.busy) return;
+      const form = $('[data-persona-form]', detailEl);
+      if (!form) return;
+      const readLines = name => String(form.elements[name]?.value || '')
+        .split(/\r?\n/).map(line => line.trim().replace(/^[-–—*•·▪▸◆]\s*/, '')).filter(Boolean);
+      const withPrefix = (prefix, lines) => lines.map(line => new RegExp('^(?:' + prefix + ')[：:]').test(line) ? line : `${prefix}：${line}`);
+      const texts = [
+        ...withPrefix('荣誉', readLines('honors')),
+        ...withPrefix('技能', readLines('skills')),
+        ...withPrefix('语言', readLines('langs')),
+        ...withPrefix('特质', readLines('traits')),
+        ...withPrefix('兴趣', readLines('interests')),
+        ...readLines('others'),
+      ];
+      if (!texts.length) {
+        showToast('请至少填写一项内容（如荣誉、技能、语言、特质或兴趣）。');
+        return;
+      }
+      const existing = state.personaTargetId ? state.records.find(r => r.id === state.personaTargetId)?.rawExp : null;
+      const id = existing?.id || crypto.randomUUID();
+      const oldFacts = existing?.facts || [];
+      const byText = new Map(oldFacts.map(f => [String(f.text || '').trim(), f]));
+      const facts = texts.map(text => byText.get(text) ? { ...byText.get(text) } : {
+        id: crypto.randomUUID(), revision: 1,
+        kind: /^荣誉[：:]/.test(text) ? 'outcome' : 'contribution',
+        text: text.slice(0, 2000), scope: 'unknown', provenance: 'manual', evidenceIds: [], verification: { status: 'pending' },
+      });
+      const honors = texts.filter(t => /^荣誉[：:]/.test(t)).join('\n');
+      const oldBrief = existing?.brief || {};
+      const experience = {
+        id, type: 'other', title: '个人形象', state: 'active',
+        period: { start: null, end: null, status: 'unknown' },
+        facts,
+        brief: {
+          overview: '', contribution: '', methods: '', outcomes: honors,
+          notes: texts.join('\n'), sourceIds: oldBrief.sourceIds || [], manualFields: [], updatedAt: new Date().toISOString(),
+        },
+      };
+      const autoConfirm = form.elements.autoConfirm?.checked;
+      state.busy = true;
+      showToast('保存中…');
+      try {
+        let updated = await api.postCareerProfile('/edit', { revision: state.revision, experience, evidence: [] });
+        if (autoConfirm) updated = await api.postCareerProfile('/review-all', { revision: updated.revision, experience: id });
+        syncFromProfile(updated);
+        state.selected = id;
+        state.mode = 'view';
+        state.personaTargetId = '';
+        state.previewMaterial = null;
+        state.view = 'list';
+        browserEl.hidden = false;
+        galleryEl.hidden = true;
+        viewButtons.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.view === 'list')));
+        renderToolbar();
+        renderList();
+        renderDetail();
+        showToast('个人形象已保存。');
+      } catch (err) {
+        showToast(err.message || '保存失败，请重试。');
+      } finally {
+        state.busy = false;
+      }
     }
 
     function renderForm(record, isNew) {
@@ -568,20 +881,22 @@
             <label class="v2-field">经历名称<input name="title" type="text" value="${isNew ? '' : esc(record.title)}" required></label>
             <label class="v2-field">类型
               <select name="type">
-                ${['项目经历', '实习经历', '校园活动', '比赛经历', '其他经历', '技能'].map(type => `<option${record?.type === type ? ' selected' : ''}>${type}</option>`).join('')}
+                ${['教育背景', '项目经历', '实习经历', '校园活动', '比赛经历', '其他经历', '技能'].map(type => `<option${record?.type === type ? ' selected' : ''}>${type}</option>`).join('')}
               </select>
             </label>
-            <label class="v2-field">开始时间（如 2026-03）<input name="start" type="text" placeholder="2026-03" value="${isNew ? '' : esc(record.start)}"></label>
+            ${record?.isOther
+              ? `<input type="hidden" name="start" value="${isNew ? '' : esc(record.start)}"><input type="hidden" name="end" value="${isNew ? '' : esc(record.end)}"><input type="hidden" name="org" value="${isNew ? '' : esc(raw?.organization || '')}">`
+              : `<label class="v2-field">开始时间（如 2026-03）<input name="start" type="text" placeholder="2026-03" value="${isNew ? '' : esc(record.start)}"></label>
             <label class="v2-field">结束时间（留空或填 至今）<input name="end" type="text" placeholder="2026-06 或 至今" value="${isNew ? '' : esc(record.end)}"></label>
-            <label class="v2-field">组织 / 单位<input name="org" type="text" value="${isNew ? '' : esc(raw?.organization || '')}"></label>
+            <label class="v2-field">组织 / 单位<input name="org" type="text" value="${isNew ? '' : esc(raw?.organization || '')}"></label>`}
             <label class="v2-field">标签 / 关键词（顿号分隔）<input name="tags" type="text" placeholder="Python、AI Agent、数据分析" value="${isNew ? '' : esc((raw?.tags || []).join('、'))}"></label>
           </div>
-          <label class="v2-field">一句话概括 / 项目背景<textarea name="summary" rows="3">${esc(defaultSummary)}</textarea></label>
+          <label class="v2-field">${record?.isOther ? '一句话概述（可选）' : '一句话概括 / 项目背景'}<textarea name="summary" rows="3">${esc(defaultSummary)}</textarea></label>
           <div class="v2-form-grid">
-            <label class="v2-field">职责与贡献（每行一条事实）<textarea name="contributions" rows="5">${esc(defaultContrib)}</textarea></label>
-            <label class="v2-field">成果摘要（每行一条成果）<textarea name="outcomes" rows="5">${esc(defaultOutcomes)}</textarea></label>
+            <label class="v2-field">${record?.isOther ? '内容要点（每行一条，如荣誉 / 技能 / 语言 / 兴趣）' : '职责与贡献（每行一条事实）'}<textarea name="contributions" rows="5">${esc(defaultContrib)}</textarea></label>
+            <label class="v2-field">${record?.isOther ? '荣誉 / 成果（每行一条，可选）' : '成果摘要（每行一条成果）'}<textarea name="outcomes" rows="5">${esc(defaultOutcomes)}</textarea></label>
           </div>
-          <label class="v2-field">技术栈 / 方法（项目/比赛推荐填写）<input name="methods" type="text" value="${esc(defaultMethods)}" placeholder="如：Python、SQL、数据分析"></label>
+          <label class="v2-field"${record?.isOther ? ' style="display:none"' : ''}>技术栈 / 方法（项目/比赛推荐填写）<input name="methods" type="text" value="${esc(defaultMethods)}" placeholder="如：Python、SQL、数据分析"></label>
           <label style="display:flex;align-items:center;gap:8px;font-size:13px;margin:4px 0 8px">
             <input type="checkbox" name="autoConfirm" checked>
             保存后将本次填写的事实标记为「本人确认」（可直接用于 AI 简历生成）
@@ -594,7 +909,58 @@
         </form>`;
     }
 
+    function renderResumeReview() {
+      const pending = Array.isArray(state.raw?.resumeProjectReview) ? state.raw.resumeProjectReview : [];
+      const unassigned = Array.isArray(state.raw?.resumeUnassigned) ? state.raw.resumeUnassigned : [];
+      const coverageHtml = unassigned.length ? `
+        <section class="v2-resume-review" aria-label="未归入的经历">
+          <div class="v2-section-head"><h2>未归入的经历</h2></div>
+          <p class="v2-note" style="margin:0 0 10px">以下几段原文还没有归入任何经历，请选择新建为独立经历或忽略。</p>
+          ${unassigned.map((item, index) => `
+            <div class="v2-review-item" data-unassigned-index="${index}">
+              <div class="v2-review-main">
+                <strong>${esc(item.section || '未归类')}</strong>
+                <p>${esc(item.text)}</p>
+              </div>
+              <div class="v2-review-actions">
+                <button class="v2-btn v2-btn--moss v2-btn--sm" type="button" data-unassigned-decision="create">新建为经历</button>
+                <button class="v2-btn v2-btn--quiet v2-btn--sm" type="button" data-unassigned-decision="ignore">忽略</button>
+              </div>
+            </div>`).join('')}
+        </section>` : '';
+      if (!pending.length) return coverageHtml;
+      return `${coverageHtml}
+        <section class="v2-resume-review" aria-label="简历同步待复核">
+          <div class="v2-section-head"><h2>简历同步待复核 <small>${pending.length} 条</small></h2></div>
+          <p class="v2-note" style="margin:0 0 10px">以下条目来自你上传的简历，系统发现它可能与已有经历相似。请选择新建为独立经历、合并到已有经历或忽略。</p>
+          ${pending.map(item => `
+            <div class="v2-review-item" data-resume-project="${esc(item.key)}">
+              <div class="v2-review-main">
+                <strong>${esc(item.title)}</strong>
+                <span class="v2-review-meta">${esc(item.period || '未填写时间')} · ${item.type === 'organization' ? '校园活动' : item.type === 'competition' ? '比赛经历' : item.type === 'internship' ? '实习经历' : '项目经历'}</span>
+                <p>${esc(String(item.notes || '').split(/\r?\n/)[0] || '')}</p>
+                ${(item.matches && item.matches.length) ? `<label class="v2-review-target">合并到 <select data-review-target>${item.matches.map(match => `<option value="${esc(match.id)}">${esc(match.title)}</option>`).join('')}</select></label>` : ''}
+              </div>
+              <div class="v2-review-actions">
+                <button class="v2-btn v2-btn--moss v2-btn--sm" type="button" data-review-decision="create">新建为独立经历</button>
+                ${(item.matches && item.matches.length) ? `<button class="v2-btn v2-btn--sm" type="button" data-review-decision="link">合并到所选经历</button>` : ''}
+                <button class="v2-btn v2-btn--quiet v2-btn--sm" type="button" data-review-decision="ignore">忽略</button>
+              </div>
+            </div>`).join('')}
+        </section>`;
+    }
+
     function renderDetail() {
+      if (state.mode === 'persona') {
+        const record = state.personaTargetId ? state.records.find(item => item.id === state.personaTargetId) : null;
+        detailEl.innerHTML = `<div class="v2-detail v2-detail-edit">${renderPersonaForm(record)}</div>`;
+        return;
+      }
+      if (state.mode === 'edu') {
+        const record = state.eduTargetId ? state.records.find(item => item.id === state.eduTargetId) : null;
+        detailEl.innerHTML = `<div class="v2-detail v2-detail-edit">${renderEducationForm(record)}</div>`;
+        return;
+      }
       if (state.mode === 'new') {
         detailEl.innerHTML = `<div class="v2-detail v2-detail-edit">${renderForm(null, true)}</div>`;
         return;
@@ -612,7 +978,7 @@
         detailEl.innerHTML = `<div class="v2-detail v2-detail-edit">${renderForm(record, false)}</div>`;
         return;
       }
-      detailEl.innerHTML = `<div class="v2-detail">${renderView(record)}</div>`;
+      detailEl.innerHTML = `<div class="v2-detail">${renderResumeReview()}${renderView(record)}</div>`;
       if (record.isProject) loadProjectSourcesFor(record.id);
     }
 
@@ -633,9 +999,9 @@
           <button class="v2-gcard" type="button" data-gallery-select="${esc(record.id)}">
             ${excerpt ? `<span class="v2-gdoc"><span class="doc-title">${esc(material?.preview?.title || record.type)}</span><span class="g-excerpt">${esc(excerpt)}</span></span>` : ''}
             <span class="v2-gbody">
-              <span class="v2-gmeta"><span>${esc(record.type)}</span><span>${esc(record.dates)}</span></span>
+              <span class="v2-gmeta"><span>${esc(record.type)}</span>${record.isOther ? '' : `<span>${esc(record.dates)}</span>`}</span>
               <span class="v2-gtitle">${esc(record.title)}</span>
-              <span class="v2-gorg">${esc(record.org)} · ${esc(record.role)}</span>
+              ${record.isOther ? '' : `<span class="v2-gorg">${esc([record.org, record.role].filter(Boolean).join(' · '))}</span>`}
               <span class="v2-gtext">${esc(record.summary)}</span>
               <span class="v2-gfoot"><span class="v2-status" data-kind="${record.statusKind}">${esc(record.status)}</span><span>${record.facts.length} 条事实</span><span>${record.materials.length} 份材料</span><span class="v2-gopen">${icon('arrow-up-right')}</span></span>
             </span>
@@ -660,7 +1026,7 @@
 
     function selectRecord(id, openDetail = true) {
       if (state.mode !== 'view') state.mode = 'view';
-      if (state.selected !== id) state.previewMaterial = null;
+      if (state.selected !== id) { state.previewMaterial = null; state.editingFact = null; }
       state.selected = id;
       updateRowSelection();
       renderDetail();
@@ -680,7 +1046,8 @@
       if (isMobile()) {
         window.scrollTo({ top: browserEl.getBoundingClientRect().top + window.scrollY - 78, behavior: reduceMotion.matches ? 'auto' : 'smooth' });
       }
-      $('[data-exp-form] [name="title"]', detailEl)?.focus();
+      const focusTarget = $('[data-persona-form] textarea, [data-edu-form] input', detailEl) || $('[data-exp-form] [name="title"]', detailEl);
+      focusTarget?.focus();
     }
 
     async function saveForm() {
@@ -902,9 +1269,27 @@
         renderList();
         renderDetail();
         const count = Array.isArray(snapshot.projects) ? snapshot.projects.length : 0;
-        showToast(count
-          ? `已从简历导入 ${count} 段经历，事实以「待确认」入库，请在左侧核对后点「本人确认」。`
-          : '简历已上传并同步基础资料；未在简历中识别到经历条目，可点击「新建经历」补充。');
+        const pendingCount = Array.isArray(data.resumeProjectReview) ? data.resumeProjectReview.length : 0;
+        // ⑤ DOCX 简历自动识别为原生 Word 模板（保留原排版、字体、序号），作为主模板
+        let templateNote = '';
+        if (/\.docx$/i.test(file.name || '')) {
+          try {
+            const base = String(file.name).replace(/\.docx$/i, '').trim().slice(0, 30);
+            const tplName = '简历原版 · ' + (base || '我的简历');
+            const builder = await api.getBuilder();
+            const exists = (builder?.templates || []).some(t => !t.builtin && t.name === tplName);
+            if (!exists) {
+              await api.uploadWordTemplate(file, tplName + '.docx');
+              templateNote = `；已识别为 Word 主模板「${tplName}」`;
+            }
+          } catch (tplErr) {
+            console.warn('自动识别 Word 模板失败', tplErr);
+          }
+        }
+        const unassignedCount = Array.isArray(data.resumeUnassigned) ? data.resumeUnassigned.length : (data.resumeCoverage?.unassignedLines || 0);
+        const imported = pendingCount ? Math.max(0, count - pendingCount) : count;
+        const extra = pendingCount ? `，另有 ${pendingCount} 条疑似重复待复核` : (unassignedCount ? `，另有 ${unassignedCount} 条原文未归入经历` : '');
+        showToast(count ? `已从简历导入 ${imported} 段经历${extra}${templateNote}` : `简历已同步，未识别到经历条目${templateNote}`);
       } catch (err) {
         showToast(err.message || '简历导入失败，请重试。');
       } finally {
@@ -929,6 +1314,117 @@
         showToast(nextStatus === 'user_confirmed' ? '已标记为「本人确认」，可用于 AI 简历。' : '已设为「待确认」。');
       } catch (err) {
         showToast(err.message || '更新核验状态失败。');
+      } finally {
+        state.busy = false;
+      }
+    }
+
+    async function handleConfirmAllFacts() {
+      if (state.busy || !state.selected) return;
+      state.busy = true;
+      try {
+        const updated = await api.postCareerProfile('/review-all', {
+          revision: state.revision,
+          experience: state.selected,
+        });
+        state.editingFact = null;
+        syncFromProfile(updated);
+        renderToolbar();
+        renderList();
+        renderDetail();
+        showToast('已将该经历的全部待确认事实设为「本人确认」。');
+      } catch (err) {
+        showToast(err.message || '一键确认失败，请重试。');
+      } finally {
+        state.busy = false;
+      }
+    }
+
+    async function handleSaveFactEdit() {
+      if (state.busy || !state.selected) return;
+      const input = $('[data-fact-edit-input]');
+      if (!input) return;
+      const factId = input.dataset.factEditInput;
+      const nextText = input.value.trim();
+      if (!nextText) { showToast('事实内容不能为空。'); return; }
+      if (nextText.length > 1000) { showToast('事实内容请控制在 1000 字以内。'); return; }
+      const rawExp = (state.raw?.profile?.experiences || []).find(item => item.id === state.selected);
+      const fact = rawExp?.facts?.find(item => item.id === factId);
+      if (!rawExp || !fact) { showToast('找不到该事实，请刷新后重试。'); return; }
+      if (fact.text === nextText) { state.editingFact = null; renderDetail(); return; }
+      state.busy = true;
+      try {
+        const experience = JSON.parse(JSON.stringify(rawExp));
+        experience.facts.find(item => item.id === factId).text = nextText;
+        const updated = await api.postCareerProfile('/edit', {
+          revision: state.revision,
+          experience,
+          evidence: [],
+        });
+        state.editingFact = null;
+        syncFromProfile(updated);
+        renderToolbar();
+        renderList();
+        renderDetail();
+        showToast('事实已更正，状态重置为「待确认」，请核对后再确认。');
+      } catch (err) {
+        showToast(err.message || '保存失败，请重试。');
+      } finally {
+        state.busy = false;
+      }
+    }
+
+    async function handleResolveResumeProject(button) {
+      if (state.busy) return;
+      const row = button.closest('[data-resume-project]');
+      if (!row) return;
+      const decision = button.dataset.reviewDecision;
+      const target = row.querySelector('[data-review-target]')?.value || '';
+      state.busy = true;
+      try {
+        const resume = await api.getResume();
+        const form = new FormData();
+        form.set('action', 'resolve-resume-project');
+        form.set('revision', resume.revision);
+        form.set('projectKey', row.dataset.resumeProject);
+        form.set('decision', decision);
+        form.set('target', target);
+        await api.putResumeForm(form);
+        const updated = await api.getCareerProfile();
+        syncFromProfile(updated);
+        renderToolbar();
+        renderList();
+        renderDetail();
+        showToast(decision === 'create' ? '已新建为独立经历。' : decision === 'link' ? '已合并到所选经历。' : '已忽略这条复核记录。');
+      } catch (err) {
+        showToast(err.message || '保存项目复核失败，请重试。');
+      } finally {
+        state.busy = false;
+      }
+    }
+
+    async function handleResolveUnassigned(button) {
+      if (state.busy) return;
+      const row = button.closest('[data-unassigned-index]');
+      if (!row) return;
+      const decision = button.dataset.unassignedDecision;
+      state.busy = true;
+      try {
+        const resume = await api.getResume();
+        const form = new FormData();
+        form.set('action', 'resolve-resume-unassigned');
+        form.set('revision', resume.revision);
+        form.set('index', row.dataset.unassignedIndex);
+        form.set('decision', decision);
+        await api.putResumeForm(form);
+        const updated = await api.getCareerProfile();
+        syncFromProfile(updated);
+        renderToolbar();
+        renderList();
+        renderDetail();
+        showToast(decision === 'create' ? '已把这条原文新建为独立经历。' : '已忽略这条未归类原文。');
+      } catch (err) {
+        showToast(err.message || '保存失败，请重试。');
       } finally {
         state.busy = false;
       }
@@ -1123,10 +1619,45 @@
         browserEl.hidden = false;
         galleryEl.hidden = true;
         viewButtons.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.view === 'list')));
+        state.personaTargetId = '';
         openDetailMode('new');
         return;
       }
+      if (event.target.closest('[data-action="new-education"]')) {
+        state.view = 'list';
+        browserEl.hidden = false;
+        galleryEl.hidden = true;
+        viewButtons.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.view === 'list')));
+        const edus = state.records.filter(r => r.rawType === 'education');
+        const existing = edus.length === 1 ? edus[0] : null;
+        state.eduTargetId = existing ? existing.id : '';
+        if (existing) state.selected = existing.id;
+        openDetailMode('edu');
+        return;
+      }
+      if (event.target.closest('[data-action="new-persona"]')) {
+        state.view = 'list';
+        browserEl.hidden = false;
+        galleryEl.hidden = true;
+        viewButtons.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.view === 'list')));
+        const existing = state.records.find(r => r.rawType === 'other' && r.title === '个人形象');
+        state.personaTargetId = existing ? existing.id : '';
+        if (existing) state.selected = existing.id;
+        openDetailMode('persona');
+        return;
+      }
       if (event.target.closest('[data-action="edit"]')) {
+        const record = state.records.find(r => r.id === state.selected);
+        if (record?.isEducation) {
+          state.eduTargetId = record.id;
+          openDetailMode('edu');
+          return;
+        }
+        if (record?.isOther && record.title === '个人形象') {
+          state.personaTargetId = record.id;
+          openDetailMode('persona');
+          return;
+        }
         openDetailMode('edit');
         return;
       }
@@ -1137,6 +1668,40 @@
       const reviewBtn = event.target.closest('[data-review-fact]');
       if (reviewBtn) {
         handleReviewFact(reviewBtn.dataset.reviewFact, reviewBtn.dataset.nextStatus);
+        return;
+      }
+      if (event.target.closest('[data-confirm-all-facts]')) {
+        handleConfirmAllFacts();
+        return;
+      }
+      const editFactBtn = event.target.closest('[data-edit-fact]');
+      if (editFactBtn) {
+        state.editingFact = editFactBtn.dataset.editFact;
+        renderDetail();
+        const editInput = $('[data-fact-edit-input]');
+        if (editInput) {
+          editInput.focus();
+          editInput.setSelectionRange(editInput.value.length, editInput.value.length);
+        }
+        return;
+      }
+      if (event.target.closest('[data-cancel-fact-edit]')) {
+        state.editingFact = null;
+        renderDetail();
+        return;
+      }
+      if (event.target.closest('[data-save-fact-edit]')) {
+        handleSaveFactEdit();
+        return;
+      }
+      const reviewDecisionBtn = event.target.closest('[data-review-decision]');
+      if (reviewDecisionBtn) {
+        handleResolveResumeProject(reviewDecisionBtn);
+        return;
+      }
+      const unassignedDecisionBtn = event.target.closest('[data-unassigned-decision]');
+      if (unassignedDecisionBtn) {
+        handleResolveUnassigned(unassignedDecisionBtn);
         return;
       }
       const row = event.target.closest('[data-select]');
@@ -1167,8 +1732,10 @@
         return;
       }
       if (event.target.closest('[data-cancel]')) {
-        const wasNew = state.mode === 'new';
+        const wasNew = state.mode === 'new' || state.mode === 'persona' || state.mode === 'edu';
         state.mode = 'view';
+        state.personaTargetId = '';
+        state.eduTargetId = '';
         state.previewMaterial = null;
         if (wasNew) {
           state.mobileDetail = false;
@@ -1180,6 +1747,14 @@
       }
       if (event.target.closest('[data-save-exp]')) {
         saveForm();
+        return;
+      }
+      if (event.target.closest('[data-save-persona]')) {
+        savePersonaForm();
+        return;
+      }
+      if (event.target.closest('[data-save-edu]')) {
+        saveEducationForm();
         return;
       }
       const sourceDelete = event.target.closest('[data-source-delete]');

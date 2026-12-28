@@ -107,7 +107,7 @@ globalThis.fetch = async (url, options) => {
   const request = JSON.parse(JSON.parse(options.body).messages[1].content);
   const content = request.jd ? { priorities: [{ jdId: request.jd[0].id, keyword: '引用核验', task: '核对合成引用' }] }
     : { items: [{ id: request.facts[0].id, title: '合成报告验证项目', role: '', period: '',
-      bullets: [{ keyword: '引用核验', text: '核对合成报告的引用并记录异常。' }] }] };
+      bullets: [{ keyword: '引用核验', text: '校验合成报告引用与数字，记录问题。' }] }] };
   return Response.json({ choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(content) } }] });
 };
 try {
@@ -121,10 +121,15 @@ try {
   assert.equal(focus[0].keyword, '引用核验');
   assert.deepEqual(missing, []);
   const exported = await post('/api/resume-builder/export', {
-    template, name: '演示用户', contact: 'sample@example.invalid', target: '演示岗位',
+    template, name: '演示用户', contact: 'sample@example.invalid', target: '腾讯 / 产品运营实习生',
     items: sections.flatMap(section => section.items),
   });
   assert.equal(exported.status, 200, await exported.clone().text());
+  {
+    const match = (exported.headers.get('content-disposition') || '').match(/filename\*=UTF-8''([^;]+)/i);
+    const fileName = match ? decodeURIComponent(match[1]) : '';
+    assert.equal(fileName, '演示用户 - 腾讯 产品运营实习生 - 投递简历.docx', '导出文件名清理岗位名中的斜杠，按「姓名 - 岗位 - 投递简历」命名');
+  }
   const xml = strFromU8(unzipSync(new Uint8Array(await exported.arrayBuffer()))[documentName]);
   assert.match(xml, /<w:t>引用核验：<\/w:t>/);
   assert.match(xml, /<w:b w:val="1"\/>/);

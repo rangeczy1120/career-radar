@@ -574,6 +574,23 @@
       }
     }
 
+    // 悬挂缩进要点行：「• + 制表符 + 正文」。把项目符号按悬挂缩进宽度占位，
+    // 让首行正文与折行都从同一左缩进开始对齐（与 Word 中项目符号后制表符的效果一致）
+    const markerText = segments.length === 2 ? segments[0].map(n => n.textContent || '').join('').trim() : '';
+    if (segments.length === 2 && pPr.hanging && /^[•●▪▸◆◦·\-–—]$/.test(markerText)) {
+      const marker = document.createElement('span');
+      marker.className = 'docx-bullet-marker';
+      marker.style.display = 'inline-block';
+      marker.style.width = dxaToPx(pPr.hanging).toFixed(1) + 'px';
+      marker.style.whiteSpace = 'pre';
+      marker.style.textIndent = '0';
+      segments[0].forEach(n => marker.appendChild(n));
+      p.appendChild(marker);
+      segments[1].forEach(n => p.appendChild(n));
+      p.classList.add('docx-p-bullet');
+      return { el: p, pageBreakBefore: hasPageBreak, isEmpty: false };
+    }
+
     // 含制表位或长空格分栏（如「学校  专业  时间」三栏对齐或「经历 · 角色    时间」两栏对齐）
     if (segments.length > 1) {
       p.classList.add('docx-p-tabs');

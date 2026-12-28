@@ -144,7 +144,16 @@ function structuredBodyParagraphs(source, entries) {
     if (!text || text.length > 1800) continue;
     const bold = entry.kind !== 'bullet';
     const ind = entry.kind === 'bullet' ? '<w:ind w:left="240" w:hanging="180"/>' : '';
-    const paragraphPr = pPr.replace('</w:pPr>', ind + '</w:pPr>');
+    let paragraphPr = pPr;
+    if (entry.kind === 'title') {
+      // 每个项目/经历条目标题单独成段：加粗（boldRPr）+ 段前距 + keepNext，与上方要点清晰隔开
+      paragraphPr = paragraphPr
+        .replace(/<w:spacing\b[^>]*\/>|<w:spacing\b[^>]*>[\s\S]*?<\/w:spacing>/g, '')
+        .replace('<w:pPr>', '<w:pPr><w:keepNext/>')
+        .replace('</w:pPr>', '<w:spacing w:before="140" w:after="40"/></w:pPr>');
+    } else {
+      paragraphPr = paragraphPr.replace('</w:pPr>', ind + '</w:pPr>');
+    }
     paragraphs.push('<w:p>' + paragraphPr + '<w:r>' +
       (bold ? boldRPr : rPr) + '<w:t xml:space="preserve">' + escapeXml(text) + '</w:t></w:r></w:p>');
   }
@@ -207,7 +216,8 @@ export function classicFinanceWord() {
     run(right, { size: 20, bold: true }) + '</w:p>';
   const bulletLine = text =>
     '<w:p><w:pPr><w:ind w:left="240" w:hanging="180"/><w:spacing w:after="35" w:line="255" w:lineRule="auto"/></w:pPr>' +
-    run('• ' + text, { size: 19, color: '1F2937' }) + '</w:p>';
+    run('•', { size: 19, color: '1F2937' }) + '<w:r>' + rPr({ size: 19, color: '1F2937' }) + '<w:tab/></w:r>' +
+    run(text, { size: 19, color: '1F2937' }) + '</w:p>';
   const plainLine = text =>
     '<w:p><w:pPr><w:spacing w:after="35" w:line="255" w:lineRule="auto"/></w:pPr>' +
     run(text, { size: 19, color: '1F2937' }) + '</w:p>';
@@ -297,7 +307,7 @@ const sampleHeadingSections = [
     ['entry', '案例分析大赛', '团队队长', '2025.10'],
     ['bullet', '以消费品牌为案例完成市场与渠道分析，输出汇报方案。'],
   ] },
-  { title: '学工／校园活动', rows: [
+  { title: '校园经历', rows: [
     ['entry', '学生会职业发展部', '活动负责人', '2025.09 – 2026.06'],
     ['bullet', '策划并主持 2 场行业分享会，组织简历工作坊并联系校友嘉宾。'],
   ] },
@@ -369,7 +379,8 @@ function themedResumeWord(theme) {
       } else if (kind === 'bullet') {
         paragraphs.push(
           '<w:p><w:pPr><w:ind w:left="240" w:hanging="180"/><w:spacing w:after="35" w:line="' + theme.line + '" w:lineRule="auto"/></w:pPr>' +
-          run('• ' + value[0], { size: theme.size, color: theme.bulletColor }) + '</w:p>'
+          run('•', { size: theme.size, color: theme.bulletColor }) + '<w:r>' + rPr({ size: theme.size, color: theme.bulletColor }) + '<w:tab/></w:r>' +
+          run(value[0], { size: theme.size, color: theme.bulletColor }) + '</w:p>'
         );
       } else {
         paragraphs.push(

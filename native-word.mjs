@@ -335,9 +335,9 @@ export function fillNativeWord(bytes, entries, identity) {
 const sectionAliases = new Map([
   ['教育背景', /教育|education/i],
   ['实习经历', /实习|工作|internship|work/i],
-  ['项目经历', /项目|科研|研究|project|research/i],
+  ['项目经历', /项目|科研|研究|实践|project|research/i],
   ['比赛经历', /比赛|竞赛|参赛|competition|contest/i],
-  ['学工／校园活动', /校园|学工|学生工作|社团|志愿|活动|activities/i],
+  ['校园经历', /校园|学工|学生工作|社团|志愿|活动|activities/i],
   ['技能与证书', /技能|证书|其他信息|skills|certifications/i],
   ['其他信息', /其他|简介|总结|summary|profile/i],
 ]);
@@ -347,6 +347,11 @@ function cloneRow(row, parent, before) {
   for (const name of ['bookmarkStart', 'bookmarkEnd', 'commentRangeStart', 'commentRangeEnd', 'commentReference']) {
     for (const tag of list(p, name)) tag.parentNode.removeChild(tag);
   }
+  // 模板里的手动分页符（常出现在附带的招聘启事/附录之前）不应被复制到生成的简历里
+  for (const br of list(p, 'br')) {
+    if (br.getAttributeNS(ns, 'type') === 'page') br.parentNode?.removeChild(br);
+  }
+  for (const pb of list(p, 'pageBreakBefore')) pb.parentNode?.removeChild(pb);
   for (const attribute of Array.from(p.attributes)) {
     if (/^(paraId|textId)$/.test(attribute.localName)) p.removeAttributeNode(attribute);
   }
@@ -372,11 +377,21 @@ function setBold(run, enabled) {
   bold.setAttributeNS(ns, 'w:val', enabled ? '1' : '0');
 }
 
+function paragraphHanging(p) {
+  const properties = list(p, 'pPr').find(node => node.parentNode === p);
+  if (!properties) return 0;
+  const ind = list(properties, 'ind').find(node => node.parentNode === properties);
+  const hanging = Number(ind?.getAttributeNS(ns, 'hanging') || 0);
+  return hanging > 0 ? hanging : 0;
+}
+
 function fillPoint(row, point) {
   const cleaned = checkedContent(point).replace(/^[•●▪▸◆·]\s*/, '').trim();
   const hasBulletPrefix = /^[•●▪▸◆]\s/.test(row.text);
+  const hanging = paragraphHanging(row.p);
+  const bulletLead = hanging ? '•\t' : '• ';
   const { keyword, text } = splitResumePoint(cleaned);
-  replaceSpans(row, [hasBulletPrefix && !keyword ? '• ' + text : text]);
+  replaceSpans(row, [hasBulletPrefix && !keyword ? bulletLead + text : text]);
   // 统一剥离该段落中残留的空 run，确保整行严格沿用模板规范字体与字号
   for (const r of list(row.p, 'r')) {
     if (!owned(r, row.p)) continue;
@@ -393,12 +408,44 @@ function fillPoint(row, point) {
   const prefix = original.cloneNode(false);
   const properties = Array.from(original.childNodes).find(node => node.localName === 'rPr');
   if (properties) prefix.appendChild(properties.cloneNode(true));
+  // 仅把能力标签前缀加粗；正文 run 的原有格式（如模板自带的加粗）保持不变，避免把上传模板的加粗样式抹掉
   setBold(prefix, true);
-  setBold(original, false);
+  if (hasBulletPrefix) {
+    const bullet = doc.createElementNS(ns, 'w:t');
+    bullet.setAttributeNS(xmlNs, 'xml:space', 'preserve');
+    bullet.textContent = hanging ? '•' : '• ';
+    prefix.appendChild(bullet);
+    if (hanging) prefix.appendChild(doc.createElementNS(ns, 'w:tab'));
+  }
   const lead = doc.createElementNS(ns, 'w:t');
-  lead.textContent = (hasBulletPrefix ? '• ' : '') + keyword + '：';
+  lead.textContent = keyword + '：';
   prefix.appendChild(lead);
   original.parentNode.insertBefore(prefix, original);
+}
+
+// 条目标题行强调：加粗 + 段前距 + keepNext，让 HR 一眼分辨每个经历/项目条目
+function emphasizeItemTitle(row, before = 140) {
+  const p = row.p;
+  for (const run of list(p, 'r')) {
+    if (list(run, 't').some(t => (t.textContent || '').length > 0)) setBold(run, true);
+  }
+  const properties = list(p, 'pPr').find(node => node.parentNode === p);
+  if (!properties) return;
+  const doc = p.ownerDocument;
+  if (!list(properties, 'keepNext').some(node => node.parentNode === properties)) {
+    const keep = doc.createElementNS(ns, 'w:keepNext');
+    const beforeNode = Array.from(properties.childNodes).find(node => node.nodeType === 1 && !['pStyle', 'keepLines'].includes(node.localName));
+    properties.insertBefore(keep, beforeNode || null);
+  }
+  let spacing = list(properties, 'spacing').find(node => node.parentNode === properties);
+  if (!spacing) {
+    spacing = doc.createElementNS(ns, 'w:spacing');
+    const afterNode = Array.from(properties.childNodes).find(node => node.nodeType === 1 &&
+      /^(?:ind|contextualSpacing|mirrorIndents|suppressOverlap|jc|textDirection|textAlignment|textboxTightWrap|outlineLvl|divId|cnfStyle|rPr|sectPr|pPrChange)$/.test(node.localName));
+    properties.insertBefore(spacing, afterNode || null);
+  }
+  spacing.setAttributeNS(ns, 'w:before', String(before));
+  spacing.setAttributeNS(ns, 'w:after', '40');
 }
 
 export function fillNativeResume(bytes, sections, identity) {
@@ -436,14 +483,18 @@ export function fillNativeResume(bytes, sections, identity) {
     const chapter = matchChapter(section.title);
     const layout = chapter || fallback;
     const styles = layout?.lines || content;
-    const headingRow = chapter ? cloneBeforeAnchor(chapter.heading) :
-      layout?.heading ? cloneBeforeAnchor(layout.heading) : null;
-    if (headingRow) replaceHeadingText(headingRow, section.title);
-    else {
-      // 模板没有可用章节标题：用正文标题样式加粗合成，保证仍按模板字体字号
-      const synthesized = cloneBeforeAnchor(globalTitle || content[0]);
-      for (const run of list(synthesized.p, 'r').filter(node => owned(node, synthesized.p))) setBold(run, true);
-      replaceSpans(synthesized, [section.title, '', '']);
+    const hideHeading = Array.isArray(section.items) && section.items.length > 0
+      && section.items.every(item => item.hideSectionHeading === true);
+    if (!hideHeading) {
+      const headingRow = chapter ? cloneBeforeAnchor(chapter.heading) :
+        layout?.heading ? cloneBeforeAnchor(layout.heading) : null;
+      if (headingRow) replaceHeadingText(headingRow, section.title);
+      else {
+        // 模板没有可用章节标题：用正文标题样式加粗合成，保证仍按模板字体字号
+        const synthesized = cloneBeforeAnchor(globalTitle || content[0]);
+        for (const run of list(synthesized.p, 'r').filter(node => owned(node, synthesized.p))) setBold(run, true);
+        replaceSpans(synthesized, [section.title, '', '']);
+      }
     }
     const chapterTitle = styles.find(row => row.columns.length > 1 && !isBullet(row)) ||
       styles.find(row => !isBullet(row));
@@ -451,11 +502,15 @@ export function fillNativeResume(bytes, sections, identity) {
     const chapterBullet = styles.find(row => row.columns.length === 1 && isBullet(row)) ||
       styles.find(row => row !== chapterTitle && row.columns.length === 1) || chapterTitle;
     const bulletStyle = chapterBullet;
-    for (const item of section.items) {
-      const title = cloneBeforeAnchor(titleStyle);
-      if (title.columns.length >= 3) fillRow(title, [item.title, item.role, item.period]);
-      else if (title.columns.length === 2) fillRow(title, [item.title, [item.role, item.period].filter(Boolean).join(' · ')]);
-      else replaceSpans(title, [[item.title, item.role, item.period].filter(Boolean).join(' · ')]);
+    for (const [itemIndex, item] of section.items.entries()) {
+      const heading = [item.title, item.role, item.period].filter(Boolean).join(' · ').trim();
+      if (heading) {
+        const title = cloneBeforeAnchor(titleStyle);
+        if (title.columns.length >= 3) fillRow(title, [item.title, item.role, item.period]);
+        else if (title.columns.length === 2) fillRow(title, [item.title, [item.role, item.period].filter(Boolean).join(' · ')]);
+        else replaceSpans(title, [heading]);
+        emphasizeItemTitle(title, itemIndex === 0 ? 70 : 140);
+      }
       for (const point of item.bullets) {
         const bullet = cloneBeforeAnchor(bulletStyle);
         fillPoint(bullet, point);

@@ -106,12 +106,12 @@ globalThis.fetch = async (endpoint, options) => {
     content = { items: [
       { id: 'E1', title: '合成报告验证项目', role: '', period: '',
         bullets: [
-          { keyword: '引用核验', text: '团队核对报告的引用并记录异常情况。', factIds: ['R1'] },
-          { keyword: '核验底稿', text: '整理核对过程与结论并存档。', factIds: ['R1', 'R2'] },
+          { keyword: '引用核验', text: LONG_FACT, factIds: ['R1'] },
+          { keyword: '核验底稿', text: '形成核验底稿与问题清单。', factIds: ['R1', 'R2'] },
         ],
         priority: { relevance: 0, evidence: 2, jdIds: [], factIds: ['R1'] } },
       { id: 'E2', title: '订单字段字典项目', role: '', period: '',
-        bullets: [{ keyword: '字段整理', text: '梳理订单字段与含义。', factIds: ['R1'] }],
+        bullets: [{ keyword: '字段整理', text: '整理虚构订单的字段字典。', factIds: ['R1'] }],
         priority: { relevance: 0, evidence: 1, jdIds: [], factIds: ['R1'] } },
     ] };
   }

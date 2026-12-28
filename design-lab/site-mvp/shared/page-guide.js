@@ -34,14 +34,28 @@
     },
     experience: {
       name: '经历库',
-      welcome: '这里是你的真实经历资产库。用 25 秒带你了解如何导入简历、上传项目原件并确认事实。',
+      welcome: '这里是你的真实经历资产库。用 30 秒带你了解如何导入简历、填写教育背景与个人形象、上传项目原件并确认事实。',
       steps: [
         {
           selector: '[data-action="import-resume"]',
           mood: 'resume',
           title: '从现有简历一键导入',
-          what: '上传你现有的 PDF 或 Word 简历，系统会自动拆解姓名、教育背景、实习与项目经历，免去逐字手填。',
-          tip: '首次使用强烈建议先点这里导入；如果想补充新经历，点右侧「新建经历」即可。',
+          what: '上传你现有的 PDF 或 Word 简历，系统会自动拆解姓名、教育背景、实习、比赛与项目经历，教育信息也会自动同步到经历库。',
+          tip: '首次使用强烈建议先导入；没有简历的新用户可以用旁边的「填写教育背景」「填写个人形象」快速补全，也可以点「新建经历」手动录入。',
+        },
+        {
+          selector: '[data-action="new-education"]',
+          mood: 'resume',
+          title: '填写教育背景：学校 / 专业 / 奖学金 / 主要科目',
+          what: '点这里打开教育背景专用表单：填写学校、专业学历、起止时间、绩点排名、荣誉奖学金、主要科目等，保存后会在经历库以「教育信息」分层展示。',
+          tip: '保存的教育背景会自动写入 AI 简历的教育背景章节，并按专业、GPA、奖学金、主要科目分层呈现；已有教育背景时再次点击可直接编辑。',
+        },
+        {
+          selector: '[data-action="new-persona"]',
+          mood: 'wave',
+          title: '填写个人形象：荣誉 / 技能 / 语言 / 特质 / 兴趣',
+          what: '点这里填写个人形象，按荣誉奖项、技能、语言、特质、兴趣分层录入；保存后以「概述」分层展示，可用于 AI 简历的「其他信息」。',
+          tip: '如果已导入过简历，个人形象会从「其他信息」自动识别；想补充或修改时再点这里即可，不会产生重复条目。',
         },
         {
           selector: '[data-action="upload-material"]',
@@ -122,9 +136,9 @@
         {
           selector: '.v2-page-actions',
           mood: 'resume',
-          title: '核心三键：生成 / 保存 / 导出',
-          what: '「生成简历」让 AI 紧扣 JD 定制内容并自动压进一页 A4；「保存版本」存档到简历管理；「导出 Word」下载最终 .docx。',
-          tip: '日常微调完后记得点「保存版本」，方便日后查证给每家公司到底投了哪一版简历。',
+          title: '生成简历 / 草稿版本 / 保存版本 / 导出 Word',
+          what: '「生成简历」由 AI 紧扣目标岗位，从你的已确认素材中挑选并排序要点；「草稿版本」可查看当前岗位最近 12 个自动保存的草稿快照（生成、AI 修改、岗位建议、直接编辑、重置都会记录），展开可看条目、可一键回退；「保存版本」存档到简历管理；「导出 Word」下载最终 .docx。',
+          tip: '若生成后超出 A4 一页，可点右侧「精简到一页 A4」或直接编辑删减；回退草稿前会自动备份当前版本，且不影响已保存的简历版本与经历库。',
         },
         {
           selector: '[data-view-switch]',
@@ -144,8 +158,15 @@
           selector: '.assist-card',
           mood: 'thinking',
           title: '右侧 AI 对话改简历助手',
-          what: '可以像找导师一样直接打字提需求（如“看下哪里可以改”“精简到一页”“突出 SQL 与看板成果”），也能直接点上方快捷胶囊。',
-          tip: 'AI 会给出修改前后的对比卡片，点「应用到简历」立刻刷新左侧 Word 预览，不满意可随时点顶部「撤销修改」。',
+          what: '直接打字提需求（如“看下哪里可以改”“精简到一页”“突出页面交互”），AI 会给出修改前后的对比卡片，可逐条勾选要点、单条应用或点顶部「一键全部应用」，应用后左侧 Word 预览立即刷新。',
+          tip: '修改全部完成后会显示「修改完成」结果卡；不满意可点顶部「撤销」或「一键重置」（恢复到最近一次生成时的内容，不影响已保存版本与经历库）。',
+        },
+        {
+          selector: '[data-assist-tab="tips"]',
+          mood: 'thinking',
+          title: '岗位建议：差距分析 + 逐项采纳',
+          what: '切到「岗位建议」后点「分析岗位差距」，AI 会对照岗位 JD 逐条给出：岗位要求、简历现状、差距、具体修改建议与理由，可逐项勾选后点「应用所选」写入简历。',
+          tip: '需要你补充真实经历/数据的差距会标「需补充素材」且不会编造；去经历库补充事实后再点「重新分析」即可。',
         },
         {
           selector: '[data-word-template]',
@@ -404,6 +425,7 @@
     layer.hidden = true;
     layer.innerHTML = `
       <div class="guide-backdrop" data-guide-close></div>
+      <div class="guide-dim" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
       <div class="guide-spot" data-guide-spot aria-hidden="true"></div>
       <div class="guide-stage" data-guide-card role="dialog" aria-modal="true" aria-label="${config.name}功能引导">
         <div class="guide-mascot-stand" aria-hidden="true">
@@ -439,6 +461,7 @@
     document.body.appendChild(layer);
 
     const spotEl = layer.querySelector('[data-guide-spot]');
+    const dimEls = [...layer.querySelectorAll('.guide-dim i')];
     const cardEl = layer.querySelector('[data-guide-card]');
     const mooEl = layer.querySelector('[data-guide-moo]');
     const counterEl = layer.querySelector('[data-guide-counter]');
@@ -464,7 +487,31 @@
       }
     }
 
-    function positionSpotlightAndCard() {
+    function setDimPanels(sLeft, sTop, sWidth, sHeight) {
+      if (!dimEls.length) return;
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      if (sLeft < 0) {
+        // 无高亮目标：全屏暗化
+        dimEls[0].style.cssText = 'left:0;top:0;width:100vw;height:100vh';
+        for (let i = 1; i < 4; i++) dimEls[i].style.cssText = 'left:0;top:0;width:0;height:0';
+        return;
+      }
+      const right = Math.min(vw, sLeft + sWidth);
+      const bottom = Math.min(vh, sTop + sHeight);
+      const topH = Math.max(0, sTop);
+      const bottomH = Math.max(0, vh - bottom);
+      const sideH = Math.max(0, bottom - Math.max(0, sTop));
+      const leftW = Math.max(0, sLeft);
+      const rightW = Math.max(0, vw - right);
+      const topY = Math.max(0, sTop);
+      dimEls[0].style.cssText = `left:0;top:0;width:${vw}px;height:${topH}px`;
+      dimEls[1].style.cssText = `left:0;top:${bottom}px;width:${vw}px;height:${bottomH}px`;
+      dimEls[2].style.cssText = `left:0;top:${topY}px;width:${leftW}px;height:${sideH}px`;
+      dimEls[3].style.cssText = `left:${right}px;top:${topY}px;width:${rightW}px;height:${sideH}px`;
+    }
+
+    function positionSpotlightAndCard({ moveCard = true } = {}) {
       if (!active) return;
       const vw = window.innerWidth;
       const vh = window.innerHeight;
@@ -482,11 +529,13 @@
         spotEl.style.top = sTop + 'px';
         spotEl.style.width = sWidth + 'px';
         spotEl.style.height = sHeight + 'px';
+        setDimPanels(sLeft, sTop, sWidth, sHeight);
 
         // 动态计算「萌宠 + 对话气泡」整体最佳落点（避开高亮区域且不超出视窗）
         const isNarrow = vw < 640;
         const cardW = isNarrow ? Math.min(390, vw - 24) : Math.min(556, vw - 24);
         cardEl.style.width = cardW + 'px';
+        if (!moveCard) return;
         const cardH = cardEl.offsetHeight || 300;
         const gap = 16;
 
@@ -521,15 +570,47 @@
         cardEl.style.top = Math.round(top) + 'px';
       } else {
         spotEl.hidden = true;
+        setDimPanels(-1, 0, 0, 0);
         const cardW = vw < 640 ? Math.min(390, vw - 24) : Math.min(556, vw - 24);
         cardEl.style.width = cardW + 'px';
+        if (!moveCard) return;
         cardEl.style.left = Math.round((vw - cardW) / 2) + 'px';
         cardEl.style.top = Math.round(Math.max(24, (vh - (cardEl.offsetHeight || 300)) / 2)) + 'px';
       }
     }
 
-    let stepTimer = 0;
-    let isScrollingToStep = false;
+    function setTracking(on) {
+      layer.classList.toggle('is-tracking', Boolean(on));
+    }
+
+    // 平滑滚动到目标，同时逐帧同步聚光灯位置（滚动期间关闭 CSS 过渡，避免“先卡住再跳”）
+    function scrollToTargetAndTrack(target, done) {
+      const rect = target.getBoundingClientRect();
+      const targetTop = window.scrollY + rect.top - Math.max(90, (window.innerHeight - Math.min(rect.height, window.innerHeight * 0.6)) / 2);
+      const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+      const from = window.scrollY;
+      const to = Math.max(0, Math.min(maxScroll, targetTop));
+      const distance = to - from;
+      if (Math.abs(distance) < 4) { done(); return; }
+      const duration = Math.min(520, Math.max(260, Math.abs(distance) * 0.4));
+      const startAt = performance.now();
+      setTracking(true);
+      const tick = now => {
+        if (!active) { setTracking(false); return; }
+        const t = Math.min(1, (now - startAt) / duration);
+        const eased = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+        window.scrollTo(0, from + distance * eased);
+        // 滚动期间只让聚光灯/暗化孔洞跟随目标；气泡卡片保持在视口内不动，滚动停止后再平滑滑到新位置
+        positionSpotlightAndCard({ moveCard: false });
+        if (t < 1) requestAnimationFrame(tick);
+        else {
+          setTracking(false);
+          positionSpotlightAndCard();
+          done();
+        }
+      };
+      requestAnimationFrame(tick);
+    }
 
     function applyStepContent(step) {
       counterEl.textContent = `${currentIdx + 1} / ${steps.length}`;
@@ -549,6 +630,7 @@
       `).join('');
     }
 
+    let stepTimer = 0;
     function renderStep(idx, { immediate = false } = {}) {
       if (!steps.length) return;
       clearTimeout(stepTimer);
@@ -560,34 +642,21 @@
       }
 
       activeTarget = document.querySelector(step.selector);
+      applyStepContent(step);
 
-      // 切步时轻柔淡出正文再更新，避免瞬间生硬跳变晃眼
-      const commitStep = () => {
-        applyStepContent(step);
-        cardEl.classList.remove('is-switching');
-
-        if (activeTarget) {
-          const rect = activeTarget.getBoundingClientRect();
-          const inView = rect.top >= 78 && rect.bottom <= window.innerHeight - 28;
-          if (!inView) {
-            isScrollingToStep = true;
-            activeTarget.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' });
-            // 等页面平滑滚动基本到位后再一次性平稳移动聚光灯与卡片，杜绝滚动途中反复抖动
-            stepTimer = setTimeout(() => {
-              isScrollingToStep = false;
-              positionSpotlightAndCard();
-            }, 380);
-            return;
-          }
-        }
+      if (!activeTarget) {
+        positionSpotlightAndCard();
+        return;
+      }
+      const rect = activeTarget.getBoundingClientRect();
+      const inView = rect.top >= 78 && rect.bottom <= window.innerHeight - 28;
+      if (inView) {
+        // 目标已在视口内：直接按 CSS 过渡平滑滑到新位置
+        setTracking(false);
         requestAnimationFrame(positionSpotlightAndCard);
-      };
-
-      if (immediate) {
-        commitStep();
       } else {
-        cardEl.classList.add('is-switching');
-        stepTimer = setTimeout(commitStep, 140);
+        // 需要滚动：逐帧跟踪目标位置，滚动结束即就位
+        scrollToTargetAndTrack(activeTarget, () => {});
       }
     }
 
@@ -639,10 +708,20 @@
     });
 
     let rafPos = 0;
-    const scheduleReposition = () => {
-      if (!active || isScrollingToStep) return;
+    let scrollIdleTimer = 0;
+    const scheduleReposition = (event) => {
+      if (!active) return;
+      const isScroll = !event || event.type === 'scroll';
+      if (isScroll) {
+        setTracking(true);
+        clearTimeout(scrollIdleTimer);
+        scrollIdleTimer = setTimeout(() => {
+          setTracking(false);
+          positionSpotlightAndCard();
+        }, 130);
+      }
       cancelAnimationFrame(rafPos);
-      rafPos = requestAnimationFrame(positionSpotlightAndCard);
+      rafPos = requestAnimationFrame(() => positionSpotlightAndCard({ moveCard: !isScroll }));
     };
     window.addEventListener('resize', scheduleReposition);
     window.addEventListener('scroll', scheduleReposition, { passive: true });

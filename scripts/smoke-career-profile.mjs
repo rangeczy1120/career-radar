@@ -352,7 +352,7 @@ try {
   }));
   assert.equal(drafted.sections[0].title, '教育背景');
   assert.equal(drafted.sections[0].items[0].title, '示例大学');
-  assert.deepEqual(drafted.sections.map(section => section.title), ['教育背景', '项目经历', '比赛经历', '学工／校园活动', '技能与证书']);
+  assert.deepEqual(drafted.sections.map(section => section.title), ['教育背景', '项目经历', '比赛经历', '校园经历', '技能与证书']);
   assert.deepEqual(drafted.sections[1].items.map(item => item.id), [matchingProject.id, newProject.id]);
   assert.deepEqual(drafted.sections[2].items.map(item => item.id), [evidenceCompetition.id, competition.id]);
   const output = await send('/api/resume-builder/export', { template: 'standard', name: synced.basics.name, contact: synced.basics.contact,

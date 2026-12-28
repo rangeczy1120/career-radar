@@ -11,6 +11,7 @@
   const APPS_KEY = 'moowork-applications-v1';
   const TODOS_KEY = 'moowork-todos-v1';
   const DRAFTS_KEY = 'moowork-resume-drafts-v1';
+  const DRAFT_HISTORY_KEY = 'moowork-resume-draft-history-v1';
 
   /* ---------- localStorage 账号作用域隔离（docs/frontend/localstorage-account-scoping.md）
    * 已登录：scope = u<完整用户 ID>，绝不回退读旧无前缀键；
@@ -171,10 +172,22 @@
   }
   async function resetDevice() {
     await postJson('/api/reset-device', { confirm: true });
-    for (const k of [SAVED_KEY, VERSIONS_KEY, APPS_KEY, TODOS_KEY, DRAFTS_KEY]) {
-      try { localStorage.removeItem(`${k}-${currentScope}`); } catch {}
-      try { localStorage.removeItem(k); } catch {}
-    }
+    // 清空本机所有作用域下的账号数据缓存（含旧的无前缀键）、搜索记忆与 AI 对话记录
+    const bases = [SAVED_KEY, VERSIONS_KEY, APPS_KEY, TODOS_KEY, DRAFTS_KEY, DRAFT_HISTORY_KEY, DISCOVER_TASK_KEY, 'moowork-discover-memory-v1'];
+    try {
+      const keys = [];
+      for (let i = 0; i < localStorage.length; i++) keys.push(localStorage.key(i));
+      for (const key of keys) {
+        if (key && bases.some(base => key === base || key.startsWith(base + '-'))) localStorage.removeItem(key);
+      }
+    } catch {}
+    try {
+      const keys = [];
+      for (let i = 0; i < sessionStorage.length; i++) keys.push(sessionStorage.key(i));
+      for (const key of keys) {
+        if (key && key.startsWith('moowork-resume-chat-v1')) sessionStorage.removeItem(key);
+      }
+    } catch {}
     return { ok: true };
   }
 
@@ -196,6 +209,19 @@
   }
   function clearResumeDraft(jobId) {
     return saveResumeDraft(jobId, null);
+  }
+  /* 草稿版本历史（最近 N 个草稿快照，按账号作用域 + 岗位隔离；用于查看与回退） */
+  function readDraftHistory() {
+    try {
+      const parsed = JSON.parse(scopedGet(DRAFT_HISTORY_KEY, DRAFT_HISTORY_KEY) || '{}');
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+    } catch { return {}; }
+  }
+  function writeDraftHistory(history) {
+    try {
+      scopedSet(DRAFT_HISTORY_KEY, DRAFT_HISTORY_KEY, JSON.stringify(history && typeof history === 'object' ? history : {}));
+      return true;
+    } catch { return false; }
   }
 
   /* ---------- 经历事实库 API ---------- */
@@ -298,6 +324,7 @@
   const saveDeepSeekKey = key => postJson('/api/resume-builder/settings/deepseek', { key });
   const draftResume = payload => postJson('/api/resume-builder/draft', payload, TIMEOUTS.draft);
   const chatResume = payload => postJson('/api/resume-builder/chat', payload, TIMEOUTS.chat, false);
+  const analyzeResumeGaps = payload => postJson('/api/resume-builder/gaps', payload, TIMEOUTS.chat, false);
   async function previewResumeDocx(payload, signal) {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(new DOMException('预览生成超时', 'TimeoutError')), 15000);
@@ -324,8 +351,8 @@
       clearTimeout(timer);
     }
   }
-  async function uploadWordTemplate(file) {
-    return requestJson('/api/resume-builder/upload?name=' + encodeURIComponent(file.name), {
+  async function uploadWordTemplate(file, name = file.name) {
+    return requestJson('/api/resume-builder/upload?name=' + encodeURIComponent(name), {
       method: 'POST',
       body: file,
     });
@@ -476,9 +503,9 @@
     getResume, putResumeForm, deleteResumeFile, resetDevice,
     getCareerProfile, postCareerProfile, ensureCareerProfile,
     getProjectSources, getProjectSourceDetail, projectSourceDownloadUrl, uploadProjectSource,
-    getBuilder, saveDeepSeekKey, draftResume, chatResume, previewResumeDocx, exportResume, uploadWordTemplate,
+    getBuilder, saveDeepSeekKey, draftResume, chatResume, analyzeResumeGaps, previewResumeDocx, exportResume, uploadWordTemplate,
     listResumeVersions, getResumeVersion, saveResumeVersion, deleteResumeVersion, exportResumeVersion,
-    readResumeDraft, saveResumeDraft, clearResumeDraft,
+    readResumeDraft, saveResumeDraft, clearResumeDraft, readDraftHistory, writeDraftHistory,
     listApplications, getApplication, createApplication, updateApplication, appendApplicationEvent,
     readSavedJobs, writeSavedJobs,
     readVersions, saveVersion, deleteVersion,

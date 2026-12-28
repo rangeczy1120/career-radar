@@ -90,7 +90,7 @@
       items.push({
         id: m.id,
         category: allowedCats.has(m.category) ? m.category : '项目经历',
-        title: cleanStr(m.title).slice(0, 115),
+        title: (m.category === '其他' && cleanStr(m.title) === '个人形象') ? '' : cleanStr(m.title).slice(0, 115),
         role: cleanStr(m.tags || '').slice(0, 48),
         period: '',
         bullets,
@@ -124,6 +124,65 @@
   function initResume() {
     const studio = $('[data-studio]');
     if (!studio) return;
+
+    // AI 助手栏可拖动自由缩放：宽度存本机（双击恢复默认）
+    const studioResizer = $('[data-studio-resizer]', studio);
+    const ASSIST_WIDTH_KEY = 'moowork-assist-width';
+    const defaultAssistWidth = () => (window.innerWidth >= 1360 ? 332 : 304);
+    const clampAssistWidth = value => {
+      const available = (studio.clientWidth || window.innerWidth) - 420;
+      const max = Math.max(280, Math.min(760, available));
+      return Math.max(260, Math.min(max, Math.round(value)));
+    };
+    const applyAssistWidth = (value, persist = false) => {
+      const width = clampAssistWidth(value);
+      studio.style.setProperty('--studio-assist-w', width + 'px');
+      if (studioResizer) studioResizer.setAttribute('aria-valuenow', String(width));
+      if (persist) { try { localStorage.setItem(ASSIST_WIDTH_KEY, String(width)); } catch {} }
+      return width;
+    };
+    try {
+      const savedWidth = Number(localStorage.getItem(ASSIST_WIDTH_KEY));
+      if (Number.isFinite(savedWidth) && savedWidth > 0) applyAssistWidth(savedWidth);
+    } catch {}
+    if (studioResizer) {
+      let resizingAssist = false;
+      const widthFromPointer = event => {
+        const rect = studio.getBoundingClientRect();
+        return rect.right - event.clientX - 7;
+      };
+      const onAssistResizeMove = event => {
+        if (!resizingAssist) return;
+        applyAssistWidth(widthFromPointer(event));
+      };
+      const endAssistResize = () => {
+        if (!resizingAssist) return;
+        resizingAssist = false;
+        studioResizer.classList.remove('is-dragging');
+        document.body.classList.remove('is-resizing-assist');
+        removeEventListener('pointermove', onAssistResizeMove);
+        removeEventListener('pointerup', endAssistResize);
+        removeEventListener('pointercancel', endAssistResize);
+        const current = parseFloat(studio.style.getPropertyValue('--studio-assist-w')) || defaultAssistWidth();
+        applyAssistWidth(current, true);
+      };
+      studioResizer.addEventListener('pointerdown', event => {
+        if (event.button !== 0) return;
+        resizingAssist = true;
+        studioResizer.classList.add('is-dragging');
+        document.body.classList.add('is-resizing-assist');
+        try { studioResizer.setPointerCapture(event.pointerId); } catch {}
+        addEventListener('pointermove', onAssistResizeMove);
+        addEventListener('pointerup', endAssistResize);
+        addEventListener('pointercancel', endAssistResize);
+        event.preventDefault();
+      });
+      studioResizer.addEventListener('dblclick', () => applyAssistWidth(defaultAssistWidth(), true));
+      addEventListener('resize', () => {
+        const current = parseFloat(studio.style.getPropertyValue('--studio-assist-w'));
+        if (current) applyAssistWidth(current);
+      });
+    }
 
     const paper = $('[data-paper]');
     const docxHost = $('[data-docx-host]');
@@ -162,7 +221,7 @@
       ['实习经历', ['实习与工作']],
       ['项目经历', ['项目经历', '科研与竞赛']],
       ['比赛经历', ['比赛经历']],
-      ['学工／校园活动', ['校园与志愿']],
+      ['校园经历', ['校园与志愿']],
       ['技能与证书', ['技能与证书']],
       ['其他信息', ['其他']],
     ];
@@ -180,15 +239,18 @@
       docxOverflow: false,
       assistTab: 'chat',
       chatBusy: false,
+      chatStreaming: null, // { msgId, fullText, revealed } AI 回复逐字显示状态
       chatByJob: {},
       undoStack: [],
+      baseline: null, // { jobKey, items, name, contact, target } 最近一次生成/打开时的快照（一键重置）
+      gapAnalysis: null, // { jobKey, loading, error, data, selected:Set, applied:Set } 岗位差距分析与逐项采纳
+      draftHistory: null, // { [jobId]: [snapshot...] } 最近草稿版本（本机按账号+岗位隔离）
       name: '',
       contact: '',
       target: '',
       draft: null, // result from POST /api/resume-builder/draft (or directOnly local editable draft)
       items: [],   // flat editable items for /export
       busy: false,
-      pendingTrim: null, // AI 草稿超出一页 A4 时待触发的自动精简请求
     };
 
     function groupItemsIntoSections(items) {
@@ -220,6 +282,7 @@
         focus: [],
         directOnly: true,
       };
+      captureBaseline();
       return true;
     }
 
@@ -294,11 +357,11 @@
       }
       if (jobHint) { jobHint.textContent = ''; jobHint.hidden = true; }
 
-      // 自动读取该岗位已保存的素材组合，或默认勾选前 4 个可用素材
+      // 自动读取该岗位已保存的素材组合，或默认勾选全部可用素材（最多 8 个，含个人形象等「其他信息」）
       const savedSel = state.resume?.selections?.[job.id] || [];
       const usable = (state.resume?.materials || []).filter(isMaterialEligible);
       const validSaved = savedSel.filter(id => usable.some(m => m.id === id));
-      state.selectedMaterials = new Set(validSaved.length ? validSaved : usable.slice(0, 4).map(m => m.id));
+      state.selectedMaterials = new Set(validSaved.length ? validSaved : usable.slice(0, 8).map(m => m.id));
       renderMaterials();
       renderSuggestions();
       if (!state.draft) renderPaper();
@@ -346,10 +409,17 @@
         if (typeof saved.target === 'string' && saved.target) state.target = saved.target;
         if (typeof saved.templateId === 'string' && templateSelect &&
             [...templateSelect.options].some(option => option.value === saved.templateId)) {
-          state.templateId = saved.templateId;
-          templateSelect.value = saved.templateId;
-          if (sampleLink) sampleLink.href = sampleHref(saved.templateId);
+          // 已识别出「简历原版」等自定义主模板时，旧草稿里的内置默认模板自动升级为自定义主模板
+          const customTpl = (state.builder?.templates || []).filter(t => !t.builtin).at(-1);
+          const useTpl = customTpl && ['finance-classic', 'standard'].includes(saved.templateId) ? customTpl.id : saved.templateId;
+          state.templateId = useTpl;
+          templateSelect.value = useTpl;
+          if (sampleLink) sampleLink.href = sampleHref(useTpl);
         }
+        captureBaseline(jobId);
+        syncFactReviewedBox({ restore: true });
+        if (!currentHistoryList().length) pushDraftHistory('打开的草稿');
+        else syncDraftHistoryUi();
         return true;
       } catch {
         api.clearResumeDraft(jobId);
@@ -363,8 +433,8 @@
       updateStatus('正在保存草稿…', '保存中…', 'info');
       draftSaveTimer = setTimeout(() => {
         const saved = saveDraftForCurrentJob();
-        if (saved) updateStatus('草稿已自动保存', '已保存', 'ok');
-        else updateStatus('草稿保存失败，请检查浏览器存储', '保存失败', 'err');
+        if (saved) updateStatus('草稿已保存', '已保存', 'ok');
+        else updateStatus('草稿保存失败', '保存失败', 'err');
       }, 800);
     }
     // 离开页面前同步落盘，避免未保存内容丢失
@@ -403,6 +473,143 @@
       if (/补充|缺少|缺乏|未体现|建议加入|增加|量化|数据|成果|指标|经历|项目/.test(t)) return 'content';
       return 'wording';
     }
+    /* ---------- 岗位差距分析与逐项采纳 ---------- */
+    const gapStateForJob = () => (state.gapAnalysis && state.gapAnalysis.jobKey === chatJobKey() ? state.gapAnalysis : null);
+
+    function gapPatchSummary(patch) {
+      if (!patch) return '';
+      const parts = [];
+      if (typeof patch.title === 'string' && patch.title) parts.push(`标题改为「${patch.title}」`);
+      if (typeof patch.role === 'string' && patch.role) parts.push(`角色改为「${patch.role}」`);
+      if (typeof patch.period === 'string' && patch.period) parts.push(`时间改为「${patch.period}」`);
+      if (patch.category) parts.push(`章节改为「${catTitleFor(patch.category)}」`);
+      return parts.join('；');
+    }
+
+    function renderGapsGroup() {
+      const job = currentJob();
+      if (!job) return '';
+      const gap = gapStateForJob();
+      let body = '';
+      if (gap?.loading) {
+        body = '<p class="hint">AI 正在对照岗位 JD 与当前简历逐项分析差距…</p>';
+      } else if (gap?.error) {
+        body = `<p class="hint gap-error">${esc(gap.error)}</p>
+          <button class="mini-btn" type="button" data-action="analyze-gaps">重新分析</button>`;
+      } else if (gap?.data) {
+        const { data } = gap;
+        const applicable = data.gaps.filter(g => g.patch && !g.applied);
+        const selectedCount = applicable.filter(g => gap.selected.has(g.id)).length;
+        const cards = data.gaps.map((g, idx) => {
+          const hasPatch = Boolean(g.patch);
+          const picked = hasPatch && !g.applied && gap.selected.has(g.id);
+          const summary = hasPatch ? gapPatchSummary(g.patch) : '';
+          const patchPreview = hasPatch && Array.isArray(g.patch.bullets) && g.patch.bullets.length
+            ? `<div class="gap-patch-preview">
+                <p class="gap-k">改后要点（${g.patch.bullets.length} 条）</p>
+                ${g.patch.bullets.map(b => `<p class="gap-bullet">${formatPointHtml(b)}</p>`).join('')}
+              </div>`
+            : (summary ? `<div class="gap-patch-preview"><p class="gap-k">修改</p><p class="gap-bullet">${esc(summary)}</p></div>` : '');
+          return `<div class="gap-card${g.applied ? ' is-applied' : ''}${hasPatch ? '' : ' is-info'}">
+            <div class="gap-card-top">
+              <p class="gap-req"><span class="gap-num">${idx + 1}</span>${esc(g.requirement || '岗位要求')}</p>
+              <span class="chip ${g.applied ? 'ok' : (hasPatch ? 'info' : 'warn')}">${g.applied ? '已应用' : (hasPatch ? '可采纳' : '需补充素材')}</span>
+            </div>
+            <div class="gap-row"><span class="gap-k">简历现状</span><p>${esc(g.resumeStatus || '—')}</p></div>
+            ${g.gap ? `<div class="gap-row"><span class="gap-k">差距</span><p>${esc(g.gap)}</p></div>` : ''}
+            <div class="gap-row"><span class="gap-k">修改建议</span><p>${esc(g.suggestion || '—')}</p></div>
+            <div class="gap-row"><span class="gap-k">理由</span><p>${esc(g.reason || '—')}</p></div>
+            ${patchPreview}
+            ${g.unverifiedMetrics?.length ? `<p class="chat-patch-warn">请核实数字是否准确：${esc(g.unverifiedMetrics.join('、'))}</p>` : ''}
+            ${hasPatch ? `<label class="ws-check gap-pick${g.applied ? ' is-disabled' : ''}">
+              <input type="checkbox" data-gap-pick="${esc(g.id)}" ${picked ? 'checked' : ''} ${g.applied ? 'disabled' : ''}>
+              <span>${g.applied ? '已应用到简历' : '采纳这项修改'}</span>
+            </label>` : ''}
+          </div>`;
+        }).join('');
+        body = `${data.summary ? `<p class="gap-summary">${esc(data.summary)}</p>` : ''}
+          ${cards}
+          <div class="gap-actions">
+            <span class="gap-count">${applicable.length ? `已选 ${selectedCount} / ${applicable.length} 项可应用修改` : '暂无可直接应用的修改，请按建议补充真实素材后重新分析'}</span>
+            <button class="mini-btn primary" type="button" data-action="apply-gaps" ${selectedCount === 0 ? 'disabled' : ''}>应用所选（${selectedCount}）</button>
+            <button class="v2-textbtn" type="button" data-action="analyze-gaps">重新分析</button>
+          </div>`;
+      } else {
+        body = `<p class="hint">对照岗位要求逐项找出差距：简历差在哪、该改哪段经历、为什么改、怎么改；你可以逐项勾选确认是否采纳。</p>
+          <button class="mini-btn primary" type="button" data-action="analyze-gaps">分析岗位差距</button>`;
+      }
+      return `<div class="suggest-group gap-group">
+        <p class="suggest-group-title">岗位要求 vs 简历差距 <span>AI 分析</span></p>
+        ${body}
+      </div>`;
+    }
+
+    async function handleAnalyzeGaps() {
+      const job = currentJob();
+      if (!job) { showToast('请先选择一个目标岗位。'); return; }
+      if (state.gapAnalysis?.loading) return;
+      if (state.previewMode === 'edit') readInlineEditsFromPaper();
+      if (!state.draft && !ensureEditableState()) {
+        showToast('请先生成简历或准备简历正文，再分析岗位差距。');
+        return;
+      }
+      const jobKey = chatJobKey();
+      state.gapAnalysis = { jobKey, loading: true, error: '', data: null, selected: new Set(), applied: new Set() };
+      renderSuggestions();
+      try {
+        const data = await api.analyzeResumeGaps({
+          job: job.id,
+          currentResume: {
+            target: cleanStr(state.target || ''),
+            items: state.items,
+            overflow: Boolean(state.docxOverflow),
+            pageCount: state.docxPageCount || 1,
+          },
+          materials: [...state.selectedMaterials],
+        });
+        if (chatJobKey() !== jobKey) return;
+        const selected = new Set((data.gaps || []).filter(g => g.patch).map(g => g.id));
+        state.gapAnalysis = { jobKey, loading: false, error: '', data, selected, applied: new Set() };
+        renderSuggestions();
+        showToast(`已找出 ${data.gaps.length} 处岗位差距，可逐项勾选采纳。`);
+      } catch (err) {
+        if (chatJobKey() !== jobKey) return;
+        state.gapAnalysis = { jobKey, loading: false, error: err.message || '差距分析失败，请重试。', data: null, selected: new Set(), applied: new Set() };
+        renderSuggestions();
+        showToast(err.message || '差距分析失败，请重试。');
+      }
+    }
+
+    function handleApplySelectedGaps() {
+      const gap = gapStateForJob();
+      if (!gap?.data || gap.loading) return;
+      if (state.previewMode === 'edit') readInlineEditsFromPaper();
+      if (!ensureEditableState()) { showToast('当前暂无可修改的简历条目。'); return; }
+      const chosen = gap.data.gaps.filter(g => g.patch && !g.applied && gap.selected.has(g.id));
+      if (!chosen.length) { showToast('请至少勾选一项要采纳的修改。'); return; }
+      const backupItems = cloneData(state.items);
+      const appliedIds = [];
+      for (const g of chosen) {
+        const patchObj = { ...g.patch };
+        delete patchObj.before;
+        if (applySinglePatchObject(patchObj, 'gap:' + g.id, 0, { pushUndo: false })) {
+          g.applied = true;
+          gap.selected.delete(g.id);
+          appliedIds.push(g.id);
+        }
+      }
+      if (!appliedIds.length) { showToast('所选修改已与当前简历一致，无需重复应用。'); return; }
+      state.undoStack.push({ jobKey: chatJobKey(), items: backupItems, appliedRefs: [], gapRefs: appliedIds });
+      if (state.undoStack.length > 15) state.undoStack.shift();
+      syncDraftSectionsFromItems();
+      renderPaper();
+      renderChatMessages();
+      renderSuggestions();
+      pushDraftHistory(`岗位差距修改 ${appliedIds.length} 项`);
+      scheduleDraftAutosave();
+      showToast(`已应用所选 ${appliedIds.length} 项岗位差距修改，Word 预览已同步更新（可撤销）。`);
+    }
+
     function renderSuggestions() {
       if (!suggestionsBox) return;
       const job = currentJob();
@@ -414,17 +621,7 @@
         if (text) grouped.get(classifyTip(text)).push({ idx, text });
       });
 
-      let html = '';
-      if (focus.length) {
-        html += `<div class="suggest-group">
-          <p class="suggest-group-title">岗位重点</p>
-          ${focus.slice(0, 3).map(item => `
-            <div class="suggest-card is-applied">
-              <span class="suggest-type">${esc(item.keyword || '重点')}</span>
-              <p>${esc(String(item.task || '').slice(0, 120))}</p>
-            </div>`).join('')}
-        </div>`;
-      }
+      let html = renderGapsGroup();
       if (tips.length) {
         const cats = TIP_GROUPS.map(group => {
           const list = grouped.get(group.key) || [];
@@ -445,9 +642,20 @@
         }).join('');
         if (cats) html += `<div class="suggest-group"><p class="suggest-group-title">改写建议</p>${cats}</div>`;
       }
+      // 岗位重点归纳是生成草稿后的 AI 分析参考，不计入「建议」条数徽标
+      if (focus.length) {
+        html += `<div class="suggest-group suggest-focus-group">
+          <p class="suggest-group-title">岗位重点归纳 <span>AI 参考</span></p>
+          ${focus.slice(0, 3).map(item => `
+            <div class="suggest-card is-applied">
+              <span class="suggest-type">${esc(item.keyword || '重点')}</span>
+              <p>${esc(String(item.task || '').slice(0, 120))}</p>
+            </div>`).join('')}
+        </div>`;
+      }
       if (!html) html = '<p class="hint">选择岗位后显示改写建议。</p>';
       suggestionsBox.innerHTML = html;
-      if (suggestCountEl) suggestCountEl.textContent = `${focus.length + tips.length}`;
+      if (suggestCountEl) suggestCountEl.textContent = String(tips.length);
     }
 
     // 依据栏 · 引用整理状态（展开/收起长引用原文）
@@ -531,7 +739,7 @@
         }
       }
       if (basics.campus?.length) {
-        sections.push({ title: '课外活动', items: [{ title: '学工 / 校园活动', role: '', period: '', bullets: basics.campus.flatMap(cleanBulletLines) }] });
+        sections.push({ title: '校园经历', items: [{ title: '校园与学生工作', role: '', period: '', bullets: basics.campus.flatMap(cleanBulletLines) }] });
       }
       if (basics.skills?.length) {
         sections.push({ title: '其他信息', items: [{ title: '技能与证书', role: '', period: '', bullets: basics.skills.flatMap(cleanBulletLines) }] });
@@ -602,8 +810,8 @@
       if (paper) paper.hidden = next !== 'edit';
       if (stageHint) {
         stageHint.textContent = next === 'docx'
-          ? '当前直接渲染导出级 .docx Word 文档（还原真实页边距、字体、制表位与 A4 分页）；可切至「直接编辑文字」手改，或在右侧与 AI 助手对话修改。'
-          : '直接编辑模式：点击姓名、联系方式、经历标题、角色、时间或任一要点即可修改；切回「Word 实景预览」即可查看真实 Word 排版。';
+          ? '可切换「直接编辑文字」手改，或让右侧 AI 助手修改。'
+          : '点击任意文字即可修改；切回「Word 实景预览」查看真实 Word 排版。';
       }
       if (next === 'docx') {
         refreshDocxPreview();
@@ -620,15 +828,16 @@
       const sections = groupItemsIntoSections(items);
       const indexMap = new Map(items.map((it, idx) => [it, idx]));
       const sectionsHtml = sections.map(sec => `
-        <h3>${esc(sec.title)}</h3>
+        ${(sec.items?.length && sec.items.every(it => it.hideSectionHeading === true)) ? '' : `<h3>${esc(sec.title)}</h3>`}
         ${(sec.items || []).map(item => {
           const idx = indexMap.has(item) ? indexMap.get(item) : -1;
+          const headingText = [item.title, item.role || '', item.period || ''].map(v => cleanStr(v)).filter(Boolean).join(' · ');
           return `
-            <div class="work-head" ${idx >= 0 ? `data-edit-item="${idx}"` : ''}>
+            ${headingText ? `<div class="work-head" ${idx >= 0 ? `data-edit-item="${idx}"` : ''}>
               <b contenteditable="true" data-edit-field="title">${esc(cleanStr(item.title))}</b>
               <span class="wh-mid" contenteditable="true" data-edit-field="role">${esc(cleanStr(item.role || ''))}</span>
               <span class="wh-right" contenteditable="true" data-edit-field="period">${esc(cleanStr(item.period || ''))}</span>
-            </div>
+            </div>` : ''}
             ${(item.bullets || []).length ? `<ul ${idx >= 0 ? `data-edit-bullets="${idx}"` : ''}>${item.bullets.map((b, bi) => `<li contenteditable="true" data-bullet-idx="${bi}">${formatPointHtml(b)}</li>`).join('')}</ul>` : ''}
           `;
         }).join('')}
@@ -665,7 +874,8 @@
       if (contactEl) state.contact = contactEl.innerText.trim();
       if (targetEl) state.target = targetEl.textContent.trim();
       const heads = $$('[data-edit-item]', paper);
-      if (!heads.length) return;
+      const uls = $$('[data-edit-bullets]', paper);
+      if (!heads.length && !uls.length) return;
       if (!ensureEditableState()) return;
       heads.forEach(head => {
         const idx = Number(head.dataset.editItem);
@@ -683,7 +893,186 @@
           if (bullets.length) item.bullets = bullets;
         }
       });
+      // 没有标题行的条目（如「其他信息」下的个人形象要点）也要读回要点编辑
+      uls.forEach(ul => {
+        const idx = Number(ul.dataset.editBullets);
+        const item = state.items[idx];
+        if (!item) return;
+        const bullets = $$('li', ul).map(li => li.textContent.trim()).filter(Boolean);
+        if (bullets.length) item.bullets = bullets;
+      });
       syncDraftSectionsFromItems();
+    }
+
+    /* ---------- 草稿版本历史：查看最近草稿版本与回退 ---------- */
+    let draftHistoryModal = null;
+    let draftHistoryTimer = null;
+    function draftHistoryAll() {
+      if (!state.draftHistory || typeof state.draftHistory !== 'object') {
+        state.draftHistory = api.readDraftHistory() || {};
+      }
+      return state.draftHistory;
+    }
+    function currentHistoryList() {
+      const key = chatJobKey();
+      const all = draftHistoryAll();
+      if (!Array.isArray(all[key])) all[key] = [];
+      return all[key];
+    }
+    function persistDraftHistory() {
+      api.writeDraftHistory(draftHistoryAll());
+      syncDraftHistoryUi();
+    }
+    function snapshotStateNow() {
+      return {
+        name: state.name || '', contact: state.contact || '', target: state.target || '',
+        templateId: state.templateId || 'finance-classic', items: cloneData(state.items || []),
+      };
+    }
+    const snapshotSameAs = (a, b) => JSON.stringify({ i: a.items, n: a.name, c: a.contact, t: a.target, tpl: a.templateId }) ===
+      JSON.stringify({ i: b.items, n: b.name, c: b.contact, t: b.target, tpl: b.templateId });
+    function pushDraftHistory(label = '编辑草稿') {
+      if (!state.draft || !state.items.length) return false;
+      const snap = snapshotStateNow();
+      const list = currentHistoryList();
+      if (list[0] && snapshotSameAs(list[0], snap)) return false;
+      list.unshift({
+        id: 'dh-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7),
+        savedAt: new Date().toISOString(), label: String(label || '编辑草稿').slice(0, 40), ...snap,
+      });
+      if (list.length > 12) list.length = 12;
+      // 当前文档作用域记录上次已自动备份的历史长度，避免旧键无限增长
+      persistDraftHistory();
+      return true;
+    }
+    function describeHistorySnapshot(snap) {
+      const items = Array.isArray(snap.items) ? snap.items : [];
+      return `${items.length} 个条目 · ${items.reduce((sum, it) => sum + (Array.isArray(it.bullets) ? it.bullets.length : 0), 0)} 条要点`;
+    }
+    function historyTime(iso) {
+      const d = new Date(iso);
+      if (Number.isNaN(d.getTime())) return '';
+      const pad = n => String(n).padStart(2, '0');
+      return `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+    function applySnapshotToState(snap) {
+      state.items = cloneData(snap.items || []);
+      state.name = snap.name || '';
+      state.contact = snap.contact || '';
+      state.target = snap.target || '';
+      if (snap.templateId && templateSelect && [...templateSelect.options].some(o => o.value === snap.templateId)) {
+        state.templateId = snap.templateId;
+        templateSelect.value = snap.templateId;
+        if (sampleLink) sampleLink.href = sampleHref(snap.templateId);
+      }
+      if (!state.draft) state.draft = { sections: [], focus: [], directOnly: true };
+      syncDraftSectionsFromItems();
+    }
+    function syncDraftHistoryUi() {
+      const count = currentHistoryList().length;
+      $$('[data-draft-history-count]').forEach(el => { el.textContent = String(count); });
+      if (draftHistoryModal && !draftHistoryModal.hidden) renderDraftHistoryModal();
+    }
+    function ensureDraftHistoryModal() {
+      if (draftHistoryModal) return draftHistoryModal;
+      const wrap = document.createElement('div');
+      wrap.className = 'dh-overlay';
+      wrap.hidden = true;
+      wrap.setAttribute('data-draft-history', '');
+      wrap.innerHTML = `<div class="dh-panel" role="dialog" aria-modal="true" aria-label="最近草稿版本">
+        <div class="dh-head">
+          <div>
+            <p class="dh-title">最近草稿版本</p>
+            <p class="dh-sub">仅保存在本机，按目标岗位区分；回退不会影响已保存的简历版本与经历库。</p>
+          </div>
+          <button class="v2-textbtn" type="button" data-action="close-draft-history">关闭</button>
+        </div>
+        <div class="dh-list" data-dh-list></div>
+      </div>`;
+      wrap.addEventListener('click', event => { if (event.target === wrap) closeDraftHistoryModal(); });
+      document.body.append(wrap);
+      draftHistoryModal = wrap;
+      return wrap;
+    }
+    function renderDraftHistoryModal() {
+      const modal = ensureDraftHistoryModal();
+      const listBox = $('[data-dh-list]', modal);
+      if (!listBox) return;
+      const list = currentHistoryList();
+      const job = currentJob();
+      if (!list.length) {
+        listBox.innerHTML = `<p class="hint">${state.draft && state.items.length ? '当前还没有草稿历史快照；生成或修改简历后会自动记录最近版本。' : '当前岗位还没有草稿。先点击「生成简历」开始，之后每次生成、修改、重置都会自动记录最近版本。'}</p>`;
+        return;
+      }
+      const currentSnap = state.draft && state.items.length ? snapshotStateNow() : null;
+      listBox.innerHTML = `<p class="dh-meta">${esc(job ? (job.company + ' · ' + job.title) : '当前岗位')} · 共 ${list.length} 个最近版本（最多保留 12 个）</p>` +
+        list.map((snap, idx) => {
+          const isCurrent = idx === 0 && currentSnap && snapshotSameAs(snap, currentSnap);
+          const items = Array.isArray(snap.items) ? snap.items : [];
+          const detail = items.map(it => `<li><span>${esc(cleanStr(it.title) || '（无标题）')}</span><small>${(it.bullets || []).length} 条要点</small></li>`).join('');
+          return `<div class="dh-item${isCurrent ? ' is-current' : ''}">
+            <div class="dh-item-top">
+              <div>
+                <p class="dh-item-title">${esc(snap.label || '草稿')}${isCurrent ? '<span class="chip ok">当前</span>' : ''}</p>
+                <p class="dh-item-sub">${esc(historyTime(snap.savedAt))} · ${esc(describeHistorySnapshot(snap))}</p>
+              </div>
+              <div class="dh-item-actions">
+                <details class="dh-detail"><summary>查看内容</summary><ul>${detail || '<li>（无条目）</li>'}</ul></details>
+                ${isCurrent ? '' : `<button class="mini-btn primary" type="button" data-rollback-draft="${esc(snap.id)}">回退到此版本</button>`}
+              </div>
+            </div>
+          </div>`;
+        }).join('');
+    }
+    function openDraftHistoryModal() {
+      const modal = ensureDraftHistoryModal();
+      renderDraftHistoryModal();
+      modal.hidden = false;
+    }
+    function closeDraftHistoryModal() {
+      if (draftHistoryModal) draftHistoryModal.hidden = true;
+    }
+    function handleRollbackDraft(snapshotId) {
+      const list = currentHistoryList();
+      const snap = list.find(item => item.id === snapshotId);
+      if (!snap) { showToast('找不到这个草稿版本，可能已被覆盖。'); return; }
+      if (state.busy) { showToast('正在处理中，请稍候。'); return; }
+      if (state.previewMode === 'edit') readInlineEditsFromPaper();
+      if (!ensureEditableState()) { showToast('当前暂无可回退的简历正文。'); return; }
+      const when = historyTime(snap.savedAt);
+      const msg = `确认回退到这个草稿版本？\n\n版本：${snap.label || '草稿'}（${when}）\n将恢复：简历正文（${describeHistorySnapshot(snap)}）与姓名/联系方式/求职目标${snap.templateId && snap.templateId !== state.templateId ? '及 Word 模板' : ''}。\n\n当前草稿会先自动备份为一条历史版本，仍可再次回退或点「撤销」恢复；不会影响已保存的简历版本（简历管理）与经历库素材。`;
+      if (!window.confirm(msg)) return;
+      const patchRefs = [];
+      currentChatList().forEach((m, mi) => (m.patches || []).forEach((p, pi) => { if (p.applied) patchRefs.push({ msgId: m.id, patchIdx: pi }); }));
+      const gap = state.gapAnalysis && state.gapAnalysis.jobKey === chatJobKey() ? state.gapAnalysis : null;
+      const gapRefs = [];
+      if (gap) gap.data.gaps.forEach(g => { if (g.applied) gapRefs.push(g.id); });
+      const undoSnapshot = { jobKey: chatJobKey(), ...snapshotStateNow() };
+      // 回退前自动备份（如与最新记录不同）
+      const beforeBackup = snapshotStateNow();
+      if (!(list[0] && snapshotSameAs(list[0], beforeBackup))) {
+        list.unshift({ id: 'dh-' + Date.now() + '-bak', savedAt: new Date().toISOString(), label: '回退前自动备份', ...beforeBackup });
+      }
+      state.undoStack.push({ jobKey: chatJobKey(), items: cloneData(state.items), appliedRefs: patchRefs, gapRefs, isReset: true, snapshot: undoSnapshot });
+      if (state.undoStack.length > 15) state.undoStack.shift();
+      applySnapshotToState(snap);
+      // 已应用的对话补丁 / 岗位差距回到未应用（与当前内容保持一致）
+      currentChatList().forEach(m => (m.patches || []).forEach(p => { p.applied = false; }));
+      if (gap) gap.data.gaps.forEach(g => { if (g.applied) { g.applied = false; if (g.patch) gap.selected.add(g.id); } });
+      // 回退后的状态记录为最新一条
+      const restored = snapshotStateNow();
+      if (!(list[0] && snapshotSameAs(list[0], restored))) {
+        list.unshift({ id: 'dh-' + Date.now() + '-rb', savedAt: new Date().toISOString(), label: `回退到「${snap.label || '草稿'}」`, ...restored });
+      }
+      if (list.length > 12) list.length = 12;
+      persistDraftHistory();
+      persistChatHistoryToSession();
+      renderPaper();
+      renderChatMessages();
+      renderSuggestions();
+      scheduleDraftAutosave();
+      closeDraftHistoryModal();
+      showToast(`已回退到「${snap.label || '草稿'}」（${when}）；当前草稿已自动备份，可再次回退或点「撤销」。`, { duration: 5200 });
     }
 
     /* ---------- 右栏 AI 对话改简历助手 ---------- */
@@ -720,6 +1109,111 @@
       undoBtn.title = '撤销上次应用到简历的修改';
     }
 
+    /* ---------- 一键重置：基线快照与差异判断 ---------- */
+    const cloneData = value => JSON.parse(JSON.stringify(value ?? null));
+    const baselineSnapshot = () => ({
+      items: cloneData(state.items || []),
+      name: state.name || '',
+      contact: state.contact || '',
+      target: state.target || '',
+    });
+    const sameSnapshot = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+    function hasBaselineChanges() {
+      const base = state.baseline;
+      if (!base || base.jobKey !== chatJobKey() || !Array.isArray(base.items)) return false;
+      const now = baselineSnapshot();
+      return !sameSnapshot({ items: base.items, name: base.name, contact: base.contact, target: base.target }, now);
+    }
+    function syncResetButton() {
+      const show = hasBaselineChanges();
+      $$('.assist-tab-bar [data-action="reset-edits"]').forEach(btn => { btn.hidden = !show; });
+      syncFactReviewedBox();
+    }
+    /* 导出前「我已核对内容无误」：按简历内容签名记忆勾选状态，内容一变即失效需重新核对 */
+    const FACT_REVIEW_KEY = 'moowork-fact-reviewed-v1';
+    const factReviewedSig = () => {
+      try {
+        const src = JSON.stringify({ items: state.items || [], name: state.name || '', contact: state.contact || '', target: state.target || '' });
+        let h = 0;
+        for (let i = 0; i < src.length; i++) h = (h * 31 + src.charCodeAt(i)) | 0;
+        return src.length + ':' + h;
+      } catch { return ''; }
+    };
+    const readFactReviewed = sig => { try { return Boolean(sig) && localStorage.getItem(FACT_REVIEW_KEY) === sig; } catch { return false; } };
+    const writeFactReviewed = (sig, on) => { try { if (on && sig) localStorage.setItem(FACT_REVIEW_KEY, sig); else localStorage.removeItem(FACT_REVIEW_KEY); } catch {} };
+    function syncFactReviewedBox({ restore = false } = {}) {
+      if (!factReviewedBox) return;
+      const sig = factReviewedSig();
+      if (restore) {
+        if (!factReviewedBox.checked && readFactReviewed(sig)) factReviewedBox.checked = true;
+        return;
+      }
+      if (factReviewedBox.checked && !readFactReviewed(sig)) factReviewedBox.checked = false;
+    }
+    factReviewedBox?.addEventListener('change', () => {
+      writeFactReviewed(factReviewedSig(), factReviewedBox.checked);
+    });
+    // 记录「修改前」基线：生成简历、恢复草稿/版本、首次进入直接编辑时调用
+    function captureBaseline(jobKey = chatJobKey()) {
+      state.baseline = { jobKey, ...baselineSnapshot() };
+      syncResetButton();
+    }
+    function handleResetEdits() {
+      if (state.previewMode === 'edit') readInlineEditsFromPaper();
+      const base = state.baseline;
+      if (!base || base.jobKey !== chatJobKey() || !Array.isArray(base.items)) {
+        showToast('还没有可重置的基线，请先生成简历或编辑简历正文。');
+        return;
+      }
+      if (!ensureEditableState()) return;
+      syncDraftSectionsFromItems();
+      const now = baselineSnapshot();
+      if (sameSnapshot({ items: base.items, name: base.name, contact: base.contact, target: base.target }, now)) {
+        showToast('当前简历与最近一次生成/打开时一致，无需重置。');
+        return;
+      }
+      const list = currentChatList();
+      const appliedRefs = [];
+      list.forEach((m, mi) => (m.patches || []).forEach((p, pi) => { if (p.applied) appliedRefs.push({ msgId: m.id, patchIdx: pi }); }));
+      const gapAnalysis = state.gapAnalysis && state.gapAnalysis.jobKey === chatJobKey() ? state.gapAnalysis : null;
+      const gapRefs = [];
+      if (gapAnalysis) gapAnalysis.data.gaps.forEach(g => { if (g.applied) gapRefs.push(g.id); });
+      const changedItems = new Set();
+      const baseById = new Map(base.items.map(it => [it.id, JSON.stringify(it)]));
+      (state.items || []).forEach(it => { if (baseById.get(it.id) !== JSON.stringify(it)) changedItems.add(it.id); });
+      base.items.forEach(it => { if (!(state.items || []).some(cur => cur.id === it.id)) changedItems.add(it.id); });
+      const inlineChanged = (state.name || '') !== base.name || (state.contact || '') !== base.contact || (state.target || '') !== base.target;
+      const scope = [
+        `· 恢复简历正文：${changedItems.size ? `涉及 ${changedItems.size} 个条目` : '条目内容'}${inlineChanged ? '及姓名/联系方式/求职目标' : ''}，回到最近一次生成（或打开页面）时的内容`,
+        `· 撤销本次编辑中的 ${appliedRefs.length + gapRefs.length} 处 AI 应用修改（对话改简历 / 岗位建议）与直接编辑的改动`,
+        '· 已应用的修改建议会回到「待应用」，可重新选择后再次应用',
+      ].join('\n');
+      const keep = '重置不会影响：已保存的简历版本（简历管理）、经历库素材、右侧对话记录。';
+      if (!window.confirm(`确认一键重置？\n\n${scope}\n\n${keep}\n\n重置后仍可点击顶部「撤销」恢复重置前的内容。`)) return;
+      const backupItems = cloneData(state.items);
+      const resetSnapshot = { jobKey: chatJobKey(), ...snapshotStateNow() };
+      // 重置本身也进入撤销栈：撤销可恢复重置前内容（含姓名/联系方式/目标）并同步补丁状态
+      state.undoStack = [{
+        jobKey: chatJobKey(), items: backupItems, appliedRefs: cloneData(appliedRefs), gapRefs: [...gapRefs], isReset: true, snapshot: resetSnapshot,
+      }];
+      state.items = cloneData(base.items);
+      state.name = base.name;
+      state.contact = base.contact;
+      state.target = base.target;
+      list.forEach(m => (m.patches || []).forEach(p => { if (p.applied) p.applied = false; }));
+      if (gapAnalysis) gapAnalysis.data.gaps.forEach(g => {
+        if (g.applied) { g.applied = false; if (g.patch) gapAnalysis.selected.add(g.id); }
+      });
+      syncDraftSectionsFromItems();
+      persistChatHistoryToSession();
+      renderPaper();
+      renderChatMessages();
+      renderSuggestions();
+      pushDraftHistory('一键重置');
+      scheduleDraftAutosave();
+      showToast('已重置为生成时的简历内容（已保存版本与经历库不受影响）；可点「撤销」恢复重置前内容。', { duration: 5200 });
+    }
+
     function setAssistTab(tab) {
       const next = tab === 'tips' ? 'tips' : 'chat';
       state.assistTab = next;
@@ -740,9 +1234,44 @@
       resume: 'assets/mascot/moo-resume.png',
     };
 
-    function renderChatMessages() {
+    function catTitleFor(cat) {
+      return (SECTION_CATEGORIES.find(([, cats]) => cats.includes(cat)) || [cat || ''])[0];
+    }
+
+    // 修改完成后卡片里的「最终结果」摘要：用补丁应用前的快照生成一句话
+    function describeAppliedPatch(p) {
+      const before = p.before || {};
+      const parts = [];
+      if (p.remove === true) parts.push('已从当前简历移除该条目（经历库保留）');
+      else if (p.hideSectionHeading === true) parts.push(`已隐藏「${catTitleFor(p.category || before.category)}」章节标题（内容保留）`);
+      else {
+        if (p.moveBefore != null || p.moveAfter != null) {
+          parts.push(`移到「${p.relativeItemTitle || '条目'}」${p.moveBefore != null ? '之前' : '之后'}`);
+        }
+        if (p.category && before.category && p.category !== before.category) parts.push(`章节：${catTitleFor(before.category)} → ${catTitleFor(p.category)}`);
+        if (typeof p.title === 'string' && cleanStr(p.title) !== cleanStr(before.title || '')) parts.push(cleanStr(p.title) ? `标题改为「${cleanStr(p.title)}」` : '去掉条目标题');
+        if (typeof p.role === 'string' && cleanStr(p.role) !== cleanStr(before.role || '')) parts.push(`角色改为「${cleanStr(p.role) || '空'}」`);
+        if (typeof p.period === 'string' && cleanStr(p.period) !== cleanStr(before.period || '')) parts.push(`时间改为「${cleanStr(p.period) || '空'}」`);
+        const oldBullets = Array.isArray(before.bullets) ? before.bullets.map(cleanStr) : [];
+        const newBullets = Array.isArray(p.bullets) ? p.bullets.map(cleanStr) : [];
+        const bulletsChanged = newBullets.length > 0 && (newBullets.length !== oldBullets.length || newBullets.some((b, i) => b !== oldBullets[i]));
+        if (bulletsChanged) {
+          const picked = Array.isArray(p.picked) && p.picked.length === newBullets.length
+            ? newBullets.filter((_, i) => p.picked[i] !== false)
+            : newBullets;
+          parts.push(picked.length < newBullets.length ? `已采纳要点 ${picked.length} 条` : `要点更新为 ${newBullets.length} 条`);
+        }
+      }
+      if (!parts.length) parts.push(cleanStr(p.reason || '') || '内容已更新');
+      return parts.join('；');
+    }
+
+    function renderChatMessages({ scrollMode = 'preserve', anchorId = '' } = {}) {
       if (!chatStream) return;
       syncUndoButton();
+      syncResetButton();
+      const prevScrollTop = chatStream.scrollTop;
+      const wasAtBottom = chatStream.scrollHeight - chatStream.scrollTop - chatStream.clientHeight < 36;
       const list = currentChatList();
       const job = currentJob();
       const welcome = `<div class="chat-msg chat-msg--ai">
@@ -753,10 +1282,14 @@
       </div>`;
 
       const itemsNow = activePreviewItems();
-      const rows = list.map(msg => {
+      const renderRow = msg => {
         if (msg.role === 'user') {
-          return `<div class="chat-msg chat-msg--user"><div class="chat-bubble">${esc(msg.content)}</div></div>`;
+          return `<div class="chat-msg chat-msg--user" data-chat-msg="${esc(msg.id)}"><div class="chat-bubble">${esc(msg.content)}</div></div>`;
         }
+        const streamingNow = Boolean(state.chatStreaming && state.chatStreaming.msgId === msg.id);
+        const shownContent = streamingNow
+          ? state.chatStreaming.fullText.slice(0, state.chatStreaming.revealed)
+          : msg.content;
         const patches = Array.isArray(msg.patches) ? msg.patches : [];
         const unappliedCount = patches.filter(p => !p.applied).length;
         const anyApplied = patches.some(p => p.applied);
@@ -767,7 +1300,7 @@
             : patches.length
               ? MOO_AVATAR.resume
               : MOO_AVATAR.wave;
-        const patchesHtml = patches.length ? `
+        const patchesHtml = !streamingNow && patches.length ? `
           <div class="chat-patches">
             ${patches.length > 1 ? `
               <div class="chat-patch-head-bar">
@@ -777,19 +1310,69 @@
             ${patches.map((p, pIdx) => {
               const beforeItem = p.before || itemsNow[p.itemIndex] || {};
               const oldBullets = Array.isArray(beforeItem.bullets) ? beforeItem.bullets : [];
+              const beforeTitleText = cleanStr(beforeItem.title || '');
+              const beforeRoleText = cleanStr(beforeItem.role || '');
+              const beforePeriodText = cleanStr(beforeItem.period || '');
+              const newTitleText = typeof p.title === 'string' ? cleanStr(p.title) : beforeTitleText;
+              const newRoleText = typeof p.role === 'string' ? cleanStr(p.role) : beforeRoleText;
+              const newPeriodText = typeof p.period === 'string' ? cleanStr(p.period) : beforePeriodText;
+              const titleChanged = typeof p.title === 'string' && newTitleText !== beforeTitleText;
+              const roleChanged = typeof p.role === 'string' && newRoleText !== beforeRoleText;
+              const periodChanged = typeof p.period === 'string' && newPeriodText !== beforePeriodText;
+              const changeLine = (key, from, to) => `<div class="chat-diff-change"><span class="chat-diff-key">${key}</span><del>${esc(from || '（空）')}</del><span class="chat-diff-arrow">→</span><ins>${esc(to || '（空）')}</ins></div>`;
               const metaParts = [p.role, p.period].filter(Boolean);
-              return `<div class="chat-patch-card${p.applied ? ' is-applied' : ''}">
+              const catTitle = cat => (SECTION_CATEGORIES.find(([, cats]) => cats.includes(cat)) || [cat || ''])[0];
+              const movedFrom = beforeItem.category || '';
+              const movedTo = p.category || '';
+              const moveLine = p.category && movedFrom && movedTo !== movedFrom
+                ? `<p class="chat-diff-move">章节调整：${esc(catTitle(movedFrom))} → ${esc(catTitle(movedTo))}</p>` : '';
+              const isMovePatch = p.moveBefore != null || p.moveAfter != null;
+              const moveOrderLine = isMovePatch
+                ? `<p class="chat-diff-move">排序：移到「${esc(p.relativeItemTitle || '条目')}」${p.moveBefore != null ? '之前' : '之后'}</p>` : '';
+              const removeLine = p.remove === true
+                ? `<p class="chat-diff-move">移除：从当前简历移除该条目（经历库仍保留）</p>` : '';
+              const hideSectionLine = p.hideSectionHeading === true
+                ? `<p class="chat-diff-move">隐藏章节标题：${esc(catTitle(p.category || beforeItem.category))}（内容保留）</p>` : '';
+              const titleCleared = typeof p.title === 'string' && !p.title.trim() && Boolean(beforeItem.title);
+              const baseBullets = Array.isArray((p.before || beforeItem).bullets) ? (p.before || beforeItem).bullets : [];
+              const bulletsChanged = Array.isArray(p.bullets) && p.bullets.length > 0 &&
+                (p.bullets.length !== baseBullets.length || p.bullets.some((b, i) => cleanStr(b) !== cleanStr(baseBullets[i])));
+              const selectable = bulletsChanged && p.bullets.length > 0;
+              if (selectable && !Array.isArray(p.picked)) p.picked = p.bullets.map(() => true);
+              const pickedCount = selectable ? p.picked.filter(v => v !== false).length : (p.bullets || []).length;
+              const partialPick = selectable && pickedCount < p.bullets.length;
+              const moveOnly = isMovePatch && !titleChanged && !roleChanged && !periodChanged && !bulletsChanged && !titleCleared && !(p.category && movedTo !== movedFrom);
+              const applyLabel = p.remove === true ? '从简历移除'
+                : (p.hideSectionHeading === true ? '隐藏该标题' : (moveOnly ? '调整顺序' : (titleCleared ? '去掉该标题'
+                  : (partialPick ? `应用所选（${pickedCount}/${p.bullets.length}）` : '应用到简历'))));
+              const targetReachable = p.itemId
+                ? state.items.some(it => it.id === p.itemId)
+                : (Number.isInteger(Number(p.itemIndex)) && Number(p.itemIndex) >= 0 && Number(p.itemIndex) < state.items.length);
+              const orphaned = !p.applied && !targetReachable;
+              return `<div class="chat-patch-card${p.applied ? ' is-applied' : ''}${orphaned ? ' is-orphaned' : ''}">
                 <div class="chat-patch-top">
-                  <p class="chat-patch-title">${esc(p.title || p.itemTitle || beforeItem.title || '经历条目')}</p>
-                  <span class="chip ${p.applied ? 'ok' : 'info'}">${p.applied ? '已应用' : '待应用'}</span>
+                  <p class="chat-patch-title">${esc(p.itemTitle || beforeItem.title || p.title || '经历条目')}</p>
+                  <span class="chip ${p.applied ? 'ok' : (orphaned ? 'warn' : 'info')}">${p.applied ? '已应用' : (orphaned ? '条目已变更' : '待应用')}</span>
                 </div>
                 ${p.reason ? `<p class="chat-patch-reason">${esc(p.reason)}</p>` : ''}
                 ${p.unverifiedMetrics?.length ? `<p class="chat-patch-warn">请核实数字是否准确：${esc(p.unverifiedMetrics.join('、'))}</p>` : ''}
-                <div class="chat-diff-box">
-                  ${metaParts.length ? `<div class="chat-diff-meta">${esc(metaParts.join(' · '))}</div>` : ''}
-                  ${(p.bullets || []).map(b => `<p class="chat-diff-add">${formatPointHtml(b)}</p>`).join('')}
-                </div>
-                ${oldBullets.length ? `
+                ${moveLine}${moveOrderLine}${removeLine}${hideSectionLine}
+                ${p.remove === true || moveOnly ? '' : `<div class="chat-diff-box">
+                  ${titleChanged ? changeLine('标题', beforeTitleText, newTitleText) : ''}
+                  ${roleChanged ? changeLine('角色', beforeRoleText, newRoleText) : ''}
+                  ${periodChanged ? changeLine('时间', beforePeriodText, newPeriodText) : ''}
+                  ${titleCleared && !titleChanged ? `<div class="chat-diff-meta">去掉条目标题「${esc(beforeItem.title)}」</div>` : ''}
+                  ${metaParts.length && !roleChanged && !periodChanged ? `<div class="chat-diff-meta">${esc(metaParts.join(' · '))}</div>` : ''}
+                  ${bulletsChanged && baseBullets.length ? `<div class="chat-diff-old-inline">${baseBullets.map(b => `<p class="chat-diff-del">${esc(cleanStr(b))}</p>`).join('')}</div>` : ''}
+                  ${selectable ? `<p class="chat-pick-hint">勾选要采纳的要点（可只应用其中几条）：</p>` : ''}
+                  ${(p.bullets || []).map((b, bIdx) => {
+                    const checked = !Array.isArray(p.picked) || p.picked[bIdx] !== false;
+                    return selectable
+                      ? `<label class="chat-diff-row"><input type="checkbox" class="chat-bullet-pick" data-bullet-pick="${esc(msg.id)}:${pIdx}:${bIdx}" ${checked ? 'checked' : ''} ${p.applied ? 'disabled' : ''}><span class="chat-diff-add">${formatPointHtml(b)}</span></label>`
+                      : `<p class="chat-diff-add">${formatPointHtml(b)}</p>`;
+                  }).join('')}
+                </div>`}
+                ${oldBullets.length && !bulletsChanged && !moveOnly ? `
                   <details class="chat-diff-old">
                     <summary>查看修改前原文（${oldBullets.length} 条）</summary>
                     <ul>${oldBullets.map(b => `<li>${esc(cleanStr(b))}</li>`).join('')}</ul>
@@ -797,22 +1380,38 @@
                 <div class="chat-patch-actions">
                   ${p.applied
                     ? `<button class="v2-textbtn" type="button" data-action="undo-patch">撤销</button><span class="chip ok">已同步至简历 ✓</span>`
-                    : `<button class="mini-btn primary" type="button" data-apply-patch="${esc(msg.id)}:${pIdx}">应用到简历</button>`}
+                    : orphaned
+                      ? `<span class="chat-patch-reason">对应的条目已被移除或替换，这条修改不再适用</span>`
+                      : `<button class="mini-btn primary" type="button" data-apply-patch="${esc(msg.id)}:${pIdx}" ${selectable && pickedCount === 0 ? 'disabled' : ''}>${applyLabel}</button>`}
                 </div>
               </div>`;
             }).join('')}
           </div>` : '';
 
-        return `<div class="chat-msg chat-msg--ai${msg.error ? ' is-error' : ''}">
+        return `<div class="chat-msg chat-msg--ai${msg.error ? ' is-error' : ''}${streamingNow ? ' is-streaming' : ''}" data-chat-msg="${esc(msg.id)}">
           <div class="chat-ai-row">
             <img class="chat-moo-avatar" src="${avatarSrc}" alt="哞工助手" width="38" height="38">
-            <div class="chat-bubble">${esc(msg.content)}</div>
+            <div class="chat-bubble">${esc(shownContent)}</div>
           </div>
           ${patchesHtml}
         </div>`;
-      }).join('');
+      };
 
-      const thinking = state.chatBusy
+      const patchesOf = msg => (Array.isArray(msg.patches) ? msg.patches : []);
+      const patchReachable = pp => pp.itemId
+        ? state.items.some(it => it.id === pp.itemId)
+        : (Number.isInteger(Number(pp.itemIndex)) && Number(pp.itemIndex) >= 0 && Number(pp.itemIndex) < state.items.length);
+      const pendingTotal = list.reduce((sum, m) => sum + patchesOf(m).filter(pp => !pp.applied && patchReachable(pp)).length, 0);
+      const appliedPatches = list.flatMap(m => patchesOf(m).filter(p => p.applied));
+      let lastPatchMsgIdx = -1;
+      list.forEach((m, i) => { if (patchesOf(m).length) lastPatchMsgIdx = i; });
+      const lastPatchApplied = lastPatchMsgIdx >= 0 && patchesOf(list[lastPatchMsgIdx]).every(p => p.applied);
+      // 整份简历修改完成：没有待应用补丁、已应用过至少一处、最近一条修改建议已全部应用
+      const completed = !state.chatBusy && pendingTotal === 0 && appliedPatches.length > 0 && lastPatchApplied;
+
+      const rows = list.map(renderRow).join('');
+
+      const thinking = state.chatBusy && !state.chatStreaming
         ? `<div class="chat-msg chat-msg--ai">
             <div class="chat-ai-row">
               <img class="chat-moo-avatar is-thinking" src="${MOO_AVATAR.thinking}" alt="哞工正在思考" width="38" height="38">
@@ -821,11 +1420,140 @@
           </div>`
         : '';
 
-      chatStream.innerHTML = welcome + rows + thinking;
-      chatStream.scrollTop = chatStream.scrollHeight;
+      const bulkBar = pendingTotal > 0
+        ? `<div class="chat-bulk-bar"><span>共 ${pendingTotal} 处待应用修改 · 点击应用后才会更新左侧预览</span><button class="mini-btn primary" type="button" data-apply-all-pending>一键全部应用（${pendingTotal}）</button></div>`
+        : '';
+
+      if (completed) {
+        const summaryRows = appliedPatches.map(p => {
+          const label = cleanStr(p.itemTitle || p.before?.title || p.title || '') || '经历条目';
+          return `<li><span class="chat-complete-item">${esc(label)}</span><span class="chat-complete-change">${esc(describeAppliedPatch(p))}</span></li>`;
+        }).join('');
+        const completionCard = `<div class="chat-complete-card" role="status">
+          <div class="chat-complete-head">
+            <img class="chat-moo-avatar" src="${MOO_AVATAR.cheer}" alt="" width="38" height="38">
+            <div>
+              <p class="chat-complete-title">修改完成 · 最终简历已更新</p>
+              <p class="chat-complete-sub">已应用 ${appliedPatches.length} 处修改，左侧 Word 实景预览即最终结果。核对后可保存版本、导出 Word，或到简历管理查看历史版本。</p>
+            </div>
+          </div>
+          <ul class="chat-complete-list">${summaryRows}</ul>
+          <div class="chat-complete-actions">
+            <button class="mini-btn primary" type="button" data-action="save-version">保存版本</button>
+            <button class="mini-btn" type="button" data-action="export-docx">导出 Word</button>
+            <a class="v2-textbtn" href="versions.html">简历管理</a>
+            ${hasBaselineChanges() ? '<button class="v2-textbtn" type="button" data-action="reset-edits">重置修改</button>' : ''}
+          </div>
+        </div>`;
+        const historyRows = list.slice(0, lastPatchMsgIdx + 1).map(renderRow).join('');
+        const tailRows = list.slice(lastPatchMsgIdx + 1).map(renderRow).join('');
+        const history = `<details class="chat-history-collapse">
+          <summary>查看本次修改对话记录（${lastPatchMsgIdx + 1} 条，含已应用的修改明细与撤销）</summary>
+          <div class="chat-history-body">${welcome}${historyRows}</div>
+        </details>`;
+        chatStream.innerHTML = completionCard + history + tailRows + thinking;
+      } else {
+        chatStream.innerHTML = bulkBar + welcome + rows + thinking;
+      }
+      // 滚动策略：发送后贴底；AI 回复出现时锚定到回复顶部（从上往下看）；其余渲染保持用户当前位置
+      const escapeId = id => (window.CSS && CSS.escape ? CSS.escape(String(id)) : String(id).replace(/["\\]/g, '\\$&'));
+      if (scrollMode === 'bottom') {
+        chatStream.scrollTop = chatStream.scrollHeight;
+      } else if (scrollMode === 'anchor' && anchorId) {
+        const el = chatStream.querySelector(`[data-chat-msg="${escapeId(anchorId)}"]`);
+        if (el) {
+          const box = chatStream.getBoundingClientRect();
+          const r = el.getBoundingClientRect();
+          chatStream.scrollTop = Math.max(0, chatStream.scrollTop + (r.top - box.top) - 8);
+        } else {
+          chatStream.scrollTop = chatStream.scrollHeight;
+        }
+      } else if (wasAtBottom) {
+        chatStream.scrollTop = chatStream.scrollHeight;
+      } else {
+        chatStream.scrollTop = prevScrollTop;
+      }
       $$('.chat-quick-chip').forEach(btn => { btn.disabled = state.chatBusy; });
       if (chatSendBtn) chatSendBtn.disabled = state.chatBusy;
+      syncDraftHistoryUi();
     }
+
+    /* ---------- AI 回复逐字生成（从上往下） ---------- */
+    let chatStreamTimer = 0;
+    const escapeChatId = id => (window.CSS && CSS.escape ? CSS.escape(String(id)) : String(id).replace(/["\\]/g, '\\$&'));
+    function cancelChatStream() {
+      clearTimeout(chatStreamTimer);
+      chatStreamTimer = 0;
+      state.chatStreaming = null;
+    }
+    function finishChatStream(msg) {
+      clearTimeout(chatStreamTimer);
+      chatStreamTimer = 0;
+      state.chatStreaming = null;
+      state.chatBusy = false;
+      renderChatMessages({ scrollMode: 'preserve' });
+    }
+    function startChatStream(msg) {
+      const full = String(msg.content || '');
+      if (!full) { finishChatStream(msg); return; }
+      state.chatStreaming = { msgId: msg.id, fullText: full, revealed: 0 };
+      renderChatMessages({ scrollMode: 'anchor', anchorId: msg.id });
+      const total = full.length;
+      const tickMs = 20;
+      const perTick = Math.max(3, Math.ceil(total / 70)); // 约 0.7s–1.4s 逐字显示，长文不拖沓
+      const step = () => {
+        if (!state.chatStreaming || state.chatStreaming.msgId !== msg.id) return;
+        state.chatStreaming.revealed = Math.min(total, state.chatStreaming.revealed + perTick);
+        const el = chatStream?.querySelector(`[data-chat-msg="${escapeChatId(msg.id)}"] .chat-bubble`);
+        if (el) {
+          el.textContent = full.slice(0, state.chatStreaming.revealed);
+          const msgEl = el.closest('.chat-msg');
+          if (msgEl && chatStream) {
+            const r = msgEl.getBoundingClientRect();
+            const box = chatStream.getBoundingClientRect();
+            if (r.bottom > box.bottom - 8) chatStream.scrollTop += Math.min(64, r.bottom - box.bottom + 14);
+          }
+        }
+        if (state.chatStreaming.revealed < total) chatStreamTimer = setTimeout(step, tickMs);
+        else chatStreamTimer = setTimeout(() => finishChatStream(msg), 90);
+      };
+      chatStreamTimer = setTimeout(step, 50);
+    }
+
+
+    // 岗位差距：勾选/取消要采纳的修改项
+    document.addEventListener('change', event => {
+      const box = event.target.closest('[data-gap-pick]');
+      if (!box) return;
+      const gap = gapStateForJob();
+      if (!gap?.data) return;
+      if (box.checked) gap.selected.add(box.dataset.gapPick);
+      else gap.selected.delete(box.dataset.gapPick);
+      renderSuggestions();
+    });
+
+    // 逐条采纳：勾选/取消要点时更新补丁的 picked 状态与按钮文案
+    document.addEventListener('change', event => {
+      const box = event.target.closest('[data-bullet-pick]');
+      if (!box) return;
+      const [msgId, pIdxRaw, bIdxRaw] = box.dataset.bulletPick.split(':');
+      const msg = currentChatList().find(m => m.id === msgId);
+      const patch = msg?.patches?.[Number(pIdxRaw)];
+      const bIdx = Number(bIdxRaw);
+      if (!patch || !Array.isArray(patch.bullets)) return;
+      if (!Array.isArray(patch.picked) || patch.picked.length !== patch.bullets.length) {
+        patch.picked = patch.bullets.map(() => true);
+      }
+      patch.picked[bIdx] = box.checked;
+      persistChatHistoryToSession();
+      const pickedCount = patch.picked.filter(v => v !== false).length;
+      const card = box.closest('.chat-patch-card');
+      const applyButton = card?.querySelector('[data-apply-patch]');
+      if (applyButton) {
+        applyButton.disabled = pickedCount === 0;
+        applyButton.textContent = pickedCount < patch.bullets.length ? `应用所选（${pickedCount}/${patch.bullets.length}）` : '应用到简历';
+      }
+    });
 
     function applySinglePatchObject(patch, msgId, patchIdx, { pushUndo = true } = {}) {
       if (!ensureEditableState()) {
@@ -846,6 +1574,19 @@
         showToast('未找到对应的简历条目，可能已被删除或重新生成。');
         return false;
       }
+      // 逐条采纳：若该补丁改写了要点，按勾选情况只应用选中的要点
+      const baseBullets = Array.isArray(patch.before?.bullets) ? patch.before.bullets : (target.bullets || []);
+      const bulletsChanged = Array.isArray(patch.bullets) && patch.bullets.length > 0 &&
+        (patch.bullets.length !== baseBullets.length || patch.bullets.some((b, i) => cleanStr(b) !== cleanStr(baseBullets[i])));
+      const pickedBullets = Array.isArray(patch.bullets) && patch.bullets.length
+        ? (Array.isArray(patch.picked) && patch.picked.length === patch.bullets.length
+          ? patch.bullets.filter((_, i) => patch.picked[i] !== false)
+          : patch.bullets)
+        : [];
+      if (bulletsChanged && !pickedBullets.length) {
+        showToast('请至少勾选一条要采纳的要点。');
+        return false;
+      }
       if (pushUndo) {
         state.undoStack.push({
           jobKey: chatJobKey(),
@@ -859,20 +1600,46 @@
           title: target.title,
           role: target.role || '',
           period: target.period || '',
+          category: target.category || '',
           bullets: [...(target.bullets || [])],
         };
       }
-      if (patch.title) target.title = cleanStr(patch.title).slice(0, 115);
+      if (patch.remove === true) {
+        state.items.splice(targetIdx, 1);
+        patch.applied = true;
+        return true;
+      }
+      if (patch.hideSectionHeading === true) {
+        const sectionCategory = patch.category || target.category;
+        state.items.forEach(item => { if (item.category === sectionCategory) item.hideSectionHeading = true; });
+        patch.applied = true;
+        return true;
+      }
+      if (typeof patch.title === 'string') target.title = cleanStr(patch.title).slice(0, 115);
       if (typeof patch.role === 'string') target.role = cleanStr(patch.role).slice(0, 48);
       if (typeof patch.period === 'string') target.period = cleanStr(patch.period).slice(0, 48);
-      if (Array.isArray(patch.bullets) && patch.bullets.length) {
-        target.bullets = patch.bullets.map(b => cleanStr(b).slice(0, 440)).filter(Boolean);
+      const allowedPatchCats = new Set(SECTION_CATEGORIES.flatMap(([, cats]) => cats));
+      if (typeof patch.category === 'string' && allowedPatchCats.has(patch.category)) target.category = patch.category;
+      if (pickedBullets.length) {
+        target.bullets = pickedBullets.map(b => cleanStr(b).slice(0, 440)).filter(Boolean);
         if (Array.isArray(target.citationList)) {
           const maxB = target.bullets.length;
           target.citationList = target.citationList.map(ref => ({
             ...ref,
             ...(Array.isArray(ref.bullets) ? { bullets: ref.bullets.filter(n => n >= 1 && n <= maxB) } : {}),
           }));
+        }
+      }
+      // 条目排序：移到参照条目的前面（moveBefore）或后面（moveAfter）
+      if (patch.moveBefore != null || patch.moveAfter != null) {
+        const curIdx = state.items.indexOf(target);
+        let refItem = patch.relativeItemId ? state.items.find(it => it.id === patch.relativeItemId) : null;
+        if (!refItem && patch.relativeItemTitle) refItem = state.items.find(it => it !== target && cleanStr(it.title) === cleanStr(patch.relativeItemTitle)) || null;
+        if (refItem && refItem !== target && curIdx >= 0) {
+          state.items.splice(curIdx, 1);
+          const refIdx = state.items.indexOf(refItem);
+          const insertAt = patch.moveBefore != null ? refIdx : refIdx + 1;
+          state.items.splice(Math.max(0, insertAt), 0, target);
         }
       }
       patch.applied = true;
@@ -889,8 +1656,39 @@
       persistChatHistoryToSession();
       renderPaper();
       renderChatMessages();
+      pushDraftHistory('AI 对话修改');
       scheduleDraftAutosave();
       showToast(`已应用「${patch.title || patch.itemTitle}」修改，Word 实景预览已同步更新。`);
+    }
+
+    function handleApplyAllPending() {
+      if (state.previewMode === 'edit') readInlineEditsFromPaper();
+      const list = currentChatList();
+      const pending = [];
+      const reachableCheck = patch => patch.itemId
+        ? state.items.some(it => it.id === patch.itemId)
+        : (Number.isInteger(Number(patch.itemIndex)) && Number(patch.itemIndex) >= 0 && Number(patch.itemIndex) < state.items.length);
+      list.forEach(msg => (msg.patches || []).forEach((patch, idx) => { if (!patch.applied && reachableCheck(patch)) pending.push({ msg, patch, idx }); }));
+      if (!pending.length) return;
+      if (!ensureEditableState()) {
+        showToast('当前暂无可修改的简历条目。');
+        return;
+      }
+      const backupItems = JSON.parse(JSON.stringify(state.items));
+      const appliedRefs = [];
+      for (const { msg, patch, idx } of pending) {
+        if (applySinglePatchObject(patch, msg.id, idx, { pushUndo: false })) appliedRefs.push({ msgId: msg.id, patchIdx: idx });
+      }
+      if (!appliedRefs.length) return;
+      state.undoStack.push({ jobKey: chatJobKey(), items: backupItems, appliedRefs });
+      if (state.undoStack.length > 15) state.undoStack.shift();
+      syncDraftSectionsFromItems();
+      persistChatHistoryToSession();
+      renderPaper();
+      renderChatMessages();
+      pushDraftHistory(`一键应用 ${appliedRefs.length} 处修改`);
+      scheduleDraftAutosave();
+      showToast(`已一键应用 ${appliedRefs.length} 处修改，Word 预览已实时更新（可一键撤销）。`);
     }
 
     function handleApplyAllPatches(msgId) {
@@ -916,6 +1714,7 @@
       persistChatHistoryToSession();
       renderPaper();
       renderChatMessages();
+      pushDraftHistory(`一键应用 ${appliedRefs.length} 处修改`);
       scheduleDraftAutosave();
       showToast(`已一键应用 ${appliedRefs.length} 处修改，Word 预览已实时更新。`);
     }
@@ -923,24 +1722,37 @@
     function handleUndoPatch() {
       const last = state.undoStack.pop();
       if (!last) return;
-      if (ensureEditableState() || state.draft) {
+      if (last.snapshot && Array.isArray(last.snapshot.items)) {
+        applySnapshotToState(last.snapshot);
+      } else if (ensureEditableState() || state.draft) {
         state.items = last.items;
         syncDraftSectionsFromItems();
       }
       const list = state.chatByJob[last.jobKey] || [];
       for (const ref of (last.appliedRefs || [])) {
         const msg = list.find(m => m.id === ref.msgId);
-        if (msg?.patches?.[ref.patchIdx]) msg.patches[ref.patchIdx].applied = false;
+        if (msg?.patches?.[ref.patchIdx]) msg.patches[ref.patchIdx].applied = Boolean(last.isReset);
+      }
+      const gap = state.gapAnalysis && state.gapAnalysis.jobKey === last.jobKey ? state.gapAnalysis : null;
+      if (Array.isArray(last.gapRefs) && last.gapRefs.length && gap?.data) {
+        for (const g of gap.data.gaps) {
+          if (!last.gapRefs.includes(g.id)) continue;
+          g.applied = Boolean(last.isReset);
+          if (last.isReset) gap.selected.delete(g.id);
+          else if (g.patch) gap.selected.add(g.id);
+        }
+        renderSuggestions();
       }
       persistChatHistoryToSession();
       renderPaper();
       renderChatMessages();
+      pushDraftHistory(last.isReset ? '撤销重置/回退' : '撤销修改');
       scheduleDraftAutosave();
-      showToast('已撤销上次修改，Word 预览已恢复。');
+      showToast(last.isReset ? '已撤销重置/回退，恢复为操作前的内容。' : '已撤销上次修改，Word 预览已恢复。');
     }
 
     async function handleSendChat(rawText) {
-      if (state.chatBusy) return;
+      if (state.chatBusy || state.chatStreaming) return;
       const text = String(rawText ?? chatInput?.value ?? '').trim();
       if (!text) {
         chatInput?.focus();
@@ -963,7 +1775,7 @@
       if (chatInput && rawText === undefined) chatInput.value = '';
       state.chatBusy = true;
       setAssistTab('chat');
-      renderChatMessages();
+      renderChatMessages({ scrollMode: 'bottom' });
 
       const overflowNow = state.previewMode === 'docx'
         ? state.docxOverflow
@@ -989,6 +1801,7 @@
           title: it.title,
           role: it.role || '',
           period: it.period || '',
+          category: it.category || '',
           bullets: [...(it.bullets || [])],
         }]));
         const patches = (Array.isArray(res.patches) ? res.patches : []).map(p => ({
@@ -996,24 +1809,26 @@
           applied: false,
           before: snapshotMap.get(Number(p.itemIndex)) || null,
         }));
-        list.push({
+        const aiMsg = {
           id: 'a-' + Date.now(),
           role: 'assistant',
           content: res.reply || '已为你整理如下简历优化建议：',
           patches,
-        });
+        };
+        list.push(aiMsg);
         persistChatHistoryToSession();
+        startChatStream(aiMsg);
       } catch (err) {
-        list.push({
+        const errMsg = {
           id: 'e-' + Date.now(),
           role: 'assistant',
           error: true,
           content: err.message || 'AI 助手暂时无法响应，请稍后重试。',
           patches: [],
-        });
-      } finally {
+        };
+        list.push(errMsg);
         state.chatBusy = false;
-        renderChatMessages();
+        renderChatMessages({ scrollMode: 'anchor', anchorId: errMsg.id });
       }
     }
 
@@ -1052,6 +1867,8 @@
         state.draft = result;
         state.items = (result.sections || []).flatMap(sec => sec.items || []);
         syncDraftSectionsFromItems();
+        captureBaseline(job.id);
+        pushDraftHistory(trim ? '精简到一页 A4' : rewrite ? '按建议整份改写' : '生成简历');
         renderPaper({ skipDocx: true });
         renderSuggestions();
         saveDraftForCurrentJob();
@@ -1061,27 +1878,25 @@
         const overflow = state.previewMode === 'docx'
           ? Boolean(docxRes?.overflow)
           : Boolean(paper && paper.scrollHeight > paper.clientHeight + 4);
-        updateStatus('草稿已就绪并自动保存 · 可在右侧对话微调或直接编辑', '岗位定制', 'ok');
+        updateStatus('简历已生成并保存', '已生成', 'ok');
         if (overflow && !trim) {
-          state.pendingTrim = { rewrite };
-          showToast('AI 正在删减次要内容，把简历压缩到一页 A4…', { sticky: true });
+          // 不再自动删减内容：保留你的全部原句，只提示超页，由你决定是否精简
+          const pages = docxRes?.pageCount || 2;
+          showToast(`简历已生成，但当前超出 A4 一页（共 ${pages} 页）。可点击「精简到一页 A4」或直接编辑删减。`, { duration: 6500 });
         } else if (trim) {
           showToast(overflow
-            ? 'AI 已自动删减，但简历仍超出 A4 一页，请手动删减次要内容。'
-            : 'AI 已删减次要内容，简历已压缩到一页 A4 内。', { duration: 6000 });
+            ? '已按你的要求精简，但仍超出 A4 一页，可继续手动删减次要内容。'
+            : '已按你的要求精简，简历已压缩到一页 A4 内。', { duration: 6000 });
         } else if (rewrite) {
-          showToast('AI 改写完成，简历预览已更新。');
+          showToast('简历已生成，预览已更新。');
         } else {
-          showToast('简历已生成，可直接编辑正文，然后导出 Word 或保存版本。');
+          showToast('简历已生成，可直接编辑正文、导出 Word 或保存版本。', { duration: 5000 });
         }
       } catch (err) {
         updateStatus('', '生成失败', 'err');
         showToast(err.message || '生成简历失败。');
       } finally {
         state.busy = false;
-        const pending = state.pendingTrim;
-        state.pendingTrim = null;
-        if (pending) handleGenerateDraft({ rewrite: pending.rewrite, trim: true });
       }
     }
 
@@ -1096,9 +1911,29 @@
         return;
       }
       if (hasOfficialDraft && state.draft.profileRevision !== undefined && factReviewedBox && !factReviewedBox.checked) {
-        showToast('请先勾选「我已核对内容无误」。');
-        factReviewedBox.focus();
-        return;
+        // 导出前必须核对：若右侧栏被收起先展开，再滚动到勾选项并高亮提示
+        if (!factReviewedBox.offsetParent && studio.classList.contains('hide-right')) {
+          studio.classList.remove('hide-right');
+          const rightToggle = $('[data-collapse="right"]');
+          if (rightToggle) rightToggle.setAttribute('aria-pressed', 'false');
+        }
+        const checkLine = factReviewedBox.closest('.check-line');
+        try { factReviewedBox.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch {}
+        factReviewedBox.focus({ preventScroll: true });
+        if (checkLine) {
+          checkLine.classList.remove('is-attention');
+          void checkLine.offsetWidth;
+          checkLine.classList.add('is-attention');
+          setTimeout(() => checkLine.classList.remove('is-attention'), 2600);
+        }
+        // 明确确认后继续导出：避免用户点「导出 Word」只看到提示却不知道要勾选，感觉没反应
+        const ok = window.confirm('导出 Word 前请确认已核对简历内容无误。\n\n点击「确定」即视为已核对，并立即导出 Word；点击「取消」可继续修改简历。');
+        if (!ok) {
+          showToast('已取消导出；修改完成后勾选「我已核对内容无误」或再次点击「导出 Word」确认即可。', { duration: 4200 });
+          return;
+        }
+        factReviewedBox.checked = true;
+        writeFactReviewed(factReviewedSig(), true);
       }
       state.busy = true;
       showToast('正在导出 Word…');
@@ -1118,7 +1953,9 @@
         };
         const { blob, filename } = await api.exportResume(payload);
         downloadBlob(blob, filename);
-        showToast(`已导出 Word：${filename}`);
+        // 自动化测试浏览器（Playwright 驱动）会把下载文件名改成一串字母数字；此时追加说明避免误以为没导出
+        const testBrowserHint = navigator.webdriver ? '（自动化测试浏览器下载栏会显示为字母数字文件名，该文件即导出的 Word）' : '';
+        showToast(`已导出 Word：${filename}${testBrowserHint}`, { duration: navigator.webdriver ? 8000 : 3200 });
       } catch (err) {
         showToast(err.message || '导出 Word 失败。');
       } finally {
@@ -1214,19 +2051,22 @@
     // Events
     jobSelect?.addEventListener('change', () => {
       // F-07：切换前保留原岗位草稿（含未保存编辑）；只读写本机存储，不产生任何 AI 调用
+      if (state.chatStreaming) { cancelChatStream(); state.chatBusy = false; }
       if (state.selectedJobId && state.draft && state.items.length) saveDraftForCurrentJob();
       state.selectedJobId = jobSelect.value;
       state.draft = null;
       state.items = [];
       state.undoStack = [];
+      state.baseline = null;
+      state.gapAnalysis = null;
       renderJobMeta();
       if (restoreDraftForJob(state.selectedJobId)) {
         renderPaper();
         renderSuggestions();
-        updateStatus('已恢复该岗位最近草稿', '已恢复', 'ok');
+        updateStatus('已恢复草稿', '已恢复', 'ok');
         showToast('已恢复该岗位最近保存的草稿。');
       } else {
-        updateStatus('当前为导出 Word 实景预览；可点击「生成简历」或右侧对话微调', '待生成', 'warn');
+        updateStatus('', '待生成', 'warn');
         showToast('已切换目标岗位，右侧 AI 助手已同步切换岗位上下文。');
       }
       renderChatMessages();
@@ -1238,6 +2078,7 @@
       state.templateId = templateSelect.value;
       if (sampleLink) sampleLink.href = sampleHref(state.templateId);
       applyTemplatePreview();
+      pushDraftHistory('切换 Word 模板');
     });
 
     templateUploadInput?.addEventListener('change', async () => {
@@ -1298,12 +2139,15 @@
     let inlineDocxTimer;
     paper?.addEventListener('input', () => {
       readInlineEditsFromPaper();
+      syncResetButton();
       requestAnimationFrame(syncPaperOverflow);
       if (state.draft) scheduleDraftAutosave();
       clearTimeout(inlineDocxTimer);
       inlineDocxTimer = setTimeout(() => {
         if (state.previewMode === 'docx') refreshDocxPreview();
       }, 650);
+      clearTimeout(draftHistoryTimer);
+      draftHistoryTimer = setTimeout(() => { pushDraftHistory('直接编辑'); }, 2500);
     });
     window.addEventListener('resize', () => requestAnimationFrame(syncPaperOverflow));
 
@@ -1311,11 +2155,23 @@
       event.preventDefault();
       handleSendChat();
     });
+    // 中文输入法组词期间按 Enter 只应确认候选词，不能误发送：
+    // 部分浏览器（macOS Chrome/Safari 等）确认候选词的 Enter 在 keydown 时 isComposing 已为 false，
+    // 故同时跟踪 composition 状态 + keyCode 229，并在 compositionend 后短时间窗口内拦截 Enter 发送。
+    let chatComposing = false;
+    let chatCompositionEndedAt = 0;
+    chatInput?.addEventListener('compositionstart', () => { chatComposing = true; });
+    chatInput?.addEventListener('compositionend', () => {
+      chatComposing = false;
+      chatCompositionEndedAt = performance.now();
+    });
     chatInput?.addEventListener('keydown', event => {
-      if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
-        event.preventDefault();
-        handleSendChat();
-      }
+      if (event.key !== 'Enter' || event.shiftKey) return;
+      const composing = Boolean(event.isComposing || event.keyCode === 229 || chatComposing);
+      const justEndedComposition = performance.now() - chatCompositionEndedAt < 120;
+      if (composing || justEndedComposition) return; // 交给输入法确认候选词，不发送
+      event.preventDefault();
+      handleSendChat();
     });
 
     pdfInput?.addEventListener('change', async () => {
@@ -1347,7 +2203,7 @@
           renderJobMeta();
           renderPaper();
           const sync = state.resume.resumeSync;
-          updateStatus('简历已解析并同步到模板', '已同步', 'ok');
+          updateStatus('简历已同步', '已同步', 'ok');
           showToast(`「${file.name}」已解析，同步了基本信息与 ${sync?.detected || 0} 段经历。`);
         } else {
           updateStatus('简历已上传', '已上传', 'ok');
@@ -1372,9 +2228,15 @@
       }
       const quickChip = event.target.closest('[data-quick-prompt]');
       if (quickChip) {
+        // 已在一页 A4 内时「精简到一页」无需请求 AI，避免对一页简历做无意义压缩
+        if (quickChip.dataset.quickAction === 'trim' && !state.docxOverflow && (state.docxPageCount || 1) <= 1) {
+          showToast('当前简历已在一页 A4 内，无需再精简；如想压缩某段内容，可直接告诉 AI 要精简哪个条目。');
+          return;
+        }
         handleSendChat(quickChip.dataset.quickPrompt);
         return;
       }
+      if (event.target.closest('[data-apply-all-pending]')) { handleApplyAllPending(); return; }
       const applyBtn = event.target.closest('[data-apply-patch]');
       if (applyBtn) {
         const [msgId, idxStr] = applyBtn.dataset.applyPatch.split(':');
@@ -1386,11 +2248,37 @@
         handleApplyAllPatches(applyAllBtn.dataset.applyAll);
         return;
       }
+      if (event.target.closest('[data-action="toggle-draft-history"]')) {
+        openDraftHistoryModal();
+        return;
+      }
+      if (event.target.closest('[data-action="close-draft-history"]')) {
+        closeDraftHistoryModal();
+        return;
+      }
+      const rollbackBtn = event.target.closest('[data-rollback-draft]');
+      if (rollbackBtn) {
+        handleRollbackDraft(rollbackBtn.dataset.rollbackDraft);
+        return;
+      }
+      if (event.target.closest('[data-action="reset-edits"]')) {
+        handleResetEdits();
+        return;
+      }
+      if (event.target.closest('[data-action="analyze-gaps"]')) {
+        handleAnalyzeGaps();
+        return;
+      }
+      if (event.target.closest('[data-action="apply-gaps"]')) {
+        handleApplySelectedGaps();
+        return;
+      }
       if (event.target.closest('[data-action="undo-patch"]')) {
         handleUndoPatch();
         return;
       }
       if (event.target.closest('[data-action="clear-chat"]')) {
+        if (state.chatStreaming) { cancelChatStream(); state.chatBusy = false; }
         state.chatByJob[chatJobKey()] = [];
         persistChatHistoryToSession();
         renderChatMessages();
@@ -1430,7 +2318,7 @@
           state.items = [];
           renderPdfStatus();
           renderPaper();
-          updateStatus('已删除上传的简历文件', '已删除', 'warn');
+          updateStatus('已删除简历', '已删除', 'warn');
           showToast('已删除已上传的简历文件及摘要。');
         } catch (err) {
           showToast(err.message || '删除简历失败。');
@@ -1438,7 +2326,7 @@
         return;
       }
       if (event.target.closest('[data-action="reset-device"]')) {
-        if (!confirm('确定要清空全部数据吗？\n\n将删除已上传简历、经历库、简历版本、申请记录与收藏，操作不可恢复。')) return;
+        if (!confirm('确定要清空全部数据吗？\n\n将删除已上传简历、经历库、简历版本、申请记录、收藏、草稿版本与 AI 对话记录，操作不可恢复。')) return;
         showToast('正在清空数据…');
         try {
           await api.resetDevice();
@@ -1495,7 +2383,8 @@
 
         if (templateSelect && builder.templates?.length) {
           templateSelect.innerHTML = builder.templates.map(t => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join('');
-          const preferred = builder.templates.find(t => t.id === 'finance-classic') || builder.templates[0];
+          const customTpl = builder.templates.filter(t => !t.builtin).at(-1);
+          const preferred = customTpl || builder.templates.find(t => t.id === 'finance-classic') || builder.templates[0];
           state.templateId = preferred.id;
           templateSelect.value = state.templateId;
           if (sampleLink) sampleLink.href = sampleHref(state.templateId);
@@ -1534,11 +2423,13 @@
                 profileRevision: savedVer.draftMeta?.profileRevision,
                 basicsRevision: savedVer.draftMeta?.basicsRevision,
               };
+              captureBaseline(state.selectedJobId);
+              pushDraftHistory('载入历史版本');
             }
             loadChatHistoryFromSession();
             renderPaper();
             renderChatMessages();
-            updateStatus(`已载入历史版本「${savedVer.title}」`, '已载入版本', 'ok');
+            updateStatus(`已载入版本「${savedVer.title}」`, '已载入', 'ok');
             return;
           }
         }
@@ -1551,9 +2442,9 @@
         if (restoreDraftForJob(state.selectedJobId)) {
           renderPaper();
           renderSuggestions();
-          updateStatus('已恢复最近草稿 · 正在显示导出 Word 实景版式', '已恢复', 'ok');
+          updateStatus('已恢复草稿', '已恢复', 'ok');
         } else {
-          updateStatus('Word 实景预览已就绪 · 可生成岗位定制版或在右侧对话修改', '实景预览', 'ok');
+          updateStatus('', '实景预览', 'ok');
         }
         renderChatMessages();
         if (paramJob) syncResumeUrl();
@@ -1706,7 +2597,7 @@
         }
       }
       if (basics.campus?.length) {
-        sections.push({ title: '课外活动', items: [{ title: '学工 / 校园活动', role: '', period: '', bullets: basics.campus.flatMap(cleanBulletLines) }] });
+        sections.push({ title: '校园经历', items: [{ title: '校园与学生工作', role: '', period: '', bullets: basics.campus.flatMap(cleanBulletLines) }] });
       }
       if (basics.skills?.length) {
         sections.push({ title: '其他信息', items: [{ title: '技能与证书', role: '', period: '', bullets: basics.skills.flatMap(cleanBulletLines) }] });
@@ -2121,7 +3012,9 @@
             : { directExport: true }),
         });
         downloadBlob(blob, filename);
-        showToast(`已导出 Word：${filename}`);
+        // 自动化测试浏览器（Playwright 驱动）会把下载文件名改成一串字母数字；此时追加说明避免误以为没导出
+        const testBrowserHint = navigator.webdriver ? '（自动化测试浏览器下载栏会显示为字母数字文件名，该文件即导出的 Word）' : '';
+        showToast(`已导出 Word：${filename}${testBrowserHint}`, { duration: navigator.webdriver ? 8000 : 3200 });
       } catch (err) {
         showToast(err.message || '导出 Word 失败。');
       }
@@ -2196,7 +3089,7 @@
 
     document.addEventListener('click', async event => {
       if (event.target.closest('[data-action="reset-device"]')) {
-        if (!confirm('确定要清空全部数据吗？\n\n将删除已上传简历、经历库、简历版本、申请记录与收藏，操作不可恢复。')) return;
+        if (!confirm('确定要清空全部数据吗？\n\n将删除已上传简历、经历库、简历版本、申请记录、收藏、草稿版本与 AI 对话记录，操作不可恢复。')) return;
         showToast('正在清空数据…');
         try {
           await api.resetDevice();

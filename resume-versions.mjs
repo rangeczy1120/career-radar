@@ -301,7 +301,8 @@ async function exportVersion(bucket, resumePath, versionId) {
   if (!object) throw new VersionsError('找不到该简历版本。', 404);
   const version = await object.json();
   const bytes = Uint8Array.from(atob(version.docxBase64), char => char.charCodeAt(0));
-  const fileName = encodeURIComponent([version.name, version.target, '投递简历'].filter(Boolean).join(' - '))
+  const cleanPart = value => String(value || '').replace(/[/\\|｜]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const fileName = encodeURIComponent([cleanPart(version.name), cleanPart(version.target), '投递简历'].filter(Boolean).join(' - '))
     .replace(/['()*]/g, char => '%' + char.charCodeAt(0).toString(16));
   return new Response(bytes, {
     headers: {

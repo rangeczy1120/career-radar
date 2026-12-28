@@ -211,6 +211,21 @@ export function reviewFact(record, { experience, fact, status }) {
   replaceProfile(record, profile);
 }
 
+export function reviewAllFacts(record, { experience } = {}) {
+  const profile = profileForRecord(record);
+  const target = profile.experiences.find(item => item.id === experience);
+  if (!target) throw new CareerProfileError('找不到该经历。', 404);
+  const pendingFacts = target.facts.filter(fact => fact.verification?.status === 'pending');
+  if (!pendingFacts.length) return 0;
+  for (const fact of pendingFacts) {
+    fact.revision++;
+    fact.updatedAt = at();
+    fact.verification = { status: 'user_confirmed', reviewedAt: at() };
+  }
+  replaceProfile(record, profile);
+  return pendingFacts.length;
+}
+
 export function auditProfile(profile) {
   const experiences = new Map();
   const issues = [];

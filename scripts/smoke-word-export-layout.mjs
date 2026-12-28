@@ -19,7 +19,7 @@ const pText = p => [...p.matchAll(/<w:t(?:\s[^>]*)?>([\s\S]*?)<\/w:t>/g)].map(ma
 const pPr = p => p.match(/<w:pPr>[\s\S]*?<\/w:pPr>/)?.[0] || '';
 const tabsIn = p => (pPr(p).match(/<w:tab /g) || []).length;
 const hasNumPr = p => /<w:numPr>/.test(pPr(p));
-const headingLines = source => paragraphs(source).map(pText).filter(text => /^(教育背景|实习经历|项目经历|比赛经历|学工／校园活动|技能与证书|其他信息)$/.test(text));
+const headingLines = source => paragraphs(source).map(pText).filter(text => /^(教育背景|实习经历|项目经历|比赛经历|校园经历|技能与证书|其他信息)$/.test(text));
 
 // 与网页预览一致的简历正文（groupResume 顺序）
 const sectionsFixture = [
@@ -61,12 +61,14 @@ for (const template of f05Templates) {
   assert(!filled.includes('一、教育背景') && !filled.includes('二、实习经历') && !filled.includes('三、项目经历'), '编号前缀应被清除');
   const educationBullet = paragraphs(filled).find(p => pText(p).startsWith('学习成绩：'));
   assert(educationBullet && !hasNumPr(educationBullet) && !pText(educationBullet).startsWith('• '), '教育背景不得变成项目符号');
-  const projectBullet = paragraphs(filled).find(p => pText(p).startsWith('• 工程实现'));
-  assert(projectBullet, '项目要点保留模板项目符号样式');
+  const projectBullet = paragraphs(filled).find(p => pText(p).startsWith('•') && pText(p).includes('工程实现'));
+  assert(projectBullet && /<w:tab\/>/.test(projectBullet), '项目要点保留项目符号并用制表符对齐折行');
   const heading = paragraphs(filled).find(p => pText(p) === '教育背景');
   assert(/w:sz w:val="24"/.test(heading), '章节标题保留模板字号');
   const eduTitle = paragraphs(filled).find(p => pText(p).startsWith('xx大学'));
   assert.equal(tabsIn(eduTitle), 2, '教育条目行保留三列制表符');
+  assert(/<w:b w:val="1"\/>/.test(eduTitle), '条目标题行加粗，便于一眼分辨多个项目');
+  assert(/<w:spacing [^>]*w:before="70"/.test(pPr(eduTitle)) && /<w:keepNext\/>/.test(pPr(eduTitle)), '条目首行保持与章节标题的间距并防止孤行');
   const longTitle = paragraphs(filled).find(p => pText(p).includes('基于大语言模型的智能求职分析'));
   assert(longTitle && tabsIn(longTitle) === 1, '自带制表位的长标题行应改为单右制表位防重叠');
   assert(/w:val="right"/.test(pPr(longTitle)), '长标题行日期右对齐');
@@ -132,6 +134,7 @@ for (const template of f05Templates) {
   assert(heading && /<w:b\/>/.test(heading), '章节行加粗');
   const title = bodyLines.find(p => pText(p).includes('xx大学 · 金融学 · 本科 · 2023.09-至今'));
   assert(title && /<w:b\/>/.test(title), '条目行加粗');
+  assert(/<w:keepNext\/>/.test(pPr(title)) && /<w:spacing [^>]*w:before="140"/.test(pPr(title)), '占位符模板条目标题段前隔开');
   const bullet = bodyLines.find(p => pText(p).startsWith('学习成绩：'));
   assert(bullet && /<w:ind w:left="240" w:hanging="180"\/>/.test(bullet), '要点行悬挂缩进');
 }
@@ -176,6 +179,8 @@ for (const template of f05Templates) {
   const firstIdx = longOut.indexOf('虚构项目名称第1号');
   const lastIdx = longOut.indexOf('虚构项目名称第6号');
   assert(firstIdx > 0 && lastIdx > firstIdx, '经历顺序保持不变');
+  const secondTitle = paragraphs(longOut).find(p => pText(p).startsWith('虚构项目名称第2号'));
+  assert(secondTitle && /<w:b w:val="1"\/>/.test(secondTitle) && /<w:spacing [^>]*w:before="140"/.test(pPr(secondTitle)) && /<w:keepNext\/>/.test(pPr(secondTitle)), '同章节后续条目标题加粗并段前隔开');
   assert(!/<w:sz w:val="(?:[1-9]|1[0-5])"/.test(longOut), '不得通过缩小字体压缩页面');
   // 增删项目：移除中间一条后其余顺序稳定
   const reduced = JSON.parse(JSON.stringify(longSections));
