@@ -33,7 +33,7 @@ var ProjectMaterials = (() => {
   ));
   var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
 
-  // project-material-readers.mjs
+  // ../../../../Desktop/career-radar/project-material-readers.mjs
   var project_material_readers_exports = {};
   __export(project_material_readers_exports, {
     exportProject: () => exportProject,
@@ -42,7 +42,7 @@ var ProjectMaterials = (() => {
     readResumeSnapshot: () => readResumeSnapshot
   });
 
-  // ../../../../private/tmp/career-radar-pr32/node_modules/fflate/esm/browser.js
+  // ../../../../Desktop/career-radar/node_modules/fflate/esm/browser.js
   var u8 = Uint8Array;
   var u16 = Uint16Array;
   var i32 = Int32Array;
@@ -1019,7 +1019,7 @@ var ProjectMaterials = (() => {
     return files;
   }
 
-  // resume-pdf-sync.mjs
+  // ../../../../Desktop/career-radar/resume-pdf-sync.mjs
   var educationHeading = /^(?:教育(?:背景|经历|与课程|情况)?|学业背景|education(?:albackground)?)[：:]?$/i;
   var projectHeading = /^(?:(?:项目|科研项目|课程项目|技术项目)(?:经历|经验)?|项目(?:与|及|和|[／/])?(?:竞赛|比赛|实习|实践|校园|科研)(?:经历|经验)?|(?:研究|实践|科研)(?:与|及|和|[／/])(?:实习|实践|研究|科研)(?:经历|经验)|(?:研究|实践|实训)(?:经历|经验)|科研经历|(?:主要|个人|重要|相关)经历|projects?(?:&competitions?)?|projectexperiences?|researchprojects?)[：:]?$/i;
   var competitionHeading = /^(?:(?:比赛|竞赛|参赛)(?:经历|经验)?|competitions?|competitionexperience)[：:]?$/i;
@@ -1047,6 +1047,7 @@ var ProjectMaterials = (() => {
   function cleanPdfLine(raw) {
     let line = String(raw || "").normalize("NFKC").replace(/[\u200B-\u200D\uFEFF\u00AD]/gu, "").replace(/\u00A0/g, " ").trim().replace(/\s+/g, " ");
     line = line.replace(/([《「『【（(])\s+/g, "$1").replace(/\s+([》」』】）)])/g, "$1").replace(/\s+([，。、；：？！])/g, "$1").replace(/([，。、；：？！])\s+/g, "$1").replace(/([㐀-鿿])\s*([,;:?!])\s*/g, (match, prev, punct) => prev + (halfToFull[punct] || punct)).replace(/([0-9])\s*([,;:?!])\s*(?=[㐀-鿿])/g, (match, prev, punct) => prev + (halfToFull[punct] || punct)).replace(/([，。、；：？！])\s+(?=[A-Za-z0-9])/g, "$1").replace(/([A-Za-z0-9%)\]])\s*([,;])\s*(?=[㐀-鿿])/g, (match, prev, punct) => prev + (halfToFull[punct] || punct)).replace(/([A-Za-z0-9])\s+-\s+([A-Za-z0-9])/g, "$1-$2").replace(/(\d)\s+([A-Z]{1,2})(?![A-Za-z])/g, "$1$2").replace(/([A-Za-z]{4,}) s(?=[,.;:)\]\s]|$)/g, "$1s");
+    line = line.replace(/(?<=[㐀-鿿])\s*[I|l丨]\s*(?=[㐀-鿿])(?![和与及或等的])/g, " | ").replace(/(?<=[㐀-鿿])\s+[I|l丨]\s+(?=[A-Za-z])/g, " | ").replace(/(?<=[A-Za-z0-9)\]])\s+[I|l丨]\s+(?=[㐀-鿿])/g, " | ").replace(/([㐀-鿿])\s*\|\s*(?=[㐀-鿿])/g, "$1 | ");
     if (puaBullet.test(line)) line = "\u2022 " + line.replace(puaBullet, "").trim();
     return line.replace(strayPua, "").replace(/\s+/g, " ").trim();
   }
@@ -1428,9 +1429,14 @@ var ProjectMaterials = (() => {
     const phones = (header.match(mobilePattern) || []).map((phone) => phone.replace(/[\s-]/g, ""));
     const mail = header.match(emailPattern) || [];
     const competitionHint = /(?:竞赛|大赛|挑战赛|数模|建模|APMCM|杯|cup|competition|award|prize|honorable|finalist|contest)/i;
+    const strongCompetitionHint = /(?:竞赛|大赛|挑战赛|数模|APMCM|competition|contest)/i;
+    const internshipRoleHint = /(?:实习生|实习|兼职|\bintern(?:ship)?\b|助理|专员|工程师|分析师|研究员|顾问|经理|总监|主管|干事|部员|助教|讲师|助管|trainee|assistant|analyst|engineer|developer|designer|manager|specialist|coordinator|officer|consultant)/i;
     const classify = (item, fallback) => {
       const title = String(item?.title || "");
-      if (fallback !== "competition" && competitionHint.test(title)) return "competition";
+      const strongCompetition = strongCompetitionHint.test(title);
+      const jobLike = !strongCompetition && internshipRoleHint.test(title);
+      if (fallback !== "competition" && !jobLike && competitionHint.test(title)) return "competition";
+      if (fallback === "project" && jobLike && /(?:实习|兼职|\bintern)/i.test(title)) return "internship";
       if (fallback !== "competition" && campusHint.test(title)) return "campus";
       if (fallback === "other" && campusHint.test(String(item?.notes || ""))) return "campus";
       return fallback;
@@ -1542,7 +1548,7 @@ var ProjectMaterials = (() => {
     };
   }
 
-  // github-project-source.mjs
+  // ../../../../Desktop/career-radar/github-project-source.mjs
   var origin = "https://api.github.com";
   var encoder = new TextEncoder();
   function error(message, status) {
@@ -1615,7 +1621,7 @@ var ProjectMaterials = (() => {
     return { repository: "https://github.com/" + repo, path: file.path, sha, text };
   }
 
-  // project-material-readers.mjs
+  // ../../../../Desktop/career-radar/project-material-readers.mjs
   var maxPart = 7500;
   var maxFile = 500 * 1024 * 1024;
   var maxFileLabel = "500 MiB";
