@@ -261,6 +261,96 @@
     return style.display !== 'none' && style.visibility !== 'hidden';
   }
 
+  // 坐标按可移动范围的比例保存，跨页面、旋转屏幕时保持相对位置。
+  function enableMascotDrag(fab, getNudge) {
+    const storageKey = 'moowork.mascot.position.v1';
+    const whisper = fab.querySelector('[data-fab-whisper]');
+    const clamp = (v, max) => Math.max(0, Math.min(v, max));
+    let position = null;
+    let pointer = null;
+    let suppressClick = false;
+    try {
+      const saved = JSON.parse(localStorage.getItem(storageKey));
+      if (Number.isFinite(saved?.x) && Number.isFinite(saved?.y)) position = saved;
+    } catch {}
+
+    function place(point) {
+      const width = fab.offsetWidth;
+      const height = fab.offsetHeight;
+      const rangeX = Math.max(1, innerWidth - width - 24);
+      const rangeY = Math.max(1, innerHeight - height - 44);
+      if (point) {
+        position = { x: clamp((point.x - 12) / rangeX, 1), y: clamp((point.y - 32) / rangeY, 1) };
+      }
+      if (!position) return;
+      const left = 12 + Math.round(clamp(position.x, 1) * rangeX);
+      // 只在右下角为站点徽章留出空间。
+      const gap = left + width > innerWidth - 202 ? 68 : 12;
+      const top = Math.max(32, Math.min(32 + Math.round(clamp(position.y, 1) * rangeY), innerHeight - height - gap));
+      Object.assign(fab.style, { left: left + 'px', top: top + 'px', bottom: 'auto', right: 'auto' });
+      const nudge = getNudge();
+      for (const el of [whisper, nudge]) {
+        if (!el) continue;
+        const isTip = el === whisper;
+        const gapY = isTip ? 24 : 16;
+        const x = clamp(left + width - el.offsetWidth - 12, innerWidth - el.offsetWidth - 24) + 12;
+        const above = top >= el.offsetHeight + gapY + 12;
+        if (isTip) {
+          el.style.left = (x - left) + 'px';
+          el.style.right = 'auto';
+          el.classList.toggle('below-mascot', !above);
+        } else {
+          el.style.left = x + 'px';
+          el.style.right = 'auto';
+          el.style.bottom = 'auto';
+          el.style.top = Math.max(12, Math.min(above ? top - gapY - el.offsetHeight : top + height + gapY, innerHeight - el.offsetHeight - 12)) + 'px';
+        }
+      }
+    }
+
+    fab.title = '按住拖动可调整位置';
+    fab.addEventListener('dragstart', e => e.preventDefault());
+    fab.addEventListener('pointerdown', e => {
+      if (!e.isPrimary || e.button !== 0 || pointer) return;
+      suppressClick = false;
+      pointer = { id: e.pointerId, x: e.clientX, y: e.clientY, left: fab.offsetLeft, top: fab.offsetTop };
+      fab.setPointerCapture(e.pointerId);
+    });
+    fab.addEventListener('pointermove', e => {
+      if (pointer?.id !== e.pointerId) return;
+      const dx = e.clientX - pointer.x;
+      const dy = e.clientY - pointer.y;
+      if (!suppressClick && Math.hypot(dx, dy) < 6) return;
+      suppressClick = true;
+      fab.classList.add('is-dragging');
+      place({ x: pointer.left + dx, y: pointer.top + dy });
+    });
+    function finish(e) {
+      if (pointer?.id !== e.pointerId) return;
+      pointer = null;
+      fab.classList.remove('is-dragging');
+      if (suppressClick) {
+        try { localStorage.setItem(storageKey, JSON.stringify(position)); } catch {}
+      }
+    }
+    fab.addEventListener('lostpointercapture', finish);
+    fab.addEventListener('pointerup', finish);
+    fab.addEventListener('pointercancel', finish);
+    fab.addEventListener('click', e => {
+      if (suppressClick && e.detail !== 0) {
+        e.stopImmediatePropagation();
+        e.preventDefault();
+      }
+    }, true);
+    const refresh = () => place();
+    window.addEventListener('resize', refresh);
+    const observer = new ResizeObserver(refresh);
+    observer.observe(fab);
+    observer.observe(whisper);
+    refresh();
+    return refresh;
+  }
+
   function initPageGuide() {
     const pageKey = detectPageKey();
     const config = TOURS[pageKey];
@@ -295,6 +385,7 @@
       </span>
     `;
     document.body.appendChild(fab);
+    const refreshMascot = enableMascotDrag(fab, () => nudgeEl);
 
     // 角落萌宠自主待机动作与鼓励语录循环：定期切换神态、做小动作，并弹出温暖鼓励或轻引导话语
     const fabMoo = fab.querySelector('[data-fab-moo]');
@@ -750,6 +841,7 @@
           else if (e.target.closest('[data-nudge-dismiss]')) dismissNudge(true);
         });
         document.body.appendChild(nudgeEl);
+        refreshMascot();
       }, 700);
     }
 

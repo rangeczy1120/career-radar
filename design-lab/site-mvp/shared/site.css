@@ -327,7 +327,7 @@ h3{margin:0;font-family:var(--display);font-size:19px;letter-spacing:-.02em}
 @keyframes mooNod{0%,100%{transform:translateY(0) rotate(0deg)}30%{transform:translateY(-3px) rotate(-6deg)}65%{transform:translateY(-2px) rotate(5deg)}}
 @keyframes guidePopIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
 
-.guide-fab{position:fixed;right:24px;bottom:22px;z-index:140;display:inline-flex;align-items:center;gap:10px;height:56px;padding:0 18px 0 8px;border:1px solid rgb(242 239 230 / 22%);border-radius:999px;background:#14352A;color:#F7F5EE;font-family:var(--body);font-size:13.5px;font-weight:600;letter-spacing:.01em;cursor:pointer;overflow:visible;box-shadow:0 12px 30px rgb(20 53 42 / 28%),inset 0 1px 0 rgb(255 255 255 / 16%);transition:transform .24s cubic-bezier(.22,1,.36,1),box-shadow .24s cubic-bezier(.22,1,.36,1),background-color .24s cubic-bezier(.22,1,.36,1)}
+.guide-fab{position:fixed;right:24px;bottom:calc(72px + env(safe-area-inset-bottom, 0px));z-index:140;display:inline-flex;align-items:center;gap:10px;height:56px;padding:0 18px 0 8px;border:1px solid rgb(242 239 230 / 22%);border-radius:999px;background:#14352A;color:#F7F5EE;font-family:var(--body);font-size:13.5px;font-weight:600;letter-spacing:.01em;cursor:pointer;overflow:visible;box-shadow:0 12px 30px rgb(20 53 42 / 28%),inset 0 1px 0 rgb(255 255 255 / 16%);transition:transform .24s cubic-bezier(.22,1,.36,1),box-shadow .24s cubic-bezier(.22,1,.36,1),background-color .24s cubic-bezier(.22,1,.36,1)}
 .guide-fab-moo{width:76px;height:76px;object-fit:contain;margin:-24px 0 -4px -8px;transform-origin:center bottom;filter:drop-shadow(0 6px 12px rgb(8 22 17 / 32%));transition:transform .32s cubic-bezier(.22,1,.36,1);animation:mooFloat 3.4s ease-in-out infinite}
 .guide-fab-moo.is-act-hop{animation:mooHop 1.15s cubic-bezier(.22,1,.36,1) 1}
 .guide-fab-moo.is-act-wiggle{animation:mooWiggle 1.25s ease-in-out 1}
@@ -343,7 +343,7 @@ h3{margin:0;font-family:var(--display);font-size:19px;letter-spacing:-.02em}
 .guide-fab:active{transform:translateY(0) scale(.97)}
 .guide-fab.has-badge::after{content:"";position:absolute;top:2px;right:4px;width:11px;height:11px;border-radius:50%;background:#C9F24A;border:2px solid #14352A;box-shadow:0 0 0 3px rgb(201 242 74 / 28%)}
 
-.guide-nudge{position:fixed;right:24px;bottom:96px;z-index:139;width:min(388px,calc(100vw - 32px));padding:18px 20px 16px 64px;border:1px solid rgb(80 107 66 / 28%);border-radius:16px;background:rgb(251 248 241 / 97%);backdrop-filter:blur(12px);box-shadow:0 18px 42px rgb(20 53 42 / 18%);display:grid;gap:10px;font-family:var(--body);overflow:visible;animation:guidePopIn .4s cubic-bezier(.22,1,.36,1) both}
+.guide-nudge{position:fixed;right:24px;bottom:calc(146px + env(safe-area-inset-bottom, 0px));z-index:139;width:min(388px,calc(100vw - 32px));padding:18px 20px 16px 64px;border:1px solid rgb(80 107 66 / 28%);border-radius:16px;background:rgb(251 248 241 / 97%);backdrop-filter:blur(12px);box-shadow:0 18px 42px rgb(20 53 42 / 18%);display:grid;gap:10px;font-family:var(--body);overflow:visible;animation:guidePopIn .4s cubic-bezier(.22,1,.36,1) both}
 .guide-nudge-moo{position:absolute;left:-32px;top:-24px;width:88px;height:88px;object-fit:contain;pointer-events:none;filter:drop-shadow(0 8px 16px rgb(12 31 24 / 24%));animation:mooFloat 3.2s ease-in-out infinite}
 .guide-nudge-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .guide-nudge-text{margin:0;font-size:14px;line-height:1.68;color:#172721}
@@ -397,9 +397,17 @@ h3{margin:0;font-family:var(--display);font-size:19px;letter-spacing:-.02em}
   .guide-card.guide-bubble::before{left:54px;top:-9px;bottom:auto;border-left:1px solid rgb(80 107 66 / 28%);border-top:1px solid rgb(80 107 66 / 28%);border-bottom:0;border-radius:3px 0 0 0;box-shadow:-2px -2px 5px rgb(10 26 20 / 6%)}
 }
 @media (max-width:700px){
-  .guide-fab{right:14px;bottom:14px;height:48px;padding:0 14px 0 6px}
+  .guide-fab{right:14px;bottom:calc(68px + env(safe-area-inset-bottom, 0px));height:48px;padding:0 14px 0 6px}
   .guide-fab-moo{width:62px;height:62px;margin:-18px 0 -4px -6px}
   .guide-fab-whisper{white-space:normal}
-  .guide-nudge{right:14px;bottom:76px}
+  .guide-nudge{right:14px;bottom:calc(130px + env(safe-area-inset-bottom, 0px))}
 }
 @media (prefers-reduced-motion:reduce){.guide-fab-moo,.guide-stage-moo,.guide-nudge-moo{animation:none!important}}
+
+/* Allow the mascot to move independently of page scrolling. */
+.guide-fab.guide-fab--mascot{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:grab}
+.guide-fab.is-dragging{cursor:grabbing;transform:none;transition:none}
+.guide-fab.is-dragging .guide-fab-moo{animation:none;transform:none}
+.guide-fab-whisper{width:max-content;white-space:normal;overflow-wrap:anywhere}
+.guide-fab-whisper.below-mascot{bottom:auto;top:calc(100% + 14px)}
+.guide-fab-whisper.below-mascot::after{top:-7px;bottom:auto;transform:rotate(225deg)}
