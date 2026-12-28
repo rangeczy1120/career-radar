@@ -1,6 +1,6 @@
 # MOOWORK 产品愿景与定位
 
-> 更新：2026-12-27　|　相关：[PROJECT_CONTEXT](PROJECT_CONTEXT.md) · [PRODUCT_REQUIREMENTS](PRODUCT_REQUIREMENTS.md) · [DECISION_LOG](DECISION_LOG.md)
+> 更新：2026-12-27　|　相关：[PROJECT_CONTEXT](../project/PROJECT_CONTEXT.md) · [PRODUCT_REQUIREMENTS](PRODUCT_REQUIREMENTS.md) · [DECISION_LOG](../history/DECISION_LOG.md)
 
 ## 1. 一句话定位
 
@@ -59,7 +59,7 @@
 1. AI 简历决策化：岗位要求 vs 简历差距清单、每条建议的改哪里+理由+采纳开关、一键重置、完成后总结与下一步。
 2. 简历解析从“正则+覆盖率审计”升级为“AI 抽取兜底 + 原文引文校验”。
 3. 线上部署与发布流程（Netlify 自动部署 `main`；敏感配置用托管平台环境变量）。
-4. 多用户协作/求职日历订阅、多模型配置、质量回归集与预算审计（见根 [ROADMAP.md](ROADMAP.md) V2/V3）。
+4. 多用户协作/求职日历订阅、多模型配置、质量回归集与预算审计（见 [ROADMAP.md](ROADMAP.md) V2/V3）。
 5. 工程化：E2E 视觉回归、真实 API 回归样本、可访问性审计。
 
 ## 8. 明确不再做的方向

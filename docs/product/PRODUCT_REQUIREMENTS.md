@@ -1,7 +1,7 @@
 # MOOWORK 产品需求与实现状态
 
 > 更新：2026-12-27　|　状态口径：**已实现（main）** = 已合并进 `origin/main` 且有代码/测试证据；**已实现（未推送）** = 在本轮本地分支；**部分实现**；**未实现**；**待澄清**。
-> 技术细节见 [ARCHITECTURE](ARCHITECTURE.md)，待办见 [TODO](TODO.md)，历史取舍见 [DECISION_LOG](DECISION_LOG.md)。
+> 技术细节见 [ARCHITECTURE](../engineering/ARCHITECTURE.md)，待办见 [TODO](../project/TODO.md)，历史取舍见 [DECISION_LOG](../history/DECISION_LOG.md)。
 
 ## 0. 全局要求
 
@@ -106,7 +106,7 @@
 
 ## 8. 优先级（下一阶段建议）
 
-1. ~~**P0**：项目经历格式、完成修改后的交互、一键重置、岗位建议差距分析 + 逐项采纳~~ —— 均已实现（2026-12-27）；下一阶段见 [TODO.md](TODO.md)。
+1. ~~**P0**：项目经历格式、完成修改后的交互、一键重置、岗位建议差距分析 + 逐项采纳~~ —— 均已实现（2026-12-27）；下一阶段见 [TODO.md](../project/TODO.md)。
 2. **P0**：把 `main`（含 PR #32 与本轮分支）部署到线上 Netlify（需站点负责人）。
 3. **P1**：简历解析 AI 抽取兜底（强制原文引文校验）；真实 API 回归脚本进入 smoke。
 4. **P2**：E2E 视觉/交互回归；可访问性审计；GSAP 本地打包或降级说明。

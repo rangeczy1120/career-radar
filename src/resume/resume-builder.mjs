@@ -2,8 +2,8 @@ import { readResume, resumeHeaders, resumeKey, isUneditedStarter } from './resum
 import { builtinSampleWords, builtinTemplates, defaultTemplate, fillTemplate, inspectTemplate, TemplateError, templateLimit, wordType } from './word-template.mjs';
 import { fillNativeResume, fillNativeWord, outlineNativeWord } from './native-word.mjs';
 import { splitResumePoint } from './resume-point.mjs';
-import { confirmedMaterials } from './career-profile-core.mjs';
-import { projectBriefReferences, relevantProjectReferences, selectTerms } from './project-context.mjs';
+import { confirmedMaterials } from '../profile/career-profile-core.mjs';
+import { projectBriefReferences, relevantProjectReferences, selectTerms } from '../profile/project-context.mjs';
 import { resumeBasics } from './resume-sync.mjs';
 
 const json = (data, status = 200) => Response.json(data, { status, headers: resumeHeaders });

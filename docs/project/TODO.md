@@ -1,13 +1,13 @@
 # MOOWORK 待办清单（TODO）
 
 > 更新：2026-12-27　|　优先级：P0 = 阻塞/用户刚提出；P1 = 本轮应做；P2 = 后续优化。
-> 相关：[PRODUCT_REQUIREMENTS](PRODUCT_REQUIREMENTS.md) · [DECISION_LOG](DECISION_LOG.md) · [DEVELOPMENT_LOG](DEVELOPMENT_LOG.md)
+> 相关：[PRODUCT_REQUIREMENTS](../product/PRODUCT_REQUIREMENTS.md) · [DECISION_LOG](../history/DECISION_LOG.md) · [DEVELOPMENT_LOG](../history/DEVELOPMENT_LOG.md)
 
 ## P0 — AI 简历（用户在 2026-12-27 提出，尚未完成）
 
 ### P0-1　「项目经历格式」问题 —— ✅ 已于 2026-12-27 澄清并完成
 - **用户澄清**：不是减少条数，也不是章节标题；是“重点不突出，HR 一眼看不到有三个项目”，要用**加粗或分段隔开**。
-- **已实现**：`native-word.mjs` 条目标题行全部 run 加粗、段前距（首条 70dxa / 后续 140dxa）、`keepNext`；`word-template.mjs` 占位符模板 title 段落同样加 `keepNext` + `w:spacing before=140 after=40`；`workspace.css` 直接编辑视图 `.work-head` 上边距 7px→11px（`?v=20261227c`）。
+- **已实现**：`src/resume/native-word.mjs` 条目标题行全部 run 加粗、段前距（首条 70dxa / 后续 140dxa）、`keepNext`；`src/resume/word-template.mjs` 占位符模板 title 段落同样加 `keepNext` + `w:spacing before=140 after=40`；`workspace.css` 直接编辑视图 `.work-head` 上边距 7px→11px（`?v=20261227c`）。
 - **验证**：`smoke-word-export-layout.mjs` 新增 5 项断言通过；全部 smoke 通过；预览服务已重启。
 - **后续（可选）**：如希望在 Word 里进一步拉开项目间距或加分隔线，可再调 `emphasizeItemTitle` 的 before 值。
 - **历史记录**：上一轮误读为章节标题改名而加的 `sectionTitle`/`baseTitle` 已撤回，不再考虑。

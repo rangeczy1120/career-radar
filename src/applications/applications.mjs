@@ -1,7 +1,7 @@
 // 求职申请记录：事件驱动状态 + 独立归档 + 岗位/版本快照 + expectedRevision 乐观锁 + 内容绑定幂等。
 // 状态：preparing（待投递，创建时未投递不生成虚假事件）/ applied / screening / written_test /
 // interview / offer / rejected / withdrawn；archived 为独立的组织性归档标记，与求职状态并存。
-import { resumeHeaders, resumeKey } from './resume.mjs';
+import { resumeHeaders, resumeKey } from '../resume/resume.mjs';
 
 const maxApplications = 200;
 const maxEvents = 200;

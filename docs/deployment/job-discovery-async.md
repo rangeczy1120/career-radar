@@ -56,7 +56,7 @@ GET /api/jobs/discover-status?task=<id>  ← 前端 1.5s 轮询
 
 ## 4. 后台执行函数及触发方式（二选一）
 
-执行逻辑已完全实现并平台解耦：`job-discovery-task.mjs` 的 `executeTask(env, owner, taskId, deps)`。
+执行逻辑已完全实现并平台解耦：`src/jobs/job-discovery-task.mjs` 的 `executeTask(env, owner, taskId, deps)`。
 
 ### 方案 A（推荐）：部署为后台函数直接调用 executeTask
 

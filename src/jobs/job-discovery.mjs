@@ -1,8 +1,8 @@
 import { seed } from './seed.mjs';
-import { readResume, resumeHeaders, resumeKey, isUneditedStarter } from './resume.mjs';
-import { callDeepSeek, deepSeekKeyFor, scrubContacts } from './resume-builder.mjs';
-import { profileForRecord } from './career-profile-core.mjs';
-import { resumeBasics } from './resume-sync.mjs';
+import { readResume, resumeHeaders, resumeKey, isUneditedStarter } from '../resume/resume.mjs';
+import { callDeepSeek, deepSeekKeyFor, scrubContacts } from '../resume/resume-builder.mjs';
+import { profileForRecord } from '../profile/career-profile-core.mjs';
+import { resumeBasics } from '../resume/resume-sync.mjs';
 
 const json = (body, status = 200) => Response.json(body, { status, headers: resumeHeaders });
 const encoder = new TextEncoder();

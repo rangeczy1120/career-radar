@@ -1,7 +1,7 @@
 // 简历版本管理：不可变快照。保存时服务端校验事实引用、渲染并冻结 DOCX（含 SHA-256 校验值）；
 // 历史版本不随经历库、模板或最新简历变化；导出永远返回冻结字节。
 import { readResume, resumeHeaders, resumeKey } from './resume.mjs';
-import { profileForRecord } from './career-profile-core.mjs';
+import { profileForRecord } from '../profile/career-profile-core.mjs';
 import { resumeBasics } from './resume-sync.mjs';
 import { checkExportFacts, composeParagraphs, editedSections, readTemplates, templateSource } from './resume-builder.mjs';
 import { builtinTemplates, fillTemplate, wordType } from './word-template.mjs';

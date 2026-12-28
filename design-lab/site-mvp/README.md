@@ -5,7 +5,7 @@
 
 - 视觉合并基准：Commit `f96f508` / Tag `integrated-visual-20261210`；最终交付 Tag：`visual-delivery-20261210-final`
 - 设计规范：[DESIGN_SPEC_20261210.md](DESIGN_SPEC_20261210.md)
-- 业务绑定清单：[BUSINESS_BINDINGS.md](BUSINESS_BINDINGS.md)（团队接入映射见根目录 `UI_BUSINESS_MAP.md`）
+- 业务绑定清单：[BUSINESS_BINDINGS.md](BUSINESS_BINDINGS.md)（团队接入映射见 `docs/business/UI_BUSINESS_MAP.md`）
 - Design Kit：`design-kit/MOOWORK-Design-Kit-20261210.zip`（含页面、共享资产、规范与核对文件）
 
 > **边界：** 五页均为视觉原型，数据为示例；真实业务接口、AI 生成、申请与版本历史由业务团队接入。
@@ -121,7 +121,7 @@ http://127.0.0.1:4177/design-lab/site-mvp/
 - `index.html` 对 `home.css`/`home.js` 使用 `?v=` 版本查询串；静态预览改动后如遇旧样式/旧拖拽，先确认版本串已更新或硬刷新。
 - 行业/道路图为 CC0；正式上线前确认团队第三方素材政策。
 - 产品截图为演示数据，不含真实简历；不伪造已实现业务能力。
-- 正式 `index.html`、`style.css`、`app.js`、`build.mjs`、Worker、接口、自动化均未改；正式集成需 A 确认。
+- 正式 `index.html`、`style.css`、`src/legacy/app.js`、`build.mjs`、Worker、接口、自动化均未改；正式集成需 A 确认。
 - PR #7 用于本次统一视觉交付；是否合并与部署由团队决定，未触碰 PR #1。
 - 第二页保留墨绿；第三页最终采用 A+C 石墨金属。B/C 色板对照已从交付树移除，保留在 Git 历史。
 - Career Island 原型、复杂 3D 与植物岛方向已废弃，不再作为开发依据；相关文件仅保留在 Git 历史中。

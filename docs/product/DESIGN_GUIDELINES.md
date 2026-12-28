@@ -1,6 +1,6 @@
 # MOOWORK 设计规范与已确认设计决策
 
-> 更新：2026-12-27　|　权威细则见 [design-lab/site-mvp/DESIGN_SPEC_20261210.md](design-lab/site-mvp/DESIGN_SPEC_20261210.md)、[design-lab/site-mvp/README.md](design-lab/site-mvp/README.md)、[moowork-kit/DESIGN_BASELINE.md](moowork-kit/DESIGN_BASELINE.md)、`~/Desktop/MOOWORK_开发交接/SHARED_BASELINE.md`（交接原件）。本文只做**索引 + 已确认/已否决决策汇总**，不另立一套参数。
+> 更新：2026-12-27　|　权威细则见 [design-lab/site-mvp/DESIGN_SPEC_20261210.md](../../design-lab/site-mvp/DESIGN_SPEC_20261210.md)、[design-lab/site-mvp/README.md](../../design-lab/site-mvp/README.md)、[moowork-kit/DESIGN_BASELINE.md](../../moowork-kit/DESIGN_BASELINE.md)、`~/Desktop/MOOWORK_开发交接/SHARED_BASELINE.md`（交接原件）。本文只做**索引 + 已确认/已否决决策汇总**，不另立一套参数。
 
 ## 1. 品牌与视觉气质（已确认）
 
@@ -36,7 +36,7 @@
 - 申请记录：求职日历 + 申请档案 + 下一步，不以传统看板为主。
 - 窗口适配：`shared/layout-guard.css`；自然文档流整页滚动；工作台允许独立滚动但必须适配视口；短视口不得截断底部操作。
 - **多条目层级规范（2026-12-27 确认）**：同一章节下有多条经历/项目时，每条标题行必须**加粗**并与上方要点留出段前距（首条约 3.5pt、后续约 7pt），加 `keepNext` 防孤行；要点使用常规字重与悬挂缩进；让 HR 一眼分辨条目的数量与边界。原生 Word 模板与占位符模板、Word 实景预览、导出、直接编辑视图保持一致。
-- 逐组件业务绑定证据见 [BUSINESS_BINDINGS.md](design-lab/site-mvp/BUSINESS_BINDINGS.md)（2026-12-10 视觉交付期口径；业务已随后在 PR #8–#32 接入，当前实现以代码为准）。
+- 逐组件业务绑定证据见 [BUSINESS_BINDINGS.md](../../design-lab/site-mvp/BUSINESS_BINDINGS.md)（2026-12-10 视觉交付期口径；业务已随后在 PR #8–#32 接入，当前实现以代码为准）。
 
 ## 4. AI 交互设计规范（历年反馈沉淀，含 2026-12-27）
 

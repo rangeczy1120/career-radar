@@ -1,7 +1,7 @@
 // 简历解析回归：用一份真实格式的脱敏简历（日期后带地点、学生会主席+新媒体部、
 // 招聘启事附在文末、其他信息要点）验证识别完整性与覆盖率审计。
 import { readFile } from 'node:fs/promises';
-import { cleanPdfLine, parseResumeText } from '../resume-pdf-sync.mjs';
+import { cleanPdfLine, parseResumeText } from '../src/resume/resume-pdf-sync.mjs';
 
 const fixture = await readFile(new URL('./fixtures/resume-product-ops.txt', import.meta.url), 'utf8');
 const snap = parseResumeText(fixture, { mergeWrapped: false });

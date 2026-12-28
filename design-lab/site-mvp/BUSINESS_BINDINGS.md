@@ -2,7 +2,7 @@
 
 > **交付定位：** 本文件随 2026-12-10 视觉交付提交，供业务团队接入使用。五页均为视觉原型；
 > 真实接口、AI、申请与版本历史不在本次交付范围。团队交接见 [BUSINESS_HANDOFF.md](BUSINESS_HANDOFF.md)，
-> 组件级映射见根目录 `UI_BUSINESS_MAP.md`。
+> 组件级映射见 `docs/business/UI_BUSINESS_MAP.md`。
 >
 > 范围：`design-lab/site-mvp/` 下的五个功能页。
 > 方法：逐文件检查数据常量、事件监听、网络请求、存储调用与接口引用；不是根据按钮或截图推断。
@@ -22,7 +22,7 @@ grep -RInE "fetch\(|XMLHttpRequest|localStorage|sessionStorage|indexedDB|new Web
 同时核对：
 
 - 五个页面只加载 `shared/site.css`、`shared/workspace*.css`、`shared/layout-guard.css` 与 `shared/site.js`、`shared/workspace*.js`。
-- 没有加载根目录 `app.js`、`career-profile-ui.js`、`job-discovery.mjs`、`resume-ui.js`、`resume-builder-ui.js` 或 Worker。
+- 没有加载`src/legacy/app.js`、`src/profile/career-profile-ui.js`、`src/jobs/job-discovery.mjs`、`src/resume/resume-ui.js`、`src/resume/resume-builder-ui.js` 或 Worker。
 - 所有业务数据来自 HTML 内联文本或 JS 常量；所有写操作只修改页面内存。
 
 ## 2. 逐页绑定状态
@@ -65,24 +65,24 @@ grep -RInE "fetch\(|XMLHttpRequest|localStorage|sessionStorage|indexedDB|new Web
 
 ## 4. 正式业务侧现状（仅记录，未修改）
 
-正式业务在根目录，不在设计页内。设计页没有引用以下文件。
+正式业务在 `src/`，不在设计页内。设计页没有引用以下文件。
 
 ### 已存在的接口/模块
 
-- `worker.mjs` 路由：
+- `src/server/worker.mjs` 路由：
   - `GET /api/jobs`
   - `POST /api/jobs/discover`、`/api/jobs/rematch`、`/api/jobs/remove`
   - `GET/PUT /api/resume`、`GET /api/resume/file`
   - `GET/POST /api/career-profile` 及子路由（事实、导出、项目原文、上传等）
   - `GET/POST /api/resume-builder`、`/sample`、`/upload`、`/remove`、`/settings/deepseek`、`/draft`、`/export`
   - `GET /project-assets/*`、`POST /mcp`
-- 根目录前端确实调用这些接口：`app.js`（`/api/jobs`、`/api/jobs/discover`、`/api/jobs/rematch`、`/api/career-profile`）、`career-profile-ui.js`、`project-materials-ui.js`（项目资料上传）、`resume-ui.js`（`/api/resume`、`/api/resume/file`）、`resume-builder-ui.js`。
-- 根目录 `app.js` 使用 `localStorage` 保存岗位收藏（`career-radar-saved`）；设计页的收藏没有使用它。
+- 旧版前端确实调用这些接口：`src/legacy/app.js`（`/api/jobs`、`/api/jobs/discover`、`/api/jobs/rematch`、`/api/career-profile`）、`src/profile/career-profile-ui.js`、`src/profile/project-materials-ui.js`（项目资料上传）、`src/resume/resume-ui.js`（`/api/resume`、`/api/resume/file`）、`src/resume/resume-builder-ui.js`。
+- `src/legacy/app.js` 使用 `localStorage` 保存岗位收藏（`career-radar-saved`）；设计页的收藏没有使用它。
 - 后端持久化：Sites Worker + R2 JSON 对象；无 D1/SQL；AI 使用账号/站点 DeepSeek 设置；Word 导出；MCP 读写岗位。
 
 ### 未找到的正式接口
 
-- **申请记录**：`worker.mjs` 未发现 `/api/applications` 或等价申请跟踪路由。根目录 `app.js` 中的 “apply/application” 是投递链接文案，不是申请跟踪数据。因此申请记录页没有可绑定的现成接口。
+- **申请记录**：`src/server/worker.mjs` 未发现 `/api/applications` 或等价申请跟踪路由。`src/legacy/app.js` 中的 “apply/application” 是投递链接文案，不是申请跟踪数据。因此申请记录页没有可绑定的现成接口。
 - **独立简历版本历史**：未发现 `/api/versions` 或独立快照历史路由；`resume-builder` 有模板/组合保存，`resume-sync` 处理上传简历快照，但不等同于设计页的“版本库 + 对比 + 投递绑定”。需 B 确认或新增契约。
 - **岗位申请/投递写入**：设计页“记录申请”没有后端；正式侧也未见申请事件写接口。
 - **真实来源抓取**：设计页的来源与核验字段为示例文案；正式岗位来源由 Worker/服务端提供。

@@ -4,7 +4,7 @@
 // - 幂等：taskId = 参数摘要，重复提交复用同一任务，避免重复执行与重复计费；
 // - 中断恢复：running 状态超过阈值未心跳的标记为 INTERRUPTED；过期任务机会式清扫。
 import { runSearchPipeline, discoverCandidate } from './job-discovery.mjs';
-import { deepSeekKeyFor } from './resume-builder.mjs';
+import { deepSeekKeyFor } from '../resume/resume-builder.mjs';
 
 export const taskTtlMs = 24 * 60 * 60 * 1000;
 export const staleRunningMs = 180 * 1000;

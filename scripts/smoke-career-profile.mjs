@@ -282,7 +282,7 @@ assert.equal((await profile('/backup/restore', { revision: reloaded.revision, id
 const mcp = await result(await send('/mcp', { jsonrpc: '2.0', id: 1, method: 'tools/list' }));
 assert.deepEqual(mcp.result.tools.map(tool => tool.name), ['read_career_feed', 'update_career_feed']);
 
-const { parseResumeText } = await import('../resume-pdf-sync.mjs');
+const { parseResumeText } = await import('../src/resume/resume-pdf-sync.mjs');
 const importedResume = parseResumeText([
   '示例候选人', '邮箱：demo@example.invalid', '教育背景', '2025.9 - 至今 示例大学 数据科学',
   '项目经历', '2025.11 合成备份项目', '• 按原始记录核对了资料。', '2026.3 合成备份项目扩展版', '• 汇总交付文档。',

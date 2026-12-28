@@ -1,13 +1,13 @@
-import { seed } from './seed.mjs';
+import { seed } from '../jobs/seed.mjs';
 import { html } from './page.mjs';
-import { resumeEndpoint, resumeForMatching, resumeKey } from './resume.mjs';
-import { resumeBuilderEndpoint } from './resume-builder.mjs';
-import { careerProfileEndpoint } from './career-profile.mjs';
+import { resumeEndpoint, resumeForMatching, resumeKey } from '../resume/resume.mjs';
+import { resumeBuilderEndpoint } from '../resume/resume-builder.mjs';
+import { careerProfileEndpoint } from '../profile/career-profile.mjs';
 import { projectAsset } from './project-assets.mjs';
-import { jobDiscoveryEndpoint, supportedCities } from './job-discovery.mjs';
+import { jobDiscoveryEndpoint, supportedCities } from '../jobs/job-discovery.mjs';
 import { authEndpoint, identityFromSession } from './auth.mjs';
-import { resumeVersionsEndpoint } from './resume-versions.mjs';
-import { applicationsEndpoint } from './applications.mjs';
+import { resumeVersionsEndpoint } from '../resume/resume-versions.mjs';
+import { applicationsEndpoint } from '../applications/applications.mjs';
 
 const feedKey = 'career-feed.json';
 async function identityId(userId) {
@@ -244,7 +244,7 @@ export default {
       // 异步搜岗任务状态（GET）：按账号前缀隔离读取，附带中断检测
       const owner = await resumeKey(request);
       if (!owner) return json({ error: '请先登录个人网站。' }, 401);
-      const { readTaskStatus } = await import('./job-discovery-task.mjs');
+      const { readTaskStatus } = await import('../jobs/job-discovery-task.mjs');
       const task = await readTaskStatus(env.BUCKET, owner, url.searchParams.get('task'));
       if (!task) return json({ error: '找不到该搜索任务。', code: 'TASK_NOT_FOUND' }, 404);
       return json(task);
@@ -260,7 +260,7 @@ export default {
       }
       const taskId = url.searchParams.get('task');
       const key = await feedKeyFor(request);
-      const { executeTask } = await import('./job-discovery-task.mjs');
+      const { executeTask } = await import('../jobs/job-discovery-task.mjs');
       await executeTask(env, owner, taskId, { readFeed: b => readFeed(b, key), feedKey: key, validateJob });
       return json({ ok: true, taskId });
     }

@@ -1,6 +1,6 @@
 # 系统架构
 
-> 更新：2026-12-27（按 `main` @ `cf37ea1` + 本轮分支实际代码重写）。相关：[PROJECT_CONTEXT](PROJECT_CONTEXT.md) · [PRODUCT_REQUIREMENTS](PRODUCT_REQUIREMENTS.md) · [DATA_SCHEMA.md](DATA_SCHEMA.md) · [MCP_CONTRACTS.md](MCP_CONTRACTS.md) · [AUTOMATION.md](AUTOMATION.md) · [MIGRATION.md](MIGRATION.md)
+> 更新：2026-12-27（按 `main` @ `cf37ea1` + 本轮分支实际代码重写）。相关：[PROJECT_CONTEXT](../project/PROJECT_CONTEXT.md) · [PRODUCT_REQUIREMENTS](../product/PRODUCT_REQUIREMENTS.md) · [DATA_SCHEMA.md](DATA_SCHEMA.md) · [MCP_CONTRACTS.md](MCP_CONTRACTS.md) · [AUTOMATION.md](AUTOMATION.md) · [MIGRATION.md](MIGRATION.md)
 
 ## 1. 总体结构
 
@@ -8,7 +8,7 @@
 浏览器（MOOWORK UI，design-lab/site-mvp/*.html + shared/*）
    │  fetch /api/*（同源）
    ▼
-Cloudflare Worker（worker.mjs，构建成 dist/server/index.js）
+Cloudflare Worker（src/server/worker.mjs，构建成 dist/server/index.js）
    ├─ auth.mjs            账号/会话/资料
    ├─ resume.mjs          简历基础资料、附件、素材
    ├─ career-profile.mjs  经历事实库 + project-sources.mjs 项目原件
@@ -25,7 +25,7 @@ Cloudflare Worker（worker.mjs，构建成 dist/server/index.js）
 ```
 
 - 无前端框架：原生 HTML/CSS/JS（ES Modules/IIFE）+ Canvas + Fetch。无 D1/SQL ORM。
-- 旧入口仍保留：根 `index.html`/`style.css`/`app.js` 由 `build.mjs` 内联为 `dist/offline.html`；`worker.mjs` 的 `GET /` 返回同一内联页面（`page.mjs`）。**当前主产品界面在 `design-lab/site-mvp/`**（六页：`index.html`、`experience.html`、`jobs.html`、`resume.html`、`versions.html`、`applications.html`），本地预览服务把它挂到 `/app/`。
+- 旧入口仍保留：`src/legacy/index.html`/`src/legacy/style.css`/`src/legacy/app.js` 由 `build.mjs` 内联为 `dist/offline.html`；`src/server/worker.mjs` 的 `GET /` 返回同一内联页面（`page.mjs`）。**当前主产品界面在 `design-lab/site-mvp/`**（六页：`index.html`、`experience.html`、`jobs.html`、`resume.html`、`versions.html`、`applications.html`），本地预览服务把它挂到 `/app/`。
 
 ## 2. 前端（design-lab/site-mvp）
 
@@ -50,21 +50,23 @@ Cloudflare Worker（worker.mjs，构建成 dist/server/index.js）
 
 ## 3. 后端模块
 
+源码按业务分在 `src/` 下。构建时 `worker.mjs` 输出为 `dist/server/index.js`，其余运行模块仍使用原文件名。页面、校验器和项目资源模块在构建时生成。
+
 | 模块 | 职责与关键实现 |
 |---|---|
-| `worker.mjs` | Worker 入口：路由分发、从会话 Cookie 解析身份（`identityFromSession`）覆盖 `oai-authenticated-user-id`；岗位 feed 按身份哈希隔离（`career-feed-<hash>.json`）；`POST /api/reset-device` 清空业务数据（不删账号/会话）；`/mcp` JSON-RPC；`/project-assets/*` 提供 PDF.js 静态资源 |
-| `auth.mjs` | 注册/登录/登出/会话/限流/密码哈希升级/资料与头像/设备导入；对象键 `accounts/<hash>`、`accounts-by-id/<userId>`、`sessions/<hash>`、`auth-rate/*`、`auth-avatars/<userId>` |
-| `resume.mjs` | 简历概要、附件（PDF 上传/下载）、素材、已选岗位组合；按身份隔离 |
-| `career-profile-core.mjs` / `career-profile.mjs` | 经历事实库：事实核验、编辑、冲突、导入导出、备份/恢复、AI `suggest`/`interview`、`organize-from-resume`、`review-all`、`resolve-resume-unassigned`；项目原件元数据在 `project-sources.mjs`，浏览器解析在 `project-material-readers.mjs`，切题片段在 `project-context.mjs` |
-| `resume-sync.mjs` / `resume-pdf-sync.mjs` | 旧简历文本解析为经历（段落/日期/角色/要点）、覆盖率审计（每行归属：assigned/ignored/unassigned）、分类修正（比赛优先于校园）、自动登记「简历原版」Word 模板、与经历库同步/去重待复核 |
-| `resume-builder.mjs` | `GET` 模板与 DeepSeek 状态；`/upload` `/remove` 模板；`/settings/deepseek` 加密保存 Key；`/draft` 生成草稿（JD 重点 → 分批判写 → 引用/数字/角色核验 → 项目/比赛排序 → 一页约束与 trim）；`/chat` 对话改简历（结构化 patches）；`/gaps` 岗位要求 vs 简历差距分析（结构化 gaps + 可选补丁）；`/preview-docx` 与 `/export` 共用模板填充；`validResumeItem` 允许「其他」条目空标题；章节表 `教育背景/实习经历/项目经历/比赛经历/校园经历/技能与证书/其他信息` |
-| `word-template.mjs` | 内置模板与占位符模板填充、DOCX 读写（`fflate` + `@xmldom/xmldom`） |
-| `native-word.mjs` | 原生 Word 模板填充：克隆原段落样式、章节匹配（`sectionAliases` 含「实践」）、去除模板分页符、隐藏章节标题（`hideSectionHeading`）、空标题不渲染标题行、表格式条目标题/角色/时间 |
-| `resume-versions.mjs` | 不可变简历版本：`resume-versions/<hash>.json` 索引 + `<hash>/<versionId>.json` 快照；保存（幂等、上限 50）、列表、详情、删除、历史导出、绑定申请、校验和 |
-| `applications.mjs` | 申请记录：`applications/<hash>.json`；创建（准备/投递，不伪造事件）、事件追加驱动状态、撤回重算、归档、版本绑定、expectedRevision 冲突、幂等、跨账号隔离 |
-| `job-discovery.mjs` / `job-discovery-task.mjs` | 全网搜岗（多渠道/DeepSeek 搜索、可投递性核验、来源记录）；异步任务：`/api/jobs/discover`（async）创建 queued 任务、`/api/jobs/discover-status` 查询、`/api/jobs/discover-run` 内部执行（`x-discovery-run-token` 比对 `DISCOVERY_RUN_TOKEN`，未配置即拒绝） |
-| `seed.mjs` / `details.mjs` / `additions.mjs` / `github-project-source.mjs` | 合成种子岗位、详情数据、补充数据、GitHub 项目源 |
-| `build.mjs` | 内联根页面、AJV 编译校验器、打包 `dist/server/*` |
+| `src/server/worker.mjs` | Worker 入口：路由分发、从会话 Cookie 解析身份（`identityFromSession`）覆盖 `oai-authenticated-user-id`；岗位 feed 按身份哈希隔离（`career-feed-<hash>.json`）；`POST /api/reset-device` 清空业务数据（不删账号/会话）；`/mcp` JSON-RPC；`/project-assets/*` 提供 PDF.js 静态资源 |
+| `src/server/auth.mjs` | 注册/登录/登出/会话/限流/密码哈希升级/资料与头像/设备导入；对象键 `accounts/<hash>`、`accounts-by-id/<userId>`、`sessions/<hash>`、`auth-rate/*`、`auth-avatars/<userId>` |
+| `src/resume/resume.mjs` | 简历概要、附件（PDF 上传/下载）、素材、已选岗位组合；按身份隔离 |
+| `src/profile/career-profile-core.mjs` / `src/profile/career-profile.mjs` | 经历事实库：事实核验、编辑、冲突、导入导出、备份/恢复、AI `suggest`/`interview`、`organize-from-resume`、`review-all`、`resolve-resume-unassigned`；项目原件元数据在 `src/profile/project-sources.mjs`，浏览器解析在 `src/profile/project-material-readers.mjs`，切题片段在 `src/profile/project-context.mjs` |
+| `src/resume/resume-sync.mjs` / `src/resume/resume-pdf-sync.mjs` | 旧简历文本解析为经历（段落/日期/角色/要点）、覆盖率审计（每行归属：assigned/ignored/unassigned）、分类修正（比赛优先于校园）、自动登记「简历原版」Word 模板、与经历库同步/去重待复核 |
+| `src/resume/resume-builder.mjs` | `GET` 模板与 DeepSeek 状态；`/upload` `/remove` 模板；`/settings/deepseek` 加密保存 Key；`/draft` 生成草稿（JD 重点 → 分批判写 → 引用/数字/角色核验 → 项目/比赛排序 → 一页约束与 trim）；`/chat` 对话改简历（结构化 patches）；`/gaps` 岗位要求 vs 简历差距分析（结构化 gaps + 可选补丁）；`/preview-docx` 与 `/export` 共用模板填充；`validResumeItem` 允许「其他」条目空标题；章节表 `教育背景/实习经历/项目经历/比赛经历/校园经历/技能与证书/其他信息` |
+| `src/resume/word-template.mjs` | 内置模板与占位符模板填充、DOCX 读写（`fflate` + `@xmldom/xmldom`） |
+| `src/resume/native-word.mjs` | 原生 Word 模板填充：克隆原段落样式、章节匹配（`sectionAliases` 含「实践」）、去除模板分页符、隐藏章节标题（`hideSectionHeading`）、空标题不渲染标题行、表格式条目标题/角色/时间 |
+| `src/resume/resume-versions.mjs` | 不可变简历版本：`resume-versions/<hash>.json` 索引 + `<hash>/<versionId>.json` 快照；保存（幂等、上限 50）、列表、详情、删除、历史导出、绑定申请、校验和 |
+| `src/applications/applications.mjs` | 申请记录：`applications/<hash>.json`；创建（准备/投递，不伪造事件）、事件追加驱动状态、撤回重算、归档、版本绑定、expectedRevision 冲突、幂等、跨账号隔离 |
+| `src/jobs/job-discovery.mjs` / `src/jobs/job-discovery-task.mjs` | 全网搜岗（多渠道/DeepSeek 搜索、可投递性核验、来源记录）；异步任务：`/api/jobs/discover`（async）创建 queued 任务、`/api/jobs/discover-status` 查询、`/api/jobs/discover-run` 内部执行（`x-discovery-run-token` 比对 `DISCOVERY_RUN_TOKEN`，未配置即拒绝） |
+| `src/jobs/seed.mjs` / `src/jobs/details.mjs` / `src/jobs/additions.mjs` / `src/profile/github-project-source.mjs` | 合成种子岗位、详情数据、补充数据、GitHub 项目源 |
+| `build.mjs` | 内联旧版工作台页面、AJV 编译校验器、打包 `dist/server/*` |
 
 ## 4. API 一览
 
@@ -94,7 +96,7 @@ Cloudflare Worker（worker.mjs，构建成 dist/server/index.js）
 
 ## 6. Word 管道
 
-1. 模板来源：内置 5 套（`word-template.mjs`）+ 账号上传 `.docx`（≤5 个）+ 旧简历导入时自动生成的原生模板（`native-word.mjs`）。
+1. 模板来源：内置 5 套（`src/resume/word-template.mjs`）+ 账号上传 `.docx`（≤5 个）+ 旧简历导入时自动生成的原生模板（`src/resume/native-word.mjs`）。
 2. 生成/对话修改后的 `items[]`（`{id, category, title, role, period, bullets, hideSectionHeading?}`）。
 3. `preview-docx`：`previewSections(items)` → 校验 → 按模板生成 DOCX 二进制 → 前端 `docx-viewer.js` 渲染为 A4 实景（分页、超页检测）。
 4. `export`：相同流程 + 核对勾选校验 → 下载 `.docx`。

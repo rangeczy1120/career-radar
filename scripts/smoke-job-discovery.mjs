@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import worker from '../dist/server/index.js';
 import { createPreviewBucket } from './preview-storage.mjs';
-import { parseResumeText } from '../resume-pdf-sync.mjs';
+import { parseResumeText } from '../src/resume/resume-pdf-sync.mjs';
 
 const origin = 'http://127.0.0.1:18777';
 const userHeader = { 'oai-authenticated-user-id': 'smoke-discovery-user' };

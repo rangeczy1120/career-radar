@@ -10,8 +10,8 @@ if (process.env.AI_LIVE_TEST !== '1') {
   console.log('未启用真实 AI 测试。设置 AI_LIVE_TEST=1（且项目根配置 .env 真实 Key）后才会发起付费调用。');
   process.exit(0);
 }
-const { parseResumeText } = await import(pathToFileURL('C:/Users/31536/Desktop/career-radar/resume-pdf-sync.mjs').href);
-const { unzipSync, strFromU8 } = await import(pathToFileURL('C:/Users/31536/Desktop/career-radar/node_modules/fflate/esm/index.mjs').href);
+const { parseResumeText } = await import('../src/resume/resume-pdf-sync.mjs');
+const { unzipSync, strFromU8 } = await import('fflate');
 
 const BASE = process.env.AI_LIVE_BASE || 'http://127.0.0.1:18800';
 const BUDGET_CNY = Number(process.env.AI_LIVE_BUDGET_CNY || 3);

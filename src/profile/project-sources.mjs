@@ -1,6 +1,6 @@
 import { CareerProfileError, editExperience, hasProjectBrief, isProjectExperience, profileForRecord, projectBriefFields } from './career-profile-core.mjs';
-import { callDeepSeek, deepSeekKeyFor, scrubContacts } from './resume-builder.mjs';
-import { resumeHeaders } from './resume.mjs';
+import { callDeepSeek, deepSeekKeyFor, scrubContacts } from '../resume/resume-builder.mjs';
+import { resumeHeaders } from '../resume/resume.mjs';
 import { githubSource, readPublicGithub } from './github-project-source.mjs';
 import { digestPattern, projectPrefix, projectSummaryExcerpts, readProjectSource } from './project-context.mjs';
 

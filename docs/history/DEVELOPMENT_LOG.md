@@ -1,6 +1,6 @@
 # MOOWORK 开发日志与验证记录
 
-> 更新：2026-12-27　|　时间均为北京时间（UTC+8）。证据来源：Claude Code 本地会话记录、Git 提交、GitHub PR 状态、项目文档与本地实机验证。相关：[PROJECT_CONTEXT](PROJECT_CONTEXT.md) · [DECISION_LOG](DECISION_LOG.md) · [TODO](TODO.md)
+> 更新：2026-12-27　|　时间均为北京时间（UTC+8）。证据来源：Claude Code 本地会话记录、Git 提交、GitHub PR 状态、项目文档与本地实机验证。相关：[PROJECT_CONTEXT](../project/PROJECT_CONTEXT.md) · [DECISION_LOG](DECISION_LOG.md) · [TODO](../project/TODO.md)
 
 ## 2026-12-06 — 启动与需求核对
 

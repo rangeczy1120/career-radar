@@ -63,11 +63,11 @@
 
 | 文件 | 结果 |
 |---|---|
-| `app.js` | 一致 |
-| `index.html`（根目录正式页） | 一致 |
-| `style.css` | 一致 |
+| `src/legacy/app.js` | 一致 |
+| `src/legacy/index.html`（旧版工作台页面） | 一致 |
+| `src/legacy/style.css` | 一致 |
 | `build.mjs` | 一致 |
-| `worker.mjs` | 一致 |
+| `src/server/worker.mjs` | 一致 |
 | `package.json` / `package-lock.json` | 一致 |
 
 - 本次合并及修复的改动全部位于 `design-lab/**`。
@@ -145,7 +145,7 @@ python3 scripts/preview-server.py --port 4177 --root <repo-root>
 
 ## 9. 下一阶段建议
 
-1. 将首页与五个功能页接入正式业务（`worker.mjs` / `app.js` 的既有接口），保持 `BUSINESS_BINDINGS.md` 的绑定契约。
+1. 将首页与五个功能页接入正式业务（`src/server/worker.mjs` / `src/legacy/app.js` 的既有接口），保持 `BUSINESS_BINDINGS.md` 的绑定契约。
 2. 业务接入前在真实 Safari.app 与移动端真机补充一轮验收。
 3. 若功能页视觉再变更，同步重拍 `assets/work/latest-*-20261210.jpg` 并更新缓存参数。
 
@@ -160,9 +160,9 @@ python3 scripts/preview-server.py --port 4177 --root <repo-root>
 
 | 文档 | 内容 |
 |---|---|
-| `BUSINESS_FUNCTION_INVENTORY.md` | 原始功能清单：入口、源码、数据、接口、环境依赖、实际结果 |
-| `UI_BUSINESS_MAP.md` | 五页每个视觉组件 → 真实 API/数据/难度/冲突；接入架构方案与分阶段计划 |
-| `BUSINESS_REGRESSION_REPORT.md` | 真实/Mock/未验证/不存在的逐项回归矩阵与证据 |
+| `docs/business/BUSINESS_FUNCTION_INVENTORY.md` | 原始功能清单：入口、源码、数据、接口、环境依赖、实际结果 |
+| `docs/business/UI_BUSINESS_MAP.md` | 五页每个视觉组件 → 真实 API/数据/难度/冲突；接入架构方案与分阶段计划 |
+| `docs/business/BUSINESS_REGRESSION_REPORT.md` | 真实/Mock/未验证/不存在的逐项回归矩阵与证据 |
 
 ## 11. 基线运行与实测结果
 
@@ -175,7 +175,7 @@ python3 scripts/preview-server.py --port 4177 --root <repo-root>
 
 ## 12. 待确认事项（未擅自实施）
 
-1. **接入架构**：建议在 `build.mjs` 打包新 UI 运行资源、`worker.mjs` 增加只读 `/app/*` 路由，保留 `/` 与全部现有 API；影响面仅新增分支。方案对比见 `UI_BUSINESS_MAP.md` §3。
+1. **接入架构**：建议在 `build.mjs` 打包新 UI 运行资源、`src/server/worker.mjs` 增加只读 `/app/*` 路由，保留 `/` 与全部现有 API；影响面仅新增分支。方案对比见 `docs/business/UI_BUSINESS_MAP.md` §3。
 2. **真实 AI 验证**：需提供 `DEEPSEEK_API_KEY`（可放被忽略的 `.env` 或网页端保存个人 Key）；建议同时提供搜索 Key。
 3. **申请记录/版本历史**：原始业务无接口，需产品确认新契约后再开发，不在本轮伪造。
 
@@ -202,7 +202,7 @@ python3 scripts/preview-server.py --port 4177 --root <repo-root>
 
 - 未使用 `git reset --hard`/`git clean`；实验代码通过独立分支保留。
 - 已停止业务预览进程（18778/18779）；视觉预览使用 4177。
-- 根目录正式业务文件与 `e13bac2` 逐字节一致；未覆盖正式页面。
+- 原有业务文件与 `e13bac2` 逐字节一致；未覆盖正式页面。
 
 ## 15. 本轮交付物
 
@@ -210,7 +210,7 @@ python3 scripts/preview-server.py --port 4177 --root <repo-root>
 |---|---|
 | 设计规范（世界观/Token/动效/边界） | `design-lab/site-mvp/DESIGN_SPEC_20261210.md` |
 | 视觉交付包 README | `design-lab/site-mvp/README.md` |
-| 业务绑定清单 | `design-lab/site-mvp/BUSINESS_BINDINGS.md` + `UI_BUSINESS_MAP.md` |
+| 业务绑定清单 | `design-lab/site-mvp/BUSINESS_BINDINGS.md` + `docs/business/UI_BUSINESS_MAP.md` |
 | 业务团队交接说明 | `design-lab/site-mvp/BUSINESS_HANDOFF.md` |
 | PR 描述草稿 | `design-lab/site-mvp/PULL_REQUEST_VISUAL_DELIVERY.md` |
 | Design Kit | `design-lab/site-mvp/design-kit/MOOWORK-Design-Kit-20261210.zip` + `.sha256` |
