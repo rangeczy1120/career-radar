@@ -314,7 +314,7 @@
 .v2-gfoot{display:flex;align-items:center;gap:8px;margin-top:7px;font-size:11px;color:var(--v2-faint)}
 
 /* footer */
-.v2-footer{position:relative;z-index:1;border-top:1px solid var(--v2-line);padding:24px 0 34px;color:var(--v2-muted);font-size:11px}
+.v2-footer{position:relative;z-index:1;border-top:1px solid var(--v2-line);padding:24px 0 88px;color:var(--v2-muted);font-size:11px}
 .v2-footer .foot{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:10px 18px}
 .v2-footer p{margin:0}
 .v2-footer nav{display:flex;flex-wrap:wrap;gap:4px 14px}
@@ -1310,7 +1310,7 @@ body.is-resizing-assist{cursor:col-resize;user-select:none}
 /* =========================================================
    全站聚光灯互动功能引导（page-guide.js）
    ========================================================= */
-.guide-fab{position:fixed;right:24px;bottom:22px;z-index:140;display:inline-flex;align-items:center;gap:10px;height:56px;padding:0 18px 0 8px;border:1px solid rgb(242 239 230 / 22%);border-radius:999px;background:var(--v2-deep,#14352A);color:#F7F5EE;font-family:var(--body);font-size:13.5px;font-weight:600;letter-spacing:.01em;cursor:pointer;overflow:visible;box-shadow:0 12px 30px rgb(20 53 42 / 28%),inset 0 1px 0 rgb(255 255 255 / 16%);transition:transform .24s cubic-bezier(.22,1,.36,1),box-shadow .24s cubic-bezier(.22,1,.36,1),background-color .24s cubic-bezier(.22,1,.36,1)}
+.guide-fab{position:fixed;right:24px;bottom:78px;z-index:140;display:inline-flex;align-items:center;gap:10px;height:56px;padding:0 18px 0 8px;border:1px solid rgb(242 239 230 / 22%);border-radius:999px;background:var(--v2-deep,#14352A);color:#F7F5EE;font-family:var(--body);font-size:13.5px;font-weight:600;letter-spacing:.01em;cursor:pointer;overflow:visible;box-shadow:0 12px 30px rgb(20 53 42 / 28%),inset 0 1px 0 rgb(255 255 255 / 16%);transition:transform .24s cubic-bezier(.22,1,.36,1),box-shadow .24s cubic-bezier(.22,1,.36,1),background-color .24s cubic-bezier(.22,1,.36,1)}
 .guide-fab-moo{width:76px;height:76px;object-fit:contain;margin:-24px 0 -4px -8px;transform-origin:center bottom;filter:drop-shadow(0 6px 12px rgb(8 22 17 / 32%));transition:transform .32s cubic-bezier(.22,1,.36,1);animation:mooFloat 3.4s ease-in-out infinite}
 .guide-fab-moo.is-act-hop{animation:mooHop 1.15s cubic-bezier(.22,1,.36,1) 1}
 .guide-fab-moo.is-act-wiggle{animation:mooWiggle 1.25s ease-in-out 1}
@@ -1332,7 +1332,7 @@ body.is-resizing-assist{cursor:col-resize;user-select:none}
 @keyframes mooNod{0%,100%{transform:translateY(0) rotate(0deg)}30%{transform:translateY(-3px) rotate(-6deg)}65%{transform:translateY(-2px) rotate(5deg)}}
 @media (prefers-reduced-motion:reduce){.guide-fab-moo,.chat-moo-avatar.is-thinking{animation:none!important}}
 
-.guide-nudge{position:fixed;right:24px;bottom:96px;z-index:139;width:min(388px,calc(100vw - 32px));padding:18px 20px 16px 64px;border:1px solid rgb(80 107 66 / 28%);border-radius:16px;background:rgb(251 248 241 / 97%);backdrop-filter:blur(12px);box-shadow:0 18px 42px rgb(20 53 42 / 18%);display:grid;gap:10px;font-family:var(--body);overflow:visible;animation:v2ChatIn .4s cubic-bezier(.22,1,.36,1) both}
+.guide-nudge{position:fixed;right:24px;bottom:150px;z-index:139;width:min(388px,calc(100vw - 32px));padding:18px 20px 16px 64px;border:1px solid rgb(80 107 66 / 28%);border-radius:16px;background:rgb(251 248 241 / 97%);backdrop-filter:blur(12px);box-shadow:0 18px 42px rgb(20 53 42 / 18%);display:grid;gap:10px;font-family:var(--body);overflow:visible;animation:v2ChatIn .4s cubic-bezier(.22,1,.36,1) both}
 .guide-nudge-moo{position:absolute;left:-32px;top:-24px;width:88px;height:88px;object-fit:contain;pointer-events:none;filter:drop-shadow(0 8px 16px rgb(12 31 24 / 24%));animation:mooFloat 3.2s ease-in-out infinite}
 .guide-nudge-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .guide-nudge-text{margin:0;font-size:14px;line-height:1.68;color:#172721}
@@ -1390,8 +1390,8 @@ body.is-resizing-assist{cursor:col-resize;user-select:none}
 .guide-nav-btns .mini-btn{min-height:36px;padding:0 15px;font-size:13.5px;border-radius:8px}
 .guide-skip{font-size:13.5px!important;color:var(--v2-muted)!important}
 @media (max-width:700px){
-  .guide-fab{right:14px;bottom:14px;height:38px;padding:0 13px;font-size:12.5px}
-  .guide-nudge{right:14px;bottom:62px}
+  .guide-fab{right:14px;bottom:72px;height:38px;padding:0 13px;font-size:12.5px}
+  .guide-nudge{right:14px;bottom:122px}
 }
 
 /* 岗位重点归纳（生成草稿后的 AI 参考，不计入建议条数） */
