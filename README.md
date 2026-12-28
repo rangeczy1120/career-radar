@@ -8,7 +8,7 @@
 
 经历有据 · 岗位有源 · 简历有版本
 
-[![在线体验](https://img.shields.io/badge/在线体验-career--radar--workbench.netlify.app-14352A?style=for-the-badge&logo=netlify&logoColor=C9F24A)](https://career-radar-workbench.netlify.app)
+[![在线体验](https://img.shields.io/badge/在线体验-moowork--career--radar--workbench.netlify.app-14352A?style=for-the-badge&logo=netlify&logoColor=C9F24A)](https://moowork-career-radar-workbench.netlify.app/app/)
 
 </div>
 
@@ -29,7 +29,7 @@
 
 ## 在线体验（免配置 API Key）
 
-- **在线体验地址**：https://career-radar-workbench.netlify.app
+- **在线体验地址**：https://moowork-career-radar-workbench.netlify.app/app/
 - 线上版本已内置完整 AI 服务与独立数据隔离，打开即可体验（站点访问密码请联系项目维护者获取）。
 - 如需下载到本地运行，双击根目录 `start-preview.bat` 即可启动（详见 [组员本地启动说明](docs/local-startup.md)；本地启用真实 DeepSeek 需自行复制 `.env.example` 为 `.env` 并填入自己的 `DEEPSEEK_API_KEY`）。
 
