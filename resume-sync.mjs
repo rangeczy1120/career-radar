@@ -170,7 +170,7 @@ function splitEducationDetails(details) {
   if (!raw) return [];
   return raw.split(/\s*[·•▪]\s*|\r?\n/)
     .flatMap(part => part.split(/\s+(?=(?:GPA\b|奖学金[：:]|主要科目[：:]|主修课程[：:]|核心课程[：:]|荣誉[：:]|奖项[：:]))/i))
-    .map(part => part.replace(/^[\s·•▪\-]+/, '').trim())
+    .map(part => part.replace(/^[\s·•▪\-|｜]+/, '').replace(/[\s·•▪\-|｜]+$/, '').trim())
     .filter(Boolean);
 }
 function syncEducationExperiences(record, profile) {
@@ -182,13 +182,16 @@ function syncEducationExperiences(record, profile) {
     const school = text(item.school, 120);
     if (!school) continue;
     const parts = splitEducationDetails(item.details).map(line => text(line, 2000)).filter(Boolean);
-    const degree = parts.find(line => /(?:本科|学士|硕士|博士|研究生|在读|专业|学位)/.test(line) && line.length <= 60) || '';
+    const cleanPipe = line => line.replace(/\s*[|｜]\s*/g, ' · ');
+    const degree = (parts.find(line => /(?:本科|学士|硕士|博士|研究生|在读|专业|学位)/.test(line) && line.length <= 60) || '').replace(/\s*[|｜]\s*/g, ' · ');
+    // 学位/专业标签单独显示在条目标签里，不再重复成为一条要点事实
+    const factParts = degree ? parts.filter(line => cleanPipe(line) !== degree) : parts;
     const period = item.period ? periodFromResume(item.period) : null;
     const index = experiences.findIndex(entry => entry.type === 'education' && entry.title === school);
     const existing = index >= 0 ? experiences[index] : null;
     const oldFacts = existing?.facts || [];
     const byText = new Map(oldFacts.map(fact => [String(fact.text || '').trim(), fact]));
-    const facts = parts.map(line => byText.get(line) ? { ...byText.get(line) } : {
+    const facts = factParts.map(line => byText.get(line) ? { ...byText.get(line) } : {
       id: crypto.randomUUID(), revision: 1,
       kind: /奖学金|获奖|荣誉/.test(line) ? 'outcome' : 'background',
       text: line, scope: 'unknown', provenance: 'document_extraction', evidenceIds: [], verification: { status: 'pending' },
@@ -197,8 +200,8 @@ function syncEducationExperiences(record, profile) {
     const brief = {
       ...oldBrief,
       overview: oldBrief.overview || '', contribution: '', methods: '',
-      outcomes: parts.filter(line => /奖学金|获奖|荣誉/.test(line)).join('\n'),
-      notes: parts.map(line => '• ' + line).join('\n'),
+      outcomes: factParts.filter(line => /奖学金|获奖|荣誉/.test(line)).join('\n'),
+      notes: factParts.map(line => '• ' + line).join('\n'),
       sourceIds: oldBrief.sourceIds || [], manualFields: oldBrief.manualFields || [],
       updatedAt: oldBrief.updatedAt || new Date().toISOString(),
     };

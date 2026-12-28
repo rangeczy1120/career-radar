@@ -1,7 +1,7 @@
 // 简历解析回归：用一份真实格式的脱敏简历（日期后带地点、学生会主席+新媒体部、
 // 招聘启事附在文末、其他信息要点）验证识别完整性与覆盖率审计。
 import { readFile } from 'node:fs/promises';
-import { parseResumeText } from '../resume-pdf-sync.mjs';
+import { cleanPdfLine, parseResumeText } from '../resume-pdf-sync.mjs';
 
 const fixture = await readFile(new URL('./fixtures/resume-product-ops.txt', import.meta.url), 'utf8');
 const snap = parseResumeText(fixture, { mergeWrapped: false });
@@ -75,6 +75,43 @@ check(titles2.includes('互联网+ 创新创业大赛') && titles2.includes('挑
 check(other.projects.find(p => p.title === '互联网+ 创新创业大赛')?.outcomes?.includes('获校赛金奖'), '通用成果提取：互联网+ 校赛金奖');
 check(other.projects.find(p => p.title === '挑战杯')?.outcomes?.includes('获省级特等奖'), '通用成果提取：挑战杯省级特等奖');
 check(other.coverage.unassignedLines === 0, `通用简历未归类行为 0（实际 ${other.coverage.unassignedLines}）`);
+
+// —— 内测反馈修复：实习/实践板块里的岗位标题（「建模」「杯」等词）不能误判成竞赛 ——
+const internFix = parseResumeText([
+  '王五', '教育背景', '2023.9 - 至今 示例大学 统计学', '实习经历',
+  '某科技有限公司 · 数据建模实习生 2025.7 - 2025.9',
+  '• 负责用户流失预警模型的特征工程与训练',
+  '• 输出周度建模报告，支撑业务决策',
+  '产品设计 · 工行杯 2025.9 - 2025.11',
+  '• 负责页面与交互设计，团队获省级三等奖',
+  '全国大学生数学建模竞赛 2025.4 - 2025.5',
+  '• 负责论文撰写，团队获省二等奖',
+  '建模助理 2025.3 - 2025.6',
+  '• 协助搭建客户标签体系并维护评分卡',
+].join('\n'), { mergeWrapped: false });
+const internJob = internFix.projects.find(p => (p.title || '').includes('数据建模实习生'));
+const internJob2 = internFix.projects.find(p => p.title === '建模助理');
+const cupOnly = internFix.projects.find(p => p.title === '产品设计 · 工行杯');
+const mathModel = internFix.projects.find(p => p.title === '全国大学生数学建模竞赛');
+check(internJob?.type === 'internship', `「数据建模实习生」保持实习，不被「建模」误判成竞赛（实际 ${internJob?.type}）`);
+check(internJob2?.type === 'internship', `「建模助理」保持实习（实际 ${internJob2?.type}）`);
+check(cupOnly?.type === 'competition', `「产品设计 · 工行杯」（无「实习」类岗位词）仍识别为竞赛（实际 ${cupOnly?.type}）`);
+check(mathModel?.type === 'competition', `「全国大学生数学建模竞赛」仍识别为竞赛（实际 ${mathModel?.type}）`);
+
+// —— 内测反馈修复：PDF 标题里的竖线被抽成字母 I / l / 丨 时还原为 | ——
+check(cleanPdfLine('产品设计 · 工行杯 I 商业策划大赛 2026.9') === '产品设计 · 工行杯 | 商业策划大赛 2026.9', `大写 I 竖线还原（实际 ${cleanPdfLine('产品设计 · 工行杯 I 商业策划大赛 2026.9')}）`);
+check(cleanPdfLine('产品设计 · 工行杯 l 商业策划大赛') === '产品设计 · 工行杯 | 商业策划大赛', '小写 l 竖线还原');
+check(cleanPdfLine('工行杯丨商业策划大赛') === '工行杯 | 商业策划大赛', '中文竖字「丨」还原');
+check(cleanPdfLine('工行杯 I ICBC 金融科技创新大赛') === '工行杯 | ICBC 金融科技创新大赛', '中英混排标题竖线还原');
+check(cleanPdfLine('Research I led: I built a model of data') === 'Research I led: I built a model of data', '英文句子里的代词 I 不受影响');
+const pipeSnap = parseResumeText([
+  '赵六', '教育背景', '2023.9 - 至今 示例大学 金融学', '比赛经历',
+  '产品设计 · 工行杯 I 商业策划大赛 2026.9 - 2026.11',
+  '• 商策作品：AI 合同风险管理 Agent，团队获季军',
+  '• 工行杯作品：养老预收费存管平台，团队获省级三等奖',
+].join('\n'), { mergeWrapped: false });
+const pipeTitles = pipeSnap.projects.map(item => item.title);
+check(pipeTitles.includes('产品设计 · 工行杯') && pipeTitles.includes('商业策划大赛'), `竖线被误抽成 I 的多比赛标题仍能拆分（实际 ${JSON.stringify(pipeTitles)}）`);
 
 if (failed) {
   console.error(`\n${failed} 项失败`);
