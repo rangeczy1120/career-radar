@@ -377,6 +377,14 @@ function setBold(run, enabled) {
   bold.setAttributeNS(ns, 'w:val', enabled ? '1' : '0');
 }
 
+function runIsBold(run) {
+  const props = Array.from(run.childNodes).find(node => node.localName === 'rPr');
+  const bold = props && Array.from(props.childNodes).find(node => node.localName === 'b');
+  if (!bold) return false;
+  const val = bold.getAttributeNS(ns, 'val') ?? bold.getAttribute('w:val');
+  return val !== '0' && val !== 'false';
+}
+
 function paragraphHanging(p) {
   const properties = list(p, 'pPr').find(node => node.parentNode === p);
   if (!properties) return 0;
@@ -391,6 +399,11 @@ function fillPoint(row, point) {
   const hanging = paragraphHanging(row.p);
   const bulletLead = hanging ? '•\t' : '• ';
   const { keyword, text } = splitResumePoint(cleaned);
+  // 正文 run 的加粗状态取模板该要点最后一个有文字 run 的格式：
+  // 模板把项目符号单独写成加粗 run（如「▪ 」加粗 + 正文常规）时，replaceSpans 会把新文本全部并入首个 run，
+  // 若直接沿用首个 run 的格式会把整条要点染成粗体；取末尾正文 run 才能保留模板正文样式。
+  const templateTextRuns = row.runs.filter(run => run.node?.parentNode?.parentNode === row.p && String(run.node.textContent || '').trim());
+  const bodyBold = templateTextRuns.length ? runIsBold(templateTextRuns[templateTextRuns.length - 1].node.parentNode) : false;
   replaceSpans(row, [hasBulletPrefix && !keyword ? bulletLead + text : text]);
   // 统一剥离该段落中残留的空 run，确保整行严格沿用模板规范字体与字号
   for (const r of list(row.p, 'r')) {
@@ -399,7 +412,12 @@ function fillPoint(row, point) {
     const hasTabOrBr = list(r, 'tab').length > 0 || list(r, 'br').length > 0;
     if (!hasText && !hasTabOrBr) r.parentNode?.removeChild(r);
   }
-  if (!keyword) return;
+  if (!keyword) {
+    for (const run of row.runs) {
+      if (run.node?.parentNode?.parentNode === row.p && String(run.node.textContent || '').trim()) setBold(run.node.parentNode, bodyBold);
+    }
+    return;
+  }
   const { start, end } = row.columns[0];
   const targetRun = row.runs.find(run => run.end > start && run.start < end && run.node.parentNode?.parentNode === row.p);
   if (!targetRun) return;
@@ -408,8 +426,9 @@ function fillPoint(row, point) {
   const prefix = original.cloneNode(false);
   const properties = Array.from(original.childNodes).find(node => node.localName === 'rPr');
   if (properties) prefix.appendChild(properties.cloneNode(true));
-  // 仅把能力标签前缀加粗；正文 run 的原有格式（如模板自带的加粗）保持不变，避免把上传模板的加粗样式抹掉
+  // 能力标签前缀加粗；正文沿用模板正文 run 的加粗状态（模板正文本身加粗则保留，常规则不变粗）
   setBold(prefix, true);
+  setBold(original, bodyBold);
   if (hasBulletPrefix) {
     const bullet = doc.createElementNS(ns, 'w:t');
     bullet.setAttributeNS(xmlNs, 'xml:space', 'preserve');
