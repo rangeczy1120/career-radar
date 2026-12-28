@@ -45,6 +45,13 @@ export function cleanPdfLine(raw) {
     .replace(/([A-Za-z0-9])\s+-\s+([A-Za-z0-9])/g, '$1-$2')
     .replace(/(\d)\s+([A-Z]{1,2})(?![A-Za-z])/g, '$1$2')
     .replace(/([A-Za-z]{4,}) s(?=[,.;:)\]\s]|$)/g, '$1s');
+  // PDF 文本提取常把标题里的竖线分隔符抽成字母 I / l / 丨（如「产品设计 · 工行杯 I 商业策划大赛」）；
+  // 中文语境下（至少一侧紧邻汉字）的孤立 I / l / 丨 还原为竖线，英文里的代词 I（前后无汉字）不受影响
+  line = line
+    .replace(/(?<=[㐀-鿿])\s*[I|l丨]\s*(?=[㐀-鿿])(?![和与及或等的])/g, ' | ')
+    .replace(/(?<=[㐀-鿿])\s+[I|l丨]\s+(?=[A-Za-z])/g, ' | ')
+    .replace(/(?<=[A-Za-z0-9)\]])\s+[I|l丨]\s+(?=[㐀-鿿])/g, ' | ')
+    .replace(/([㐀-鿿])\s*\|\s*(?=[㐀-鿿])/g, '$1 | ');
   if (puaBullet.test(line)) line = '• ' + line.replace(puaBullet, '').trim();
   return line.replace(strayPua, '').replace(/\s+/g, ' ').trim();
 }
@@ -419,12 +426,20 @@ export function parseResumeText(text, { mergeWrapped = true } = {}) {
   const phones = (header.match(mobilePattern) || []).map(phone => phone.replace(/[\s-]/g, ''));
   const mail = header.match(emailPattern) || [];
   const competitionHint = /(?:竞赛|大赛|挑战赛|数模|建模|APMCM|杯|cup|competition|award|prize|honorable|finalist|contest)/i;
+  const strongCompetitionHint = /(?:竞赛|大赛|挑战赛|数模|APMCM|competition|contest)/i;
+  // 岗位类关键词：实习/实践板块里「数据建模实习生」「建模助理」这类标题虽含「建模」「杯」等词，
+  // 但显然是岗位而非比赛（内测反馈：实习被误分到竞赛）；只有「竞赛 / 大赛」等强信号才改判比赛
+  const internshipRoleHint = /(?:实习生|实习|兼职|\bintern(?:ship)?\b|助理|专员|工程师|分析师|研究员|顾问|经理|总监|主管|干事|部员|助教|讲师|助管|trainee|assistant|analyst|engineer|developer|designer|manager|specialist|coordinator|officer|consultant)/i;
   // 逐条判定类型：标题像比赛/竞赛（杯、大赛、竞赛等）优先归为比赛经历——
   // 例如「工行杯 / 国元证券·CFA深圳协会商业策划大赛」虽含「协会」也不能算校园活动；
+  // 岗位类标题（含实习/助理/工程师等，且非强比赛信号）保持实习，不因「建模」「杯」等词被改判成比赛；
   // 其余带校园/学生组织关键词的归为 campus（校园经历）；再其余保持所在板块的默认类型
   const classify = (item, fallback) => {
     const title = String(item?.title || '');
-    if (fallback !== 'competition' && competitionHint.test(title)) return 'competition';
+    const strongCompetition = strongCompetitionHint.test(title);
+    const jobLike = !strongCompetition && internshipRoleHint.test(title);
+    if (fallback !== 'competition' && !jobLike && competitionHint.test(title)) return 'competition';
+    if (fallback === 'project' && jobLike && /(?:实习|兼职|\bintern)/i.test(title)) return 'internship';
     if (fallback !== 'competition' && campusHint.test(title)) return 'campus';
     if (fallback === 'other' && campusHint.test(String(item?.notes || ''))) return 'campus';
     return fallback;

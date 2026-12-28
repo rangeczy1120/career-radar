@@ -979,7 +979,8 @@
 .chat-key-hint{margin-left:auto;font-family:var(--body);font-size:11px;color:var(--v2-faint)}
 .chat-send-btn{border-radius:7px!important;padding:0 13px!important;min-height:30px!important}
 
-/* 三栏宽度与折叠（≥1081px 时生效；右侧 AI 助手栏可拖动自由缩放，宽度保存在本机） */
+/* 三栏宽度与折叠（≥901px 时生效：高分屏缩放 / 半屏窗口下同样保持「素材栏 · 预览 · AI 助手」左右对照；
+   右侧 AI 助手栏可拖动自由缩放，宽度保存在本机） */
 @media (min-width:1360px){
   .v2-resume .studio-workbench{grid-template-columns:230px minmax(0,1fr) var(--studio-assist-w)}
   .v2-resume .studio-workbench.hide-left{grid-template-columns:minmax(0,1fr) var(--studio-assist-w)}
@@ -992,8 +993,18 @@
   .v2-resume .studio-workbench.hide-right{grid-template-columns:216px minmax(0,1fr)}
   .v2-resume .studio-workbench.hide-left.hide-right{grid-template-columns:minmax(0,1fr)}
 }
+@media (min-width:901px) and (max-width:1080px){
+  .v2-resume .studio-workbench{grid-template-columns:204px minmax(0,1fr) var(--studio-assist-w);--studio-assist-w:276px}
+  .v2-resume .studio-workbench.hide-left{grid-template-columns:minmax(0,1fr) var(--studio-assist-w)}
+  .v2-resume .studio-workbench.hide-right{grid-template-columns:204px minmax(0,1fr)}
+  .v2-resume .studio-workbench.hide-left.hide-right{grid-template-columns:minmax(0,1fr)}
+  /* 覆盖 workspace.css ≤1080 的「AI 助手整行落到预览下方」：较窄的宽屏也保持三栏左右对照 */
+  .v2-resume .studio-assist{grid-column:auto;grid-template-columns:minmax(0,1fr)}
+  .v2-resume .studio-assist .rail-card + .rail-card{border-top:1px solid var(--v2-line);border-left:0}
+  .v2-resume .studio-workbench.hide-left .studio-assist{grid-column:auto}
+}
 .v2-resume .studio-resizer{display:none}
-@media (min-width:1081px){
+@media (min-width:901px){
   .v2-resume .studio-resizer{display:block;position:absolute;top:8px;bottom:8px;left:calc(100% - var(--studio-assist-w) - 14px);width:26px;margin-left:-5px;z-index:6;cursor:col-resize;border-radius:8px;touch-action:none;transition:background-color .18s ease}
   .v2-resume .studio-resizer::before{content:"";position:absolute;left:50%;top:10px;bottom:10px;width:3px;margin-left:-1.5px;border-radius:2px;background:repeating-linear-gradient(180deg,rgb(80 107 66 / 55%) 0 4px,transparent 4px 8px);opacity:.85;transition:background-color .18s ease,opacity .18s ease}
   .v2-resume .studio-resizer::after{content:"⇔";position:absolute;left:50%;top:50%;width:24px;height:24px;margin:-12px 0 0 -12px;display:grid;place-items:center;border-radius:50%;background:var(--v2-deep);color:#F7F5EE;font-family:var(--body);font-size:12px;line-height:1;box-shadow:0 2px 8px rgb(20 53 42 / 35%),0 0 0 2px rgb(251 248 241 / 85%);transition:transform .18s ease,background-color .18s ease}
@@ -1002,7 +1013,7 @@
   .v2-resume .studio-workbench.hide-right .studio-resizer{display:none}
 }
 body.is-resizing-assist{cursor:col-resize;user-select:none}
-@media (max-width:1080px){
+@media (max-width:900px){
   .v2-resume .studio-assist{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)}
   .v2-resume .studio-assist .rail-card + .rail-card{border-top:0;border-left:1px solid var(--v2-line)}
 }

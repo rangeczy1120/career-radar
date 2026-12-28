@@ -308,7 +308,7 @@ function splitEducationDetails(details) {
   if (!raw) return [];
   return raw.split(/\s*[·•▪]\s*|\r?\n/)
     .flatMap(part => part.split(/\s+(?=(?:GPA\b|奖学金[：:]|主要科目[：:]|主修课程[：:]|核心课程[：:]|荣誉[：:]|奖项[：:]))/i))
-    .map(part => part.replace(/^[\s·•▪\-]+/, '').replace(/\s+$/, '').trim())
+    .map(part => part.replace(/^[\s·•▪\-|｜]+/, '').replace(/[\s·•▪\-|｜]+$/, '').trim())
     .filter(Boolean);
 }
 function defaultResumeBasics(record) {
@@ -318,16 +318,20 @@ function defaultResumeBasics(record) {
     .filter(exp => exp.type === 'education' && exp.state === 'active');
   if (profileEdu.length) {
     profileEdu.slice(0, 5).forEach((exp, index) => {
+      // 标题与角色标签（学位/专业）已显示在条目标题行，不再重复作为要点
+      const sameText = (a, b) => a === b || a.replace(/\s*[|｜]\s*/g, ' · ') === b.replace(/\s*[|｜]\s*/g, ' · ');
+      const labels = [String(exp.title || ''), ...(exp.tags || [])].map(v => String(v || '').trim()).filter(Boolean);
+      const notLabel = line => !labels.some(label => sameText(label, line));
       const confirmed = (exp.facts || [])
         .filter(f => ['user_confirmed', 'evidence_checked'].includes(f.verification?.status))
-        .map(f => String(f.text || '').trim()).filter(Boolean);
+        .map(f => String(f.text || '').trim()).filter(Boolean).filter(notLabel);
       const fallback = String(exp.brief?.notes || '').split(/\r?\n/)
-        .map(line => line.replace(/^[•●▪▸◆·\-\s]+/, '').trim()).filter(Boolean);
+        .map(line => line.replace(/^[•●▪▸◆·\-\s]+/, '').trim()).filter(Boolean).filter(notLabel);
       const bullets = (confirmed.length ? confirmed : fallback).slice(0, 8);
       items.push({
         id: 'resume-education-' + index, category: '教育与课程',
         title: String(exp.title || '').slice(0, 120),
-        role: (exp.tags || []).join(' · ').slice(0, 48),
+        role: (exp.tags || []).join(' · ').replace(/\s*[|｜]\s*/g, ' · ').slice(0, 48),
         period: formatPeriodText(exp.period).slice(0, 48),
         bullets,
       });
@@ -337,7 +341,7 @@ function defaultResumeBasics(record) {
       const parts = splitEducationDetails(item.details);
       const degreePart = parts.find(p => /(?:本科|学士|硕士|博士|研究生|在读|专业|学位)/.test(p) && p.length <= 60) || '';
       const location = parts.find(p => p !== degreePart && p.length <= 10 && /(?:中国|省|市|广州|深圳|北京|上海|珠海|校区)/.test(p)) || '';
-      let role = degreePart;
+      let role = degreePart.replace(/\s*[|｜]\s*/g, ' · ');
       if (location && role && (location + ' · ' + role).length <= 50) role = location + ' · ' + role;
       const bullets = parts.filter(p => p !== degreePart && p !== location).slice(0, 8);
       items.push({
