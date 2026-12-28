@@ -10,7 +10,7 @@ import { f05Templates, f05StressTemplates } from './f05-templates.mjs';
 import { outlineNativeWord, fillNativeResume } from '../dist/server/native-word.mjs';
 import { fillTemplate, standardWord, TemplateError } from '../dist/server/word-template.mjs';
 import { composeParagraphs } from '../dist/server/resume-builder.mjs';
-import { strFromU8, unzipSync } from '../dist/server/fflate.mjs';
+import { strFromU8, strToU8, unzipSync, zipSync } from '../dist/server/fflate.mjs';
 
 const fixtureDir = resolve(dirname(fileURLToPath(import.meta.url)), 'fixtures', 'f05');
 const xml = docx => strFromU8(unzipSync(docx)['word/document.xml']);
@@ -219,4 +219,34 @@ for (const template of f05Templates) {
   assert(out.includes('基于大语言模型的智能求职分析'), '长标题完整保留');
 }
 
-console.log('PASS F-05 Word 导出排版：三份行业模板全流程（标题识别/顺序/样式/项目符号/防重叠/空白页清理/结构化正文）。');
+// ---- 模板 1b · 项目符号 run 单独加粗、正文常规：导出要点正文不得被染成粗体 ----
+{
+  const files = unzipSync(byId('f05-finance-research').bytes());
+  let source = strFromU8(files['word/document.xml']);
+  source = source.replace(/<w:p(?:\s[^>]*)?>[\s\S]*?<\/w:p>/g, p => {
+    const txt = [...p.matchAll(/<w:t(?:\s[^>]*)?>([\s\S]*?)<\/w:t>/g)].map(m => m[1]).join('');
+    if (!txt.startsWith('• ')) return p;
+    const m = p.match(/<w:r>([\s\S]*?)<w:t([^>]*)>([\s\S]*?)<\/w:t><\/w:r>/);
+    if (!m || !m[3].startsWith('• ')) return p;
+    const boldRpr = m[1].replace('</w:rPr>', '<w:b/></w:rPr>');
+    const bulletRun = '<w:r>' + boldRpr + '<w:t xml:space="preserve">• </w:t></w:r>';
+    const bodyRun = '<w:r>' + m[1] + '<w:t' + m[2] + '>' + m[3].slice(2) + '</w:t></w:r>';
+    return p.replace(m[0], bulletRun + bodyRun);
+  });
+  files['word/document.xml'] = strToU8(source);
+  const crafted = zipSync(files, { level: 3 });
+  const filled = xml(fillNativeResume(crafted, sectionsFixture, identity));
+  const runsOf = p => [...p.matchAll(/<w:r>[\s\S]*?<\/w:r>/g)].map(match => match[0]);
+  const runText = r => [...r.matchAll(/<w:t(?:\s[^>]*)?>([\s\S]*?)<\/w:t>/g)].map(match => match[1]).join('');
+  const isBold = r => /<w:b\/>|<w:b w:val="1"\/>/.test(r);
+  const keywordBullet = paragraphs(filled).find(p => pText(p).includes('工程实现'));
+  assert(keywordBullet, '应生成带能力标签的要点');
+  const kRuns = runsOf(keywordBullet).filter(r => runText(r).trim());
+  assert(kRuns.length >= 2 && isBold(kRuns[0]), '能力标签前缀保持加粗');
+  assert(kRuns.slice(1).every(r => !isBold(r)), '要点正文不得因模板首个 run 加粗而被染成粗体');
+  const plainBullet = paragraphs(filled).find(p => pText(p).includes('完成虚构行业公司分析与报告输出'));
+  assert(plainBullet, '应生成无标签要点');
+  assert(runsOf(plainBullet).filter(r => runText(r).trim()).every(r => !isBold(r)), '无标签要点正文不得被染成粗体');
+}
+
+console.log('PASS F-05 Word 导出排版：三份行业模板全流程（标题识别/顺序/样式/项目符号/防重叠/空白页清理/结构化正文/加粗不串行）。');
