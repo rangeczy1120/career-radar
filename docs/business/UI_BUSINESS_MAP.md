@@ -1,7 +1,7 @@
 # 新 UI ↔ 原始正式业务映射与接入方案（STEP 04）
 
-> 依据：`BUSINESS_BINDINGS.md`、`BUSINESS_FUNCTION_INVENTORY.md`、前后端源码审计。
-> 原则：保留已冻结视觉；不覆盖根目录正式页面；不改现有 API/数据结构；新增能力必须真实或明确标注未实现。
+> 依据：`BUSINESS_BINDINGS.md`、`docs/business/BUSINESS_FUNCTION_INVENTORY.md`、前后端源码审计。
+> 原则：保留已冻结视觉；不覆盖旧版工作台页面；不改现有 API/数据结构；新增能力必须真实或明确标注未实现。
 
 ## 1. 结论与边界
 
@@ -23,7 +23,7 @@
 | 材料预览 | 常量 `materials[].preview` | `GET /api/career-profile/project-sources?project=` / `export?excerpts=1` | 项目原件 API | 中高 | 原件摘录来自真实 sections；无原件时不显示假预览 |
 | 新建/编辑表单保存 | `saveForm()` 只改内存 | `POST /edit`（含 evidence） | 事实库写入 | 中高 | 需 `revision` 乐观并发；事实内容变化会重置为 pending（真实规则） |
 | 核验按钮（如果呈现） | 无真实入口 | `POST /review` | 核验 | 中 | 证据不足时后端拒绝，需展示错误 |
-| 上传材料 | 演示 | `POST /project-sources/upload`（multipart） | 原件上传 | 中高 | 需浏览器端分节解析（可复用 `project-material-readers.mjs`） |
+| 上传材料 | 演示 | `POST /project-sources/upload`（multipart） | 原件上传 | 中高 | 需浏览器端分节解析（可复用 `src/profile/project-material-readers.mjs`） |
 
 ### 2.2 岗位探索 `jobs.html`（V2）
 
@@ -83,17 +83,17 @@
 
 - 保留 `GET /` 原正式页面与全部现有 API/数据契约不变。
 - `build.mjs` 增加一步：把 `design-lab/site-mvp` 的**运行所需文件**（六页 HTML、shared CSS/JS、首页/行业/岗位图片）打包成 `dist/server/moowork-app.mjs` 资源表（文本/base64）。
-- `worker.mjs` 增加只读路由：`GET /app`、`GET /app/*` → 从资源表返回对应文件；同源，现有 API 无需 CORS/身份改动。
+- `src/server/worker.mjs` 增加只读路由：`GET /app`、`GET /app/*` → 从资源表返回对应文件；同源，现有 API 无需 CORS/身份改动。
 - 本地真实业务入口：`preview-career-profile.mjs 18778` → `http://127.0.0.1:18778/app/`。
 - 最终部署入口：同一 Worker 的 `/app/`；原 `/` 保留为回退。
-- 影响面：`build.mjs`、`worker.mjs` 仅新增分支；不改 API、不改 R2 结构、不改现有前端。风险：Worker 包体增大（需只打包运行所需资源，排除 preview/归档）。
+- 影响面：`build.mjs`、`src/server/worker.mjs` 仅新增分支；不改 API、不改 R2 结构、不改现有前端。风险：Worker 包体增大（需只打包运行所需资源，排除 preview/归档）。
 - **未执行，等待确认。**
 
 ### 方案 B（不推荐）：独立静态服务器 + API 代理
 
 - 只能作为本地演示；生产无法获得 Sites 注入身份，CORS/鉴权需另建，偏离正式入口。
 
-### 方案 C（不推荐）：直接用设计页替换根目录正式页
+### 方案 C（不推荐）：直接用设计页替换旧版工作台页面
 
 - 违反“不得覆盖正式业务页面”，且会丢失现有工作台，风险最高。
 
@@ -117,4 +117,4 @@
 
 - 首页六段视觉、功能页五套视觉、`layout-guard.css`、摄影资产与画廊构图。
 - 现有 Worker API 契约、R2 key、事实库 schema、权限与 revision 规则。
-- 根目录正式页与 main 分支。
+- 旧版工作台页面与 main 分支。

@@ -21,20 +21,20 @@
 
 | 视觉能力 | 目标接口 | 参考实现 | 备注 |
 |---|---|---|---|
-| 经历读取/编辑/核验/材料 | `/api/career-profile*` | `career-profile-ui.js`、`career-profile-core.mjs`、`project-sources.mjs` | 保留 revision 乐观并发、证据规则、pending 回退 |
-| 岗位列表/详情/来源/收藏 | `GET /api/jobs`；`/api/jobs/discover`、`/rematch`、`/remove` | `app.js`、`job-discovery.mjs` | 发现/重匹配依赖 DeepSeek Key；移除会改全局目录 |
-| 简历素材/基础资料/PDF | `GET/PUT /api/resume`、`GET /api/resume/file` | `resume-ui.js`、`resume.mjs` | PDF 解析在浏览器端 |
-| AI 草稿/模板/Word 导出 | `/api/resume-builder/*` | `resume-builder-ui.js`、`resume-builder.mjs` | 真实 AI 需账号级或站点级 DeepSeek Key |
+| 经历读取/编辑/核验/材料 | `/api/career-profile*` | `src/profile/career-profile-ui.js`、`src/profile/career-profile-core.mjs`、`src/profile/project-sources.mjs` | 保留 revision 乐观并发、证据规则、pending 回退 |
+| 岗位列表/详情/来源/收藏 | `GET /api/jobs`；`/api/jobs/discover`、`/rematch`、`/remove` | `src/legacy/app.js`、`src/jobs/job-discovery.mjs` | 发现/重匹配依赖 DeepSeek Key；移除会改全局目录 |
+| 简历素材/基础资料/PDF | `GET/PUT /api/resume`、`GET /api/resume/file` | `src/resume/resume-ui.js`、`src/resume/resume.mjs` | PDF 解析在浏览器端 |
+| AI 草稿/模板/Word 导出 | `/api/resume-builder/*` | `src/resume/resume-builder-ui.js`、`src/resume/resume-builder.mjs` | 真实 AI 需账号级或站点级 DeepSeek Key |
 | 简历版本管理 | **原始不存在** | — | 需新契约：不可变快照、对比、投递绑定 |
 | 申请记录 | **原始不存在** | — | 需新契约：申请事件 CRUD、状态机、日历 |
 
-逐组件映射、数据结构、接入难度与冲突见根目录 `UI_BUSINESS_MAP.md`；现状审计见 `BUSINESS_BINDINGS.md`。
+逐组件映射、数据结构、接入难度与冲突见 `docs/business/UI_BUSINESS_MAP.md`；现状审计见 `BUSINESS_BINDINGS.md`。
 
 ## 3. 业务实验分支说明（`experiment/moowork-business-integration`）
 
 已尝试但**未完成**的内容：
 
-- 新增 `GET /app/*` 只读路由与构建期资源打包（`build.mjs`、`worker.mjs` 增量）。
+- 新增 `GET /app/*` 只读路由与构建期资源打包（`build.mjs`、`src/server/worker.mjs` 增量）。
 - 新增 `shared/business-adapter.js`，把事实库/岗位映射到 V2 视觉结构。
 - 经历库、岗位探索的读取路径已在本地真实数据上跑通（2 段经历、3 条种子岗位）。
 - 未完成：保存/核验写回、AI 简历、版本管理、申请记录、完整错误态与权限态。

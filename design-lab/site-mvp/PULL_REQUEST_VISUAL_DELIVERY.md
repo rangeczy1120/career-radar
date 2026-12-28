@@ -22,7 +22,7 @@
 
 - 不接入真实业务 API/AI/数据库；五页仍为视觉原型，数据为示例。
 - 不包含申请记录、简历版本历史等原始业务不存在的能力。
-- 不修改根目录 `app.js` / `index.html` / `style.css` / `worker.mjs` / `build.mjs` / `package*.json`（与 `e13bac2` 逐字节一致）。
+- 不修改`src/legacy/app.js` / `index.html` / `src/legacy/style.css` / `src/server/worker.mjs` / `build.mjs` / `package*.json`（与 `e13bac2` 逐字节一致）。
 - 业务实验代码已隔离到 `experiment/moowork-business-integration`，不进入本 PR。
 
 ## 验证
@@ -37,7 +37,7 @@
 ## 设计交付物
 
 - 设计规范：`design-lab/site-mvp/DESIGN_SPEC_20261210.md`
-- 业务绑定：`design-lab/site-mvp/BUSINESS_BINDINGS.md` + `UI_BUSINESS_MAP.md`
+- 业务绑定：`design-lab/site-mvp/BUSINESS_BINDINGS.md` + `docs/business/UI_BUSINESS_MAP.md`
 - 团队交接：`design-lab/site-mvp/BUSINESS_HANDOFF.md`
 - Design Kit：`design-lab/site-mvp/design-kit/MOOWORK-Design-Kit-20261210.zip`
 - SHA-256：见 `design-kit/MOOWORK-Design-Kit-20261210.zip.sha256`（打包后随附，避免自引用）
@@ -53,7 +53,7 @@
 
 1. 预览：`python3 scripts/preview-server.py --port 4177` → `http://127.0.0.1:4177/design-lab/site-mvp/`
 2. 规范：`design-lab/site-mvp/DESIGN_SPEC_20261210.md`
-3. 业务绑定：`design-lab/site-mvp/BUSINESS_BINDINGS.md` + `UI_BUSINESS_MAP.md`
+3. 业务绑定：`design-lab/site-mvp/BUSINESS_BINDINGS.md` + `docs/business/UI_BUSINESS_MAP.md`
 4. 团队交接：`design-lab/site-mvp/BUSINESS_HANDOFF.md`
 5. Design Kit：`design-lab/site-mvp/design-kit/MOOWORK-Design-Kit-20261210.zip`
-6. 合并说明：`INTEGRATION_HANDOFF.md`
+6. 合并说明：`docs/project/INTEGRATION_HANDOFF.md`

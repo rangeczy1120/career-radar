@@ -1,4 +1,4 @@
-import { CareerProfileError, migrateProfile, profileForRecord, replaceProfile } from './career-profile-core.mjs';
+import { CareerProfileError, migrateProfile, profileForRecord, replaceProfile } from '../profile/career-profile-core.mjs';
 
 const syncVersion = 4;
 const text = (value, limit) => typeof value === 'string' ? value.trim().slice(0, limit) : '';

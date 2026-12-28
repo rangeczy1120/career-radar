@@ -32,7 +32,7 @@
 ## 三、涉及文件（均为 A 维护）
 
 - `design-lab/site-mvp/shared/api-client.js`：四个键的读写封装（约 154-227 行）加 scope 拼接与旧键回退。
-- `design-lab/site-mvp/shared/workspace.js` / `workspace-v2.js`：登录状态变化（session 接口返回）后刷新相关列表；旧版工作台 `app.js` 的收藏键同步处理。
+- `design-lab/site-mvp/shared/workspace.js` / `workspace-v2.js`：登录状态变化（session 接口返回）后刷新相关列表；旧版工作台 `src/legacy/app.js` 的收藏键同步处理。
 - 页面提示文案：由 A 按设计规范补充。
 
 ## 四、验收标准

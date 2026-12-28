@@ -1,5 +1,5 @@
 import { unzipSync, strFromU8, zipSync, strToU8 } from 'fflate';
-import { parseResumeText } from './resume-pdf-sync.mjs';
+import { parseResumeText } from '../resume/resume-pdf-sync.mjs';
 export { readPublicGithub } from './github-project-source.mjs';
 
 const maxPart = 7500;

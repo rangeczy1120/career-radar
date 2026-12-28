@@ -48,7 +48,7 @@ R2 对象名 `career-feed.json`，正文为 `{schema: 2, updated, note, jobs}`�
 | `project-sources/<hash>/<experienceId>/` | 文档原件与提取文本分对象保存。每份上限 8 MiB，内容哈希用于重复上传检测 |
 | `career-profile-backups/<hash>/<id>.json` | 清空前保存事实库和素材。恢复沿用原经历 ID，重新关联仍保留的项目原件 |
 
-[交换格式 Schema](career-profile.schema.json) 为 `format: career-profile`、`schemaVersion: 1`。经历支持教育、项目、实习、任职、科研、比赛、组织、技能及其他。事实含方法、职责、结果、量化口径、责任范围、证据 ID、修订号和核验状态。项目及比赛还可包含简介、手动字段及关联原件 ID。
+[交换格式 Schema](../../src/profile/career-profile.schema.json) 为 `format: career-profile`、`schemaVersion: 1`。经历支持教育、项目、实习、任职、科研、比赛、组织、技能及其他。事实含方法、职责、结果、量化口径、责任范围、证据 ID、修订号和核验状态。项目及比赛还可包含简介、手动字段及关联原件 ID。
 
 JSON 可直接导入。Markdown 内嵌一个 `career-profile-json` 区块供导入。证据元数据默认可导出，正文摘录是可选项。导入预览拦截同 ID 内容冲突，新事实以待确认导入。旧素材迁移保留经历 ID 和岗位组合，旧原文作为证据来源。项目资料 ZIP 作为便携资料包单独导出。
 

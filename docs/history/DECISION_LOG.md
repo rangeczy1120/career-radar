@@ -1,7 +1,7 @@
 # MOOWORK 决策记录（Decision Log）
 
 > 更新：2026-12-27　|　每条决策包含：原问题 → 提出的方案/候选 → 否决项 → 最终决定 → 状态/证据。
-> 状态口径：**已确认**（用户明确要求/确认）、**已实现**（代码与验证证据）、**待确认**（讨论过未定）、**已否决**（明确不做）。相关：[DESIGN_GUIDELINES](DESIGN_GUIDELINES.md) · [DEVELOPMENT_LOG](DEVELOPMENT_LOG.md) · [TODO](TODO.md)
+> 状态口径：**已确认**（用户明确要求/确认）、**已实现**（代码与验证证据）、**待确认**（讨论过未定）、**已否决**（明确不做）。相关：[DESIGN_GUIDELINES](../product/DESIGN_GUIDELINES.md) · [DEVELOPMENT_LOG](DEVELOPMENT_LOG.md) · [TODO](../project/TODO.md)
 
 ## A. 产品与设计方向
 

@@ -2,8 +2,8 @@ import {
   CareerProfileError, archiveExperience, auditProfile, editExperience, emptyProfile, isProjectExperience, migrateProfile, migrationPreview,
   planImport, portableProfile, profileForRecord, readPortable, replaceProfile, reviewAllFacts, reviewFact, typeLabels,
 } from './career-profile-core.mjs';
-import { legacyMaterialDisplay, readResume, resumeHeaders, resumeKey, writeResume } from './resume.mjs';
-import { callDeepSeek, deepSeekKeyFor, DeepSeekFormatError, scrubContacts } from './resume-builder.mjs';
+import { legacyMaterialDisplay, readResume, resumeHeaders, resumeKey, writeResume } from '../resume/resume.mjs';
+import { callDeepSeek, deepSeekKeyFor, DeepSeekFormatError, scrubContacts } from '../resume/resume-builder.mjs';
 import { projectSourceGet, projectSourcePost, projectUpload, projectUploadChunk, projectUploadComplete } from './project-sources.mjs';
 
 const root = '/api/career-profile';

@@ -1,4 +1,4 @@
-import { CareerProfileError, approved, archiveExperience, hasProjectBrief, isProjectExperience, syncLegacyMaterial } from './career-profile-core.mjs';
+import { CareerProfileError, approved, archiveExperience, hasProjectBrief, isProjectExperience, syncLegacyMaterial } from '../profile/career-profile-core.mjs';
 import { editResumeBasics, needsResumeSync, resolveResumeProject, resolveResumeUnassigned, resumeBasics, syncUploadedResume } from './resume-sync.mjs';
 
 const pdfLimit = 5 * 1024 * 1024;

@@ -2,7 +2,7 @@
 
 > 基线：`e13bac278c009f79a2cc466c9d605e561246a7aa`（当前分支业务文件与之逐字节一致）
 > 审计日期：2026-12-10
-> 范围：仓库根目录正式业务（Worker + 前端 + 模块），不含 `design-lab/` 视觉页。
+> 范围：`src/` 业务（Worker + 前端 + 模块），不含 `design-lab/` 视觉页。
 > 原则：以下“实际结果”均为本机实跑记录；AI/联网检索因无密钥单独标记，不把 Mock 当真实。
 
 ## 1. 运行架构
@@ -30,7 +30,7 @@
 
 | 功能 | 页面入口 | 源码 | 数据来源 | 接口 | 环境依赖 | 实际结果 |
 |---|---|---|---|---|---|---|
-| 读取岗位目录 | 工作台 `#jobs` / `#shortlist` / `#detail` | `app.js:437-458,111-176,183-256` | R2 `career-feed.json`，无对象回退 `seed.mjs` | `GET /api/jobs` | R2（本地为文件 bucket） | **真实通过**：返回 3 条种子岗位，`revision=seed`，`updated=2000-01-01`（种子为合成样例，不是最新岗位） |
+| 读取岗位目录 | 工作台 `#jobs` / `#shortlist` / `#detail` | `app.js:437-458,111-176,183-256` | R2 `career-feed.json`，无对象回退 `src/jobs/seed.mjs` | `GET /api/jobs` | R2（本地为文件 bucket） | **真实通过**：返回 3 条种子岗位，`revision=seed`，`updated=2000-01-01`（种子为合成样例，不是最新岗位） |
 | 搜索/城市/方向/状态/排序 | `#query/#cities/#track/#scope/#sort` | `app.js:130-176,258-323` | 已读取的 feed | 前端本地过滤 | 无 | **真实通过**（基于已读取数据） |
 | TOP3 / 详情 4 个 tab | `#shortlist`、`#detail` | `app.js:53-65,190-255` | feed 预置 `scores/detail` | 无网络 | 无 | **真实通过** |
 | 收藏 | 详情“收藏岗位” | `app.js:358-365` | 浏览器 `localStorage['career-radar-saved']` | 无 | 无 | **真实通过**（仅本机，不跨设备/账号） |
@@ -38,12 +38,12 @@
 | AI 全网实时搜岗 | `#discover-dialog` | `app.js:513-645` | 实时网络 + DeepSeek | `POST /api/jobs/discover` | DeepSeek Key + 外网（可选 Bocha/Tavily/Serper） | **未验证**（无 Key；预览器会 Mock DeepSeek，不能证明真实检索） |
 | 重算匹配分 | 搜岗面板 | `app.js:620-644` | 既有 feed + DeepSeek | `POST /api/jobs/rematch` | DeepSeek Key | **未验证**（同上） |
 | MCP 读岗位 | 外部 MCP 客户端 | `worker.mjs:142-159` | feed + 当前用户简历摘要 | `POST /mcp` `read_career_feed` | 无（读） | **真实通过**：3 条岗位 + revision + resumeProfile |
-| MCP 增量写岗位 | 外部 MCP 客户端 | `worker.mjs:77-107` | R2 条件写 | `POST /mcp` `update_career_feed` | R2 + revision | **未执行**（会写全局目录；契约由 `MCP_CONTRACTS.md` 固定） |
+| MCP 增量写岗位 | 外部 MCP 客户端 | `worker.mjs:77-107` | R2 条件写 | `POST /mcp` `update_career_feed` | R2 + revision | **未执行**（会写全局目录；契约由 `docs/engineering/MCP_CONTRACTS.md` 固定） |
 
 **三种岗位机制必须区分：**
 
 1. **实时联网搜索**：`POST /api/jobs/discover`，用户请求触发，DeepSeek 规划 + 多渠道路由 + 网页抓取 + AI 打分；**未验证**。
-2. **定时/增量更新**：Worker 无 `scheduled()`；生产每日 09:00 由 Sites 云任务触发，经 MCP `update_career_feed` 增量写入（`AUTOMATION.md`）。代码只提供读取/校验/合并/持久化。
+2. **定时/增量更新**：Worker 无 `scheduled()`；生产每日 09:00 由 Sites 云任务触发，经 MCP `update_career_feed` 增量写入（`docs/engineering/AUTOMATION.md`）。代码只提供读取/校验/合并/持久化。
 3. **读取既有数据库**：`GET /api/jobs` 与 MCP `read_career_feed`，只读 R2 feed / 种子；**真实通过**。
 
 ### 2.2 简历上传与个人资料
@@ -86,8 +86,8 @@
 
 | 能力 | 结论 | 证据 |
 |---|---|---|
-| 申请记录 / 投递跟踪 | **原始不存在** | `worker.mjs:161-198` 无 `/api/applications`；`app.js` 的 apply 仅为跳转链接 |
-| 独立简历版本历史 / 对比 / 回滚 | **原始不存在** | 无 `/api/versions`；`ARCHITECTURE.md:62` 明确“暂无独立审计事件表和可查询历史版本”；`ROADMAP.md` 列为后续 |
+| 申请记录 / 投递跟踪 | **原始不存在** | `worker.mjs:161-198` 无 `/api/applications`；`src/legacy/app.js` 的 apply 仅为跳转链接 |
+| 独立简历版本历史 / 对比 / 回滚 | **原始不存在** | 无 `/api/versions`；`ARCHITECTURE.md:62` 明确“暂无独立审计事件表和可查询历史版本”；`docs/product/ROADMAP.md` 列为后续 |
 | Worker 内定时任务 | **原始不存在** | 无 `scheduled()`；由 Sites 云任务外部触发 |
 | OCR / 扫描件识别 | **原始不存在** | 仅浏览器 PDF 文本层 |
 | 自动投递 / 门户账号同步 / 通用爬虫 | **原始不存在** | `ARCHITECTURE.md:58` |

@@ -84,19 +84,31 @@ node scripts/smoke-career-profile.mjs
 
 双击 `dist/offline.html` 可以查看首页、合成岗位和浏览器本地收藏。Worker 模块在 `dist/server/index.js`。运行 `node scripts/preview-career-profile.mjs` 可在本机预览需要后端的功能，默认在 `127.0.0.1:18777` 使用模拟身份、存储和 DeepSeek。
 
-源码 `index.html` 需要构建才能装配占位符。本地预览的可选目录存储只用于开发。正式独立托管需要补齐可信身份、生产存储及调度，详见 [MIGRATION.md](MIGRATION.md)。
+旧版工作台源码 `src/legacy/index.html` 需要构建才能装配占位符。本地预览的可选目录存储只用于开发。正式独立托管需要补齐可信身份、生产存储及调度，详见 [MIGRATION.md](docs/engineering/MIGRATION.md)。
 
-## 文档
+## 仓库导航
 
-- [项目知识库入口](PROJECT_CONTEXT.md)（[产品愿景](PRODUCT_VISION.md) · [需求与状态](PRODUCT_REQUIREMENTS.md) · [设计规范](DESIGN_GUIDELINES.md) · [开发日志](DEVELOPMENT_LOG.md) · [决策记录](DECISION_LOG.md) · [待办](TODO.md)）
-- [架构与功能边界](ARCHITECTURE.md)
-- [数据结构](DATA_SCHEMA.md)
-- [项目资料与经历事实库](docs/career-profile.md)
-- [MCP 契约](MCP_CONTRACTS.md)
-- [每日任务](AUTOMATION.md)
-- [阶段变更](CHANGELOG.md)
-- [V2、V3 路线图](ROADMAP.md)
-- [独立迁移](MIGRATION.md)
+正式站前端在 [design-lab/site-mvp/](design-lab/site-mvp/)，从 [首页](design-lab/site-mvp/index.html) 和 [共享组件](design-lab/site-mvp/shared/) 开始。旧版工作台单独放在 [src/legacy/](src/legacy/)，可在构建后打开 `dist/offline.html` 查看。
+
+| 要做什么 | 文件位置 |
+| --- | --- |
+| 查看产品需求 | [产品愿景](docs/product/PRODUCT_VISION.md) · [需求与状态](docs/product/PRODUCT_REQUIREMENTS.md) · [路线图](docs/product/ROADMAP.md) · [设计规范](docs/product/DESIGN_GUIDELINES.md) |
+| 理解业务流程 | [功能清单](docs/business/BUSINESS_FUNCTION_INVENTORY.md) · [界面与业务映射](docs/business/UI_BUSINESS_MAP.md) · [回归报告](docs/business/BUSINESS_REGRESSION_REPORT.md) |
+| 了解系统设计 | [架构](docs/engineering/ARCHITECTURE.md) · [数据结构](docs/engineering/DATA_SCHEMA.md) · [MCP 契约](docs/engineering/MCP_CONTRACTS.md) · [自动化](docs/engineering/AUTOMATION.md) · [迁移指南](docs/engineering/MIGRATION.md) |
+| 参与协作 | [项目背景](docs/project/PROJECT_CONTEXT.md) · [交接说明](docs/project/INTEGRATION_HANDOFF.md) · [待办](docs/project/TODO.md) · [团队规范](moowork-kit/README.md) |
+| 追溯变更 | [更新日志](docs/history/CHANGELOG.md) · [开发日志](docs/history/DEVELOPMENT_LOG.md) · [决策记录](docs/history/DECISION_LOG.md) |
+
+### 源码入口
+
+| 模块 | 目录 | 主要内容 |
+| --- | --- | --- |
+| 服务入口 | [src/server/](src/server/) | 请求路由、账号与会话 |
+| 岗位探索 | [src/jobs/](src/jobs/) | 岗位数据、搜岗和后台任务 |
+| 经历库 | [src/profile/](src/profile/) | [经历事实库](docs/career-profile.md)、项目资料、来源与校验规则 |
+| AI 简历 | [src/resume/](src/resume/) | 简历生成、版本、PDF 解析与 Word 导出 |
+| 申请记录 | [src/applications/](src/applications/) | 申请状态与追踪 |
+
+构建和预览命令仍在仓库根目录运行。[构建入口](build.mjs) 生成 `dist/server/index.js` 和配套模块。[脚本目录](scripts/) 包含本地预览与回归测试，[示例目录](examples/) 提供合成数据。
 
 仓库使用合成岗位与素材。GitHub 历史保留原有提交顺序、时间和拓扑，涉及个人资料和业务数据的对象、提交者信息和 Sites 项目标识已替换。各 GitHub 提交哈希据此重新计算。原始提交身份与历史可在本地私有 Git bundle 中核对。
 

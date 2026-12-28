@@ -36,7 +36,7 @@
 - `design-lab/site-mvp/index.html`
 - `shared/home.css`、`shared/home.js`、`shared/fluid.js`
 - `prototypes/`、旧 `preview/` 探索档案（已从交付树移除，仅保留 Git 历史；最终首页证据保留在 `preview/final-20261210/`）
-- 根目录 `app.js`、`style.css`、`index.html`、Worker、API、数据库、`package*.json`
+- `src/legacy/app.js`、`src/legacy/style.css`、`index.html`、Worker、API、数据库、`package*.json`
 
 **共享文件风险**：
 
@@ -64,7 +64,7 @@
 ## 5. 业务绑定摘要
 
 - 五个设计页 **均未连接正式业务**；所有数据为硬编码示例，所有保存/上传/导出/申请为本地内存或 toast。
-- 正式业务侧存在 Worker/R2/AI 接口（岗位、事实库、简历、简历生成）；但设计页没有加载根目录 `app.js`/modules，也没有发起 fetch。
+- 正式业务侧存在 Worker/R2/AI 接口（岗位、事实库、简历、简历生成）；但设计页没有加载`src/legacy/app.js`/modules，也没有发起 fetch。
 - 未找到 `/api/applications` 与独立版本历史接口；申请记录、版本库需 B 确认或新增契约。
 - 完整逐页清单、Mock/未实现能力、可迁移组件：见 [BUSINESS_BINDINGS.md](BUSINESS_BINDINGS.md)。
 

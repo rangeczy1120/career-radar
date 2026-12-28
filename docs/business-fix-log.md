@@ -12,8 +12,8 @@
 
 ### 已提交修复（commit `03cb468`，远端 `feat/business-enhancement`）
 
-1. **P0-1 `/api/reset-device` 生产路由**：`worker.mjs` 新增路由与导出 `wipeIdentityData`（Origin/登录/confirm 校验；非设备身份不触碰公共岗位库）；本地预览脚本删除重复实现，只保留 Cookie 轮换并委托正式路由。
-2. **P0-3 导出占位符拦截**：`resume-builder.mjs` `/export` 拒绝含"点击填写/待填写/请填写"的姓名与联系方式，返回明确中文提示。
+1. **P0-1 `/api/reset-device` 生产路由**：`src/server/worker.mjs` 新增路由与导出 `wipeIdentityData`（Origin/登录/confirm 校验；非设备身份不触碰公共岗位库）；本地预览脚本删除重复实现，只保留 Cookie 轮换并委托正式路由。
+2. **P0-3 导出占位符拦截**：`src/resume/resume-builder.mjs` `/export` 拒绝含"点击填写/待填写/请填写"的姓名与联系方式，返回明确中文提示。
 3. **测试**：`scripts/smoke-local.mjs` 新增占位符导出 400、reset-device 四态（400/403/401/200）、重置后私有对象清空且公共 feed 不受影响的断言。
 
 验证：三个 smoke 全部 PASS；curl 与浏览器端到端复测通过（占位符导出 400 且页面提示、填写后导出 DOCX 无占位符残留、reset 后旧设备数据清空）。
@@ -39,7 +39,7 @@
 
 ### MCP 数据隔离分析结论（本轮，暂不修改代码）
 
-- `POST /mcp` 的 `read_career_feed` / `update_career_feed` **保持公共岗位库语义**：其调用者是 Sites 云任务，读写 `career-feed.json` 是生产数据流（`AUTOMATION.md`），不是缺陷；本地预览下与设备 feed 的观感差异源于本地无云任务。
+- `POST /mcp` 的 `read_career_feed` / `update_career_feed` **保持公共岗位库语义**：其调用者是 Sites 云任务，读写 `career-feed.json` 是生产数据流（`docs/engineering/AUTOMATION.md`），不是缺陷；本地预览下与设备 feed 的观感差异源于本地无云任务。
 - 不单独做设备级修补；身份解析统一、用户级隔离与 MCP 语义收紧一并纳入账号体系实现（见下）。
 
 ### 认证系统技术方案与接口契约（本轮新增，提案未实现）
@@ -140,7 +140,7 @@
 ### 已提交修复
 
 1. **前端分片上传**（`design-lab/site-mvp/shared/api-client.js`）：文件 ≤3 MiB 走原单包路径；3–8 MiB 切 3 MiB 分片逐片上传后 `upload-complete` 组装；>8 MiB 上传前即明确提示。单包超时 30s、分片/组装 60s。
-2. **后端分片接口**（`project-sources.mjs` + `career-profile.mjs` 路由）：`POST /project-sources/upload-chunk`（multipart，单片 ≤4 MiB）与 `POST /project-sources/upload-complete`（JSON：name/parts/sections，校验齐全后组装入库）。分片存于项目前缀下 `uploadId.part-N`，组装无论成败均在 finally 清理；uploadId 用 idPattern 校验；组装后走原有 `saveSource`（摘要、去重、8 MiB 上限、格式白名单全部复用）。
+2. **后端分片接口**（`src/profile/project-sources.mjs` + `src/profile/career-profile.mjs` 路由）：`POST /project-sources/upload-chunk`（multipart，单片 ≤4 MiB）与 `POST /project-sources/upload-complete`（JSON：name/parts/sections，校验齐全后组装入库）。分片存于项目前缀下 `uploadId.part-N`，组装无论成败均在 finally 清理；uploadId 用 idPattern 校验；组装后走原有 `saveSource`（摘要、去重、8 MiB 上限、格式白名单全部复用）。
 3. **健壮性**：`storeUploaded`/`storeUploadedChunk` 对无 content-length 的 chunked 请求不再直接 413，改由字节级校验兜底。
 4. **提取文本上限对齐**：前端 `extractSimpleSections` 总字数限 300,000（服务端 320,000），大文本文件不再因提取文本超限而整次失败；原件始终完整保存。
 5. **回归测试**：新增 `scripts/smoke-project-sources.mjs`（11 组：单包/分片组装逐字节一致、缺片 409、超限 413、格式 400、非法 uploadId/分片号 400、单片超限 413、分片清理、跨账号隔离、列表元数据）。
@@ -175,7 +175,7 @@
 
 ### 变更
 
-1. **异步搜岗任务**（`job-discovery-task.mjs` 新增 + `job-discovery.mjs`/`worker.mjs` 路由）：
+1. **异步搜岗任务**（`src/jobs/job-discovery-task.mjs` 新增 + `src/jobs/job-discovery.mjs`/`src/server/worker.mjs` 路由）：
    - `POST /api/jobs/discover` 带 `async:true` 且 `DISCOVERY_ASYNC_ENABLED=1` 时：预检（简历内容/Key，无 AI 调用）→ 立即返回 taskId；执行体与平台解耦（本地进程内 kick；部署后台函数可用 `/api/jobs/discover-run` 触发同一执行体）
    - `GET /api/jobs/discover-status?task=`：状态/阶段/计时/渠道错误/结果；running 超 3 分钟未心跳 → INTERRUPTED
    - 幂等：taskId = SHA256(账号+参数)，重复提交复用同一任务；queued→running 用 etag 条件写抢锁，杜绝重复执行/重复计费

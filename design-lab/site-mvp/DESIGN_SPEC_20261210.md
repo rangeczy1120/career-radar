@@ -37,7 +37,7 @@
 | 简历管理 `versions.html` | 文档库、版本比较、导出入口 | **视觉原型（示例数据）** | 版本历史接口原始不存在，需新契约 |
 | 申请记录 `applications.html` | 日历、近期行动、申请档案 | **视觉原型（示例数据）** | 申请接口原始不存在，需新契约 |
 
-逐组件绑定与实际 Mock 证据见 [BUSINESS_BINDINGS.md](BUSINESS_BINDINGS.md)；团队接入映射见根目录 [UI_BUSINESS_MAP.md](../../UI_BUSINESS_MAP.md)。
+逐组件绑定与实际 Mock 证据见 [BUSINESS_BINDINGS.md](BUSINESS_BINDINGS.md)；团队接入映射见 [UI_BUSINESS_MAP.md](../../docs/business/UI_BUSINESS_MAP.md)。
 
 ## 4. 设计变量
 

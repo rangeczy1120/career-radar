@@ -12,7 +12,7 @@
 
 | # | 原始功能 | 原始源码 / 调用路径 | 新版对应入口 | 真实业务接入状态 | 测试方法 | 实际结果 | 证据 | 退化？ |
 |---|---|---|---|---|---|---|---|---|
-| 1 | 岗位目录读取 | `app.js:437-458` → `GET /api/jobs` | jobs.html（待接入） | 未接入（页面仍 Mock） | curl 读取 | **真实通过**：3 条种子，revision=seed | `BUSINESS_FUNCTION_INVENTORY.md` §2.1 | 否 |
+| 1 | 岗位目录读取 | `app.js:437-458` → `GET /api/jobs` | jobs.html（待接入） | 未接入（页面仍 Mock） | curl 读取 | **真实通过**：3 条种子，revision=seed | `docs/business/BUSINESS_FUNCTION_INVENTORY.md` §2.1 | 否 |
 | 2 | 岗位详情/筛选/排序/收藏 | `app.js:111-256,358-365` | jobs.html（待接入） | 未接入 | 代码审计 + 页面回归 | **部分通过**：原站逻辑存在；新版未接 | — | 原站无退化 |
 | 3 | 实时联网搜岗 | `app.js:513-645` → `/api/jobs/discover` | jobs.html（待接入） | 未接入 | 未执行 | **因环境限制未验证**（缺 DeepSeek Key；预览器会 Mock AI） | — | 未知 |
 | 4 | 岗位重匹配 | `app.js:620-644` → `/api/jobs/rematch` | jobs.html（待接入） | 未接入 | 未执行 | **因环境限制未验证** | — | 未知 |
@@ -25,14 +25,14 @@
 | 11 | 事实核验 | `/api/career-profile/review` | experience.html（待接入） | 未接入 | curl JSON | **真实通过**：`user_confirmed`，profileRevision 4 | §2 | 否 |
 | 12 | 事实库导出 | `/api/career-profile/export` | experience.html（待接入） | 未接入 | curl JSON/Markdown | **真实通过** | §2 | 否 |
 | 13 | 事实库导入/备份 | `/import/*`、`/backup/*` | 无 | 未接入 | 未执行 | **未执行** | — | 未知 |
-| 14 | 项目原件上传/GitHub | `project-materials-ui.js` | experience.html（待接入） | 未接入 | 未执行 | **因环境限制未验证**（需真实文件/外网） | — | 未知 |
+| 14 | 项目原件上传/GitHub | `src/profile/project-materials-ui.js` | experience.html（待接入） | 未接入 | 未执行 | **因环境限制未验证**（需真实文件/外网） | — | 未知 |
 | 15 | AI 事实提取/访谈/简介 | `/suggest`、`/interview`、`/organize-from-resume`、`brief/auto` | experience.html（待接入） | 未接入 | 未执行 | **因环境限制未验证**（缺 Key） | — | 未知 |
 | 16 | 模板列表/上传/移除 | `resume-builder-ui.js:162-265` | resume.html（待接入） | 未接入 | curl GET + 上传样例 DOCX | **真实通过**：模板上传后出现在列表 | §2 | 否 |
 | 17 | AI 草稿生成 | `/api/resume-builder/draft` | resume.html（待接入） | 未接入 | 预览器演示 Key | **Mock 通过**：返回引用事实的合成草稿；**不是真实模型** | §2 | 未知 |
 | 18 | Word 导出 | `/api/resume-builder/export` | resume.html（待接入） | 未接入 | 干净实例 + 事实库账户各导出一次 | **真实通过**：合法 DOCX，内容校验通过 | §2 | 否 |
 | 19 | 当前 PDF 下载 | `GET /api/resume/file` | resume.html（待接入） | 未接入 | curl + cmp | **真实通过** | §2 | 否 |
 | 20 | 申请记录 | **无** | applications.html | 保持演示 | 源码审计 | **原始版本不存在该功能** | `worker.mjs:161-198`；`ARCHITECTURE.md:62` | — |
-| 21 | 独立简历版本历史 | **无** | versions.html | 保持待开发 | 源码审计 | **原始版本不存在该功能** | `ROADMAP.md`；`ARCHITECTURE.md:62` | — |
+| 21 | 独立简历版本历史 | **无** | versions.html | 保持待开发 | 源码审计 | **原始版本不存在该功能** | `docs/product/ROADMAP.md`；`ARCHITECTURE.md:62` | — |
 | 22 | 自动投递/门户同步/OCR | **无** | — | — | 源码审计 | **原始版本不存在该功能** | `ARCHITECTURE.md:58,64` | — |
 
 ## 2. 本轮真实 API 实测记录
@@ -84,7 +84,7 @@
 
 ## 5. 新版 UI 回归（视觉层，已在前序验证）
 
-- 首页与五功能页视觉、响应式、导航、动画均通过（见 `INTEGRATION_HANDOFF.md` / `preview-integration/`）。
+- 首页与五功能页视觉、响应式、导航、动画均通过（见 `docs/project/INTEGRATION_HANDOFF.md` / `preview-integration/`）。
 - 但业务层仍是 Mock；**视觉通过不等于业务通过**。
 
 ## 6. 尚未完成 / 待确认
