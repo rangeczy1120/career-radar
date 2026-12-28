@@ -133,7 +133,7 @@
 
 ### 根因（线上实测 + 本地复现，证据链）
 
-- 线上 `career-radar-workbench.netlify.app` 对 multipart 请求体约 **4.4 MiB** 以上：curl 实测 4352KiB 正常到达应用网关（401 密码门禁），4480KiB 起不稳定，4608KiB 起被 Netlify 网关 **413（空响应体）** 或上传中途 **连接重置**（curl 56）。与 Netlify Functions「缓冲请求 6 MB 上限（二进制有效约 4.5 MB）、不可配置」一致。
+- 旧站 对 multipart 请求体约 **4.4 MiB** 以上：curl 实测 4352KiB 正常到达应用网关（401 密码门禁），4480KiB 起不稳定，4608KiB 起被 Netlify 网关 **413（空响应体）** 或上传中途 **连接重置**（curl 56）。与 Netlify Functions「缓冲请求 6 MB 上限（二进制有效约 4.5 MB）、不可配置」一致。 [访问当前正式站](https://moowork-career-radar-workbench.netlify.app/app/)
 - 浏览器 fetch 收到连接重置 → TypeError → 前端统一文案「网络连接失败」，掩盖真实原因；旧版工作台走同一接口（project-materials-ui.js），故同样失败。
 - 应用自身上限 8 MiB 与网关 4.4 MiB 不匹配，是问题的本质。
 

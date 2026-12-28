@@ -28,7 +28,7 @@
 | 本地预览 | `node scripts/preview-career-profile.mjs 18777 .preview-data`（在 worktree 根目录运行），打开 `http://127.0.0.1:18777/app/`；预览账号 `moowork / 123456`；`.env` 与 `.preview-data/` 已在 `.gitignore` 中，**不要提交** |
 | 真实 AI | `.env` 内 `DEEPSEEK_API_KEY`（不入库）；预览服务检测到 Key 即走真实 DeepSeek，无 Key 时回落本地规则引擎 `scripts/mock-resume-chat.mjs` |
 | 构建 | `node build.mjs dist/offline.html`（生成 `dist/offline.html` 与 `dist/server/*`，`dist/` 被 gitignore） |
-| 线上体验 | https://career-radar-workbench.netlify.app （截至 2026-12-27 上午仍是 12-24 旧构建，未部署 PR #32；部署需站点负责人操作） |
+| 线上体验 | https://moowork-career-radar-workbench.netlify.app/app/ |
 | 回归测试 | `scripts/smoke-*.mjs`，2026-12-27 在 worktree 全部通过（详见 [DEVELOPMENT_LOG](DEVELOPMENT_LOG.md)） |
 
 ## 4. 当前产品阶段（一句话）
