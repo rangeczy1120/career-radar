@@ -14,6 +14,13 @@
 
 ---
 
+## 1. 项目简介与适用场景
+
+- **目标用户**：需要按不同岗位反复定制简历的大学生与应届求职者；也适用于想系统整理项目 / 实习经历的求职者。
+- **解决的问题**：旧简历与项目原件散落、通用 AI 不了解个人材料容易写套话或编数字、不同 JD 需要反复改稿排版、投递版本难以追溯。
+- **核心功能**：经历库（原件 → 事实库 → 本人确认）、岗位探索（全网搜岗 + 可投递核验）、AI 简历（按 JD 原句抽取、Word 实景预览、AI 对话修改）、简历管理（不可变版本）、申请记录（投递 / 笔面试日历）。
+- **任务边界**：不自动投递、不编造经历或数字；只有本人确认过的事实才进入简历；扫描件不做 OCR（可保留原件），部分 JD 仅提供摘要。
+
 ## 认识哞工
 
 哞工是 MOOWORK 的求职雷达小牛，会在每个工作台的右下角陪着你：初次进入新页面时主动讲解功能，之后定期冒出打气的小话，点一下就能再看一遍本页的引导。
@@ -70,6 +77,70 @@
 - 私有账号资料与密钥设置，岗位数据读取和增量更新 MCP。每日检索由 Sites 关联的云任务执行。
 
 部分 JD 来源仅提供摘要。岗位公开状态和资格以来源核验为准。扫描件需要先做 OCR，当前资料库支持保留原件。
+
+## 2. 目录结构
+
+```text
+.
+├── README.md             # 本说明
+├── .env.example          # 环境变量模板（不含真实密钥）
+├── .gitignore
+├── AGENTS.md / CLAUDE.md # 项目协作规则与 AI 阅读入口
+├── src/                  # 业务源码（server / jobs / profile / resume / applications）
+├── design-lab/site-mvp/  # 正式站前端（首页 + 五大工作台 + shared 样式脚本）
+├── scripts/              # 本地预览、构建辅助与 smoke 回归脚本
+├── examples/             # 合成测试数据（career-profile.synthetic.json）
+├── moowork-kit/          # 设计规范、协作规范与接口契约
+├── docs/                 # 产品 / 工程 / 业务 / 项目 / 历史文档
+├── build.mjs             # 构建入口（生成 dist/server/index.js 与 dist/offline.html）
+├── start-preview.bat     # Windows 一键启动本地预览
+└── package.json
+```
+
+## 3. 环境准备与依赖安装
+
+- **环境要求**：Node.js 24 及以上、npm；现代浏览器（Chrome / Edge / Safari / Firefox）。Windows 可双击 `start-preview.bat`，macOS / Linux 用下列命令。
+- **依赖安装**（可选国内镜像）：
+
+```bash
+npm config set registry https://registry.npmmirror.com
+npm ci
+node build.mjs dist/offline.html   # 必须构建，dist/ 不入库
+```
+
+## 4. API Key 配置与切换说明（供教师与测试者）
+
+- **模型接口协议**：项目运行时调用 **DeepSeek 官方 API**（Chat Completions，OpenAI 兼容格式，默认 `https://api.deepseek.com`；当前代码固定该 Base URL，不读取自定义 `BASE_URL` 环境变量）。模型可用 `DEEPSEEK_MODEL` 切换（默认 `deepseek-flash`，可改 `deepseek-chat`）。
+- **方式一（本地 .env）**：复制 `.env.example` 为 `.env`，填入自己的 `DEEPSEEK_API_KEY`（换成自己的 Key 即完成切换）；未配置时自动进入演示模式，仍可走通核心流程。
+- **方式二（账号级设置）**：本地打开旧版工作台 `http://127.0.0.1:18777/`，展开页面中的「DeepSeek 设置」可验证并加密保存账号级 Key（新前端 `/app/` 与生成接口读取同一账号级 Key；保存后不回显，不写入仓库）；部署到线上时也可直接配置站点环境变量 `DEEPSEEK_API_KEY`。在线体验站已内置服务，免配置。
+- **可选搜索 Key**：`BOCHA_API_KEY` / `TAVILY_API_KEY` / `SERPER_API_KEY`，不填则使用内置公开搜索通道。切勿把真实 Key 写进代码或提交到仓库。
+
+## 5. 启动方式与最小测试样例
+
+**启动**（Windows 直接双击 `start-preview.bat`，或手动执行）：
+
+```bash
+npm ci
+node build.mjs dist/offline.html
+node scripts/preview-career-profile.mjs 18777 .preview-data
+```
+
+浏览器打开 `http://127.0.0.1:18777/app/`（本地预览默认使用模拟身份 / 演示模式；在线体验地址见上方，需访问密码）。
+
+**最小可复现样例（约 2–3 分钟）**：
+
+1. 打开 `http://127.0.0.1:18777/app/experience.html` → 点「新建经历」录入一条示例经历（如标题「示例项目」、一条贡献要点），保存后点「确认」使其成为已确认事实。也可参考 `examples/career-profile.synthetic.json`（字段：`format: career-profile`、`schemaVersion: 1`、`experiences`、`evidence`）。
+2. 打开「AI 简历」→ 选择目标岗位（如内置示例岗位）→ 左侧勾选刚确认的经历素材 → 点「生成简历」。
+   **预期输出**：中间出现 A4 Word 实景预览（含该经历）；无 Key 的演示模式生成示例草稿，有 Key 时由 DeepSeek 生成并通过引用 / 数字校验。
+3. 右侧「AI 对话改简历」输入「把这段经历再精简一点」→ **预期**：出现修改前后对比补丁卡，点「应用到简历」后预览即时更新，可「撤销」。
+4. 点顶部「导出 Word」→ 勾选「我已核对内容无误」（未勾选时会自动定位并弹确认框）→ **预期**：下载文件名形如 `姓名 - 岗位 - 投递简历.docx`，内容与左侧实景预览一致。
+5. 自动化自检（预期全部输出 `PASS`）：
+
+```bash
+node scripts/smoke-local.mjs
+node scripts/smoke-career-profile.mjs
+node scripts/smoke-resume-chat.mjs
+```
 
 ## 构建和验证
 

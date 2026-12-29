@@ -1,25 +1,26 @@
-# MOOWORK 全站视觉交付 · 编辑摄影 × 职业平台
+# MOOWORK 正式站前端 · 编辑摄影 × 职业平台
 
-**2026-12-10 视觉冻结版。** 本目录是首页与五个功能页的最终视觉交付包：
-首页六段场景 + 经历库 / 岗位探索 / AI 简历 / 简历管理 / 申请记录。
+**当前位置（2026-12-29 更新）。** 本目录是 MOOWORK 的**正式前端**：首页六段场景 + 经历库 / 岗位探索 / AI 简历 / 简历管理 / 申请记录（五大工作台）。
+自 PR #8 起已接入真实业务接口与账号体系，PR #32 起包含 Word 实景预览、AI 对话改简历、哞工向导等；当前由 `scripts/preview-career-profile.mjs` 通过 `/app/` 提供服务，在线体验地址与完整启动/API Key 说明以仓库根目录 [README.md](../../README.md) 为准。
 
-- 视觉合并基准：Commit `f96f508` / Tag `integrated-visual-20261210`；最终交付 Tag：`visual-delivery-20261210-final`
-- 设计规范：[DESIGN_SPEC_20261210.md](DESIGN_SPEC_20261210.md)
+- 视觉合并基准：Commit `f96f508` / Tag `integrated-visual-20261210`；最终交付 Tag：`visual-delivery-20261210-final`（后续功能迭代见根目录 `docs/history/DEVELOPMENT_LOG.md`）
+- 设计规范：[DESIGN_SPEC_20261210.md](DESIGN_SPEC_20261210.md)（汇总见根目录 `docs/product/DESIGN_GUIDELINES.md`）
 - 业务绑定清单：[BUSINESS_BINDINGS.md](BUSINESS_BINDINGS.md)（团队接入映射见 `docs/business/UI_BUSINESS_MAP.md`）
 - Design Kit：`design-kit/MOOWORK-Design-Kit-20261210.zip`（含页面、共享资产、规范与核对文件）
 
-> **边界：** 五页均为视觉原型，数据为示例；真实业务接口、AI 生成、申请与版本历史由业务团队接入。
-> 本目录不进入正式构建，不覆盖根目录正式业务页面。
+> **说明：** 本目录现为正式站前端源码（非静态原型），页面依赖后端 `/api/*`；请通过 `node scripts/preview-career-profile.mjs` 启动后访问 `http://127.0.0.1:18777/app/`，不要直接双击 HTML 使用。
 
 ## 预览
 
 ```bash
 cd <repo-root>
-python3 scripts/preview-server.py --port 4177
+npm ci
+node build.mjs dist/offline.html
+node scripts/preview-career-profile.mjs 18777 .preview-data
 ```
 
 ```text
-http://127.0.0.1:4177/design-lab/site-mvp/
+http://127.0.0.1:18777/app/
 ```
 
 ## 首页结构
