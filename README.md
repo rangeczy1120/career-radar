@@ -21,7 +21,7 @@
 - **核心功能**：经历库（原件 → 事实库 → 本人确认）、岗位探索（全网搜岗 + 可投递核验）、AI 简历（按 JD 原句抽取、Word 实景预览、AI 对话修改）、简历管理（不可变版本）、申请记录（投递 / 笔面试日历）。
 - **任务边界**：不自动投递、不编造经历或数字；只有本人确认过的事实才进入简历；扫描件不做 OCR（可保留原件），部分 JD 仅提供摘要。
 
-## 认识哞工
+### 认识哞工
 
 哞工是 MOOWORK 的求职雷达小牛，会在每个工作台的右下角陪着你：初次进入新页面时主动讲解功能，之后定期冒出打气的小话，点一下就能再看一遍本页的引导。
 
@@ -34,13 +34,13 @@
   </tr>
 </table>
 
-## 在线体验（免配置 API Key）
+### 在线体验（免配置 API Key）
 
 - **在线体验地址**：https://moowork-career-radar-workbench.netlify.app/app/
 - 线上版本已内置完整 AI 服务与独立数据隔离，打开即可体验（站点访问密码请联系项目维护者获取）。
 - 如需下载到本地运行，双击根目录 `start-preview.bat` 即可启动（详见 [组员本地启动说明](docs/local-startup.md)；本地启用真实 DeepSeek 需自行复制 `.env.example` 为 `.env` 并填入自己的 `DEEPSEEK_API_KEY`）。
 
-## 五大工作台
+### 五大工作台
 
 | 工作台 | 做什么 |
 | :-- | :-- |
@@ -50,27 +50,27 @@
 | **简历管理** | 每次保存都是不可变版本，可回看、对比、复制与导出。 |
 | **申请记录** | 投递档案、笔面试日历、待办与关键节点。 |
 
-## 亮点能力
+### 亮点能力
 
-### Word 实景预览
+#### Word 实景预览
 
 - 新增 `POST /api/resume-builder/preview-docx`，与最终导出走完全相同的模板填充流程，随时可预览，无需先勾选核对框。
 - 前端自带 OOXML 渲染器 [`docx-viewer.js`](design-lab/site-mvp/shared/docx-viewer.js)，按 A4 真实页边距、字体、段落边框、制表位和分页渲染 `.docx`，含用户上传的自定义模板；兼容「下划线加长空格」画通栏横线、长空格对齐日期等常见 Word 写法。
 - 预览中可在「Word 实景预览」与「直接编辑文字」之间切换，切回时自动重新渲染并检测是否超出一页。
 
-### AI 对话改简历
+#### AI 对话改简历
 
 - 新增 `POST /api/resume-builder/chat`，把目标岗位 JD、当前简历全文、是否超出 A4 和已确认事实一并交给 DeepSeek。
 - 严格基于已确认事实：回复中出现的新数字会在卡片上提示用户核实，不编造数据。
 - 每条建议以修改前后对比卡片呈现，支持「应用到简历」「全部应用」与「撤销」。
 
-### 哞工向导
+#### 哞工向导
 
 - 五个工作台各有一套聚光灯式功能讲解，由哞工站在气泡外讲解，随步骤切换表情。
 - 首次进入新页面时有明显的欢迎提示；之后在角落定期做小动作并说一句鼓励的话。
 - 首页是产品全景展示，只保留轻量的「向下划动探索」提示和鼓励语，不打断浏览。
 
-### 其他
+#### 其他
 
 - 经历事实库支持迁移旧素材、管理事实及证据、AI 提取和访谈、冲突提示、导入导出和清空前备份。可导入[合成示例](examples/career-profile.synthetic.json)。
 - DeepSeek 读取 JD，结合选中项目的简介与切题原文撰写经历，项目和比赛分别排序，沿用上传的 Word 模板导出 DOCX。
@@ -117,7 +117,7 @@ node build.mjs dist/offline.html   # 必须构建，dist/ 不入库
 
 ## 5. 启动方式与最小测试样例
 
-**启动**（Windows 直接双击 `start-preview.bat`，或手动执行）：
+**启动**（Windows 可直接双击 `start-preview.bat`，默认内存模式、关闭服务窗口后数据清空；如需持久化到本机磁盘或使用 macOS / Linux，请手动执行）：
 
 ```bash
 npm ci
@@ -133,7 +133,7 @@ node scripts/preview-career-profile.mjs 18777 .preview-data
 2. 打开「AI 简历」→ 选择目标岗位（如内置示例岗位）→ 左侧勾选刚确认的经历素材 → 点「生成简历」。
    **预期输出**：中间出现 A4 Word 实景预览（含该经历）；无 Key 的演示模式生成示例草稿，有 Key 时由 DeepSeek 生成并通过引用 / 数字校验。
 3. 右侧「AI 对话改简历」输入「把这段经历再精简一点」→ **预期**：出现修改前后对比补丁卡，点「应用到简历」后预览即时更新，可「撤销」。
-4. 点顶部「导出 Word」→ 勾选「我已核对内容无误」（未勾选时会自动定位并弹确认框）→ **预期**：下载文件名形如 `姓名 - 岗位 - 投递简历.docx`，内容与左侧实景预览一致。
+4. 点顶部「导出 Word」→ 勾选「我已核对内容无误」（未勾选时会自动定位并弹确认框）→ **预期**：下载文件名形如 `姓名 - 岗位 - 投递简历.docx`，内容与中间实景预览一致。
 5. 自动化自检（预期全部输出 `PASS`）：
 
 ```bash
@@ -141,21 +141,6 @@ node scripts/smoke-local.mjs
 node scripts/smoke-career-profile.mjs
 node scripts/smoke-resume-chat.mjs
 ```
-
-## 构建和验证
-
-已用 Node.js 24 与 npm 核验。在仓库根目录运行以下命令。
-
-```powershell
-npm ci
-node build.mjs dist/offline.html
-node scripts/smoke-local.mjs
-node scripts/smoke-career-profile.mjs
-```
-
-双击 `dist/offline.html` 可以查看首页、合成岗位和浏览器本地收藏。Worker 模块在 `dist/server/index.js`。运行 `node scripts/preview-career-profile.mjs` 可在本机预览需要后端的功能，默认在 `127.0.0.1:18777` 使用模拟身份、存储和 DeepSeek。
-
-旧版工作台源码 `src/legacy/index.html` 需要构建才能装配占位符。本地预览的可选目录存储只用于开发。正式独立托管需要补齐可信身份、生产存储及调度，详见 [MIGRATION.md](docs/engineering/MIGRATION.md)。
 
 ## 仓库导航
 
@@ -179,9 +164,9 @@ node scripts/smoke-career-profile.mjs
 | AI 简历 | [src/resume/](src/resume/) | 简历生成、版本、PDF 解析与 Word 导出 |
 | 申请记录 | [src/applications/](src/applications/) | 申请状态与追踪 |
 
-构建和预览命令仍在仓库根目录运行。[构建入口](build.mjs) 生成 `dist/server/index.js` 和配套模块。[脚本目录](scripts/) 包含本地预览与回归测试，[示例目录](examples/) 提供合成数据。
+构建和预览命令仍在仓库根目录运行。[构建入口](build.mjs) 生成 `dist/server/index.js` 和配套模块。[脚本目录](scripts/) 包含本地预览与回归测试，[示例目录](examples/) 提供合成数据。正式独立托管需要补齐可信身份、生产存储及调度，详见 [MIGRATION.md](docs/engineering/MIGRATION.md)。
 
-仓库使用合成岗位与素材。GitHub 历史保留原有提交顺序、时间和拓扑，涉及个人资料和业务数据的对象、提交者信息和 Sites 项目标识已替换。各 GitHub 提交哈希据此重新计算。原始提交身份与历史可在本地私有 Git bundle 中核对。
+仓库使用合成岗位与素材：早期初始化阶段已按开源安全规范清除个人隐私与真实简历数据并切换为合成示例；本项目小组阶段的完整开发与协作提交记录均真实保留在 Git 历史中。
 
 <div align="center">
 <img src="design-lab/site-mvp/assets/mascot/moo-cheer.png" alt="哞工为你加油" width="96">
