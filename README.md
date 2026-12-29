@@ -111,8 +111,8 @@ node build.mjs dist/offline.html   # 必须构建，dist/ 不入库
 ## 4. API Key 配置与切换说明（供教师与测试者）
 
 - **模型接口协议**：项目运行时调用 **DeepSeek 官方 API**（Chat Completions，OpenAI 兼容格式，默认 `https://api.deepseek.com`；当前代码固定该 Base URL，不读取自定义 `BASE_URL` 环境变量）。模型可用 `DEEPSEEK_MODEL` 切换（默认 `deepseek-flash`，可改 `deepseek-chat`）。
-- **方式一（本地 .env）**：复制 `.env.example` 为 `.env`，填入自己的 `DEEPSEEK_API_KEY`（换成自己的 Key 即完成切换）；未配置时自动进入演示模式，仍可走通核心流程。
-- **方式二（账号级设置）**：本地打开旧版工作台 `http://127.0.0.1:18777/`，展开页面中的「DeepSeek 设置」可验证并加密保存账号级 Key（新前端 `/app/` 与生成接口读取同一账号级 Key；保存后不回显，不写入仓库）；部署到线上时也可直接配置站点环境变量 `DEEPSEEK_API_KEY`。在线体验站已内置服务，免配置。
+- **方式一（本地 `.env`，推荐）**：复制 `.env.example` 为 `.env`，填入自己的 `DEEPSEEK_API_KEY`（换成自己的 Key 即完成切换）；未配置时自动进入演示模式，仍可走通核心流程。
+- **方式二（线上部署）**：部署到线上时可配置站点环境变量 `DEEPSEEK_API_KEY`；当前在线体验站已内置服务，免配置。
 - **可选搜索 Key**：`BOCHA_API_KEY` / `TAVILY_API_KEY` / `SERPER_API_KEY`，不填则使用内置公开搜索通道。切勿把真实 Key 写进代码或提交到仓库。
 
 ## 5. 启动方式与最小测试样例
